@@ -200,17 +200,26 @@ var workspaceRoleLookup = func(workspaceID, profileID string) (collab.AgentRole,
 // (apsPrincipalResolver → callingProfileResolver → root → ...).
 var callingProfileResolver func() string
 
+// profileFromFlag and profileFromEnv are the two sources of
+// callingProfileResolver, kept separate so a caller can tell which one
+// answered.
+var (
+	profileFromFlag func() string
+	profileFromEnv  = func() string { return os.Getenv("APS_PROFILE") }
+)
+
 func init() {
-	callingProfileResolver = func() string {
+	profileFromFlag = func() string {
 		if root.Viper != nil {
-			if pid := globals.Profile(); pid != "" {
-				return pid
-			}
-		}
-		if pid := os.Getenv("APS_PROFILE"); pid != "" {
-			return pid
+			return globals.Profile()
 		}
 		return ""
+	}
+	callingProfileResolver = func() string {
+		if pid := profileFromFlag(); pid != "" {
+			return pid
+		}
+		return profileFromEnv()
 	}
 }
 

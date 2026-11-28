@@ -4,53 +4,64 @@ Utility scripts to help with common APS tasks.
 
 ## Setup Scripts
 
-### `setup-telegram.sh`
-Interactive setup for Telegram messenger integration with APS profiles.
+Both scripts create a uma-hosted message service (`aps service add --type uma`).
+Secrets are stored in the profile's secret store and bound as `secret:NAME`;
+they are never echoed, never put on a command line and never logged.
+
+### `setup-messenger.sh`
+Dispatcher over the providers: Telegram, Slack, Discord and mail.
 
 ```bash
-./scripts/setup-telegram.sh
+# Interactive
+./scripts/setup-messenger.sh
+
+# Non-interactive: values from flags, secrets from the environment
+SLACK_BOT_TOKEN=... SLACK_SIGNING_SECRET=... ./scripts/setup-messenger.sh \
+  --yes --type slack --profile my-agent --name team-chat \
+  --opt team_id=T0123ABCD --opt bot_user_id=U0BOT0001 --allowed-channel C01ABC2DEF
 ```
 
 **What it does:**
-1. Creates or selects an agent profile
-2. Sets up a Telegram messenger (bot)
-3. Configures channel-to-action mappings
-4. Stores your Telegram token securely
-5. Starts the messenger service
+1. Offers `aps migrate services` when a service uses a retired adapter
+2. Selects or creates the profile
+3. Prompts for the provider's required options, allowlist and secrets
+4. Stores secrets with `aps profile secret set` (value on stdin; the configured
+   `secrets.backend` is used), then
+   runs `aps service add`, `aps service status` and `aps service test`
+5. Prints the webhook URL, or says that `aps serve` runs the receiver
+   (Telegram polling, Discord gateway, all mail)
 
-**No arguments** - fully interactive and guided.
+**Options:** `--type telegram|slack|discord|email`, `--adapter` (email:
+`imap.mail`, `smtp.mail`, `google.mail`, `microsoft.mail`), `--profile`,
+`--name`, `--action`, `--reply`, `--opt KEY=VALUE` (repeatable),
+`--allowed-chat|channel|guild|sender`, `--base-url`, `--force`,
+`--no-store-secrets`, `--set-webhook` (Telegram), `--migrate`, `--start`,
+`--yes`, `--help`.
+
+**Secrets:** read without echo from the terminal, or, non-interactively, from
+the environment variable `NAME` or the file named by `NAME_FILE`. A secret
+already in the profile store is kept. With `--no-store-secrets` nothing is
+stored: manage the secrets yourself under the same names
+(`aps profile secret set <profile> <NAME>`).
+
+| Provider | Secrets | Docs |
+| --- | --- | --- |
+| Telegram | `TELEGRAM_BOT_TOKEN`; `TELEGRAM_WEBHOOK_SECRET_TOKEN` (generated) | `docs/user/uma-telegram.md` |
+| Slack | `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET` | `docs/user/messengers.md` |
+| Discord | `DISCORD_BOT_TOKEN`; `DISCORD_PUBLIC_KEY` (interactions) | `docs/DISCORD_SETUP.md` |
+| Mail | `IMAP_PASSWORD`, `SMTP_PASSWORD`, or the Google/Microsoft OAuth bindings | `docs/user/uma-mail.md` |
+
+Teams, SMS and WhatsApp: see `docs/user/messengers.md`.
 
 ---
 
-### `setup-messenger.sh`
-Generic setup script for any messenger platform (Telegram, Slack, GitHub, Email).
+### `setup-telegram.sh`
+Shortcut for `setup-messenger.sh --type telegram`; same options.
 
 ```bash
-# Interactive mode (asks for all details)
-./scripts/setup-messenger.sh
-
-# With specific messenger type
-./scripts/setup-messenger.sh --type=telegram
-
-# Quick setup (predefined values)
-./scripts/setup-messenger.sh --type=slack --profile=my-bot --messenger=slack-bot --yes
+./scripts/setup-telegram.sh
+./scripts/setup-telegram.sh --yes --profile my-agent --opt bot_username=my_bot --opt receive=polling
 ```
-
-**Options:**
-- `--type=TYPE` — Messenger type: `telegram`, `slack`, `github`, `email`
-- `--profile=ID` — Skip profile selection, use this profile
-- `--messenger=NAME` — Skip naming, use this messenger name
-- `--yes, -y` — Skip confirmation prompts
-- `--help` — Show full help with examples
-
-**Supports:**
-- ✓ Telegram
-- ✓ Slack
-- ✓ Discord
-- ✓ GitHub (webhooks)
-- ✓ Email
-
-**See also:** `docs/MESSENGER_SETUP_QUICK_REF.md` for quick reference.
 
 ---
 
@@ -119,6 +130,12 @@ shorthand is accepted. Opt out for one line with a trailing
 Offline tests (stub `lychee`, fixture command tree) for the two scripts
 above. Run by `make test-scripts`.
 
+### `test-setup-messenger.sh`, `test-setup-telegram.sh`
+Offline tests of the setup scripts: a stub `aps` (and `curl`) on PATH, a
+throwaway HOME/XDG/data dir per case, assertions on the `aps` calls and the
+stored secrets, and that no secret reaches argv or output. Shared harness:
+`test-setup-common.sh`. Run by `make test-scripts`.
+
 **Useful for:**
 - Documentation maintenance
 - Pre-commit validation
@@ -132,29 +149,29 @@ above. Run by `make test-scripts`.
 ```bash
 ./scripts/setup-telegram.sh
 ```
-Guided setup with detailed explanations for each step.
 
 ### Quick Slack
 ```bash
-./scripts/setup-messenger.sh --type=slack
+./scripts/setup-messenger.sh --type slack
 ```
 
 ### Quick Discord
 ```bash
-./scripts/setup-messenger.sh --type=discord
+./scripts/setup-messenger.sh --type discord
 ```
 
-### Quick GitHub
+### Quick Mail
 ```bash
-./scripts/setup-messenger.sh --type=github
+./scripts/setup-messenger.sh --type email --adapter imap.mail
 ```
 
 ### All Options (One Command)
 ```bash
-./scripts/setup-messenger.sh \
-  --type=telegram \
-  --profile=my-agent \
-  --messenger=my-telegram \
+TELEGRAM_BOT_TOKEN=... ./scripts/setup-messenger.sh \
+  --type telegram \
+  --profile my-agent \
+  --name my-telegram \
+  --opt bot_username=my_bot \
   --yes
 ```
 
@@ -165,19 +182,20 @@ Guided setup with detailed explanations for each step.
 ### Setup a New Telegram Integration
 ```bash
 ./scripts/setup-telegram.sh
-```
-Then:
-```bash
-aps messengers logs my-telegram -f
+aps service status telegram-support
 ```
 
-### Migrate from Manual Setup
-If you've already created profiles/messengers manually:
+### Replace an Existing Service
 ```bash
-# Reset and redo with script
-aps messengers delete my-old-telegram
-./scripts/setup-messenger.sh --type=telegram --profile=existing-profile
+./scripts/setup-messenger.sh --type telegram --profile existing-profile --name my-telegram --force
 ```
+
+### Move Services Off a Retired Adapter
+```bash
+aps migrate services --dry-run
+aps migrate services --backup
+```
+The setup script offers this when it finds such services.
 
 ### Test a Story Implementation
 ```bash
@@ -195,9 +213,9 @@ aps messengers delete my-old-telegram
 
 All scripts follow consistent patterns:
 
-1. **Colors** — Terminal output uses colors (disabled for non-TTY)
-2. **Error Handling** — `set -euo pipefail` for safety
-3. **Helper Functions** — Reusable `print_*` and `prompt*` functions
+1. **Plain output** — no colors; prompts go to stderr
+2. **Error Handling** — `set -euo pipefail` for safety; bash 3.2 compatible
+3. **Helper Functions** — Reusable `prompt`, `ask`, `secret` functions
 4. **Logging** — Clear progress messages for users
 5. **Flexibility** — Support both interactive and non-interactive modes
 
@@ -205,35 +223,13 @@ All scripts follow consistent patterns:
 
 If you need to create a new setup script:
 
-1. Copy pattern from `setup-telegram.sh` or `setup-messenger.sh`
-2. Use the helper functions (`print_*`, `prompt*`)
+1. Copy pattern from `setup-messenger.sh` and its test, `test-setup-messenger.sh`
+2. Use the helper functions (`prompt`, `ask`, `secret`)
 3. Add `--help` option for documentation
 4. Test both interactive and flag-based modes
 5. Add to this README
 
-Example skeleton:
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-
-# Setup colors
-if [ -t 1 ]; then
-  GREEN='\033[0;32m' RED='\033[0;31m' RESET='\033[0m'
-else
-  GREEN='' RED='' RESET=''
-fi
-
-# Helper functions (copy from existing scripts)
-print_success() { echo -e "${GREEN}✓${RESET}  $1"; }
-print_error() { echo -e "${RED}✗${RESET}  $1" >&2; }
-
-# Implementation
-main() {
-  print_success "Setup complete"
-}
-
-main "$@"
-```
+See `setup-messenger.sh` for the structure (flags, `--yes`, secrets).
 
 ---
 
@@ -259,10 +255,8 @@ export PATH=$PATH:$(go env GOPATH)/bin
 
 ### Messenger setup fails silently
 ```bash
-# Run with verbose output
-bash -x ./scripts/setup-messenger.sh
-
-# Or check prerequisites manually
+# Do not use `bash -x`: it prints secret values.
+# Check prerequisites manually
 aps --version
 aps profile list
 ```
@@ -295,8 +289,7 @@ jobs:
 
 ## Performance Notes
 
-- **`setup-telegram.sh`** — <10 seconds (depends on download speed for first run)
-- **`setup-messenger.sh`** — <10 seconds (generic version, slightly faster)
+- **`setup-telegram.sh`**, **`setup-messenger.sh`** — <10 seconds (prompting time excluded)
 - **`test-stories.sh`** — Varies by test count (~30 seconds for ~50 tests)
 - **`check-links.sh`** — <5 seconds (faster if `lychee` installed)
 

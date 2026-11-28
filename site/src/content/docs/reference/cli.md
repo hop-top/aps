@@ -74,7 +74,7 @@ cog.out(subprocess.check_output(
 | `aps observability` | Manage OpenTelemetry observability | `toggle` |
 | `aps org` | Inspect the reporting hierarchy across profiles | `check`, `show`, `snapshot` |
 | `aps policy` | Manage workspace access policies | `list`, `set`, `show`, `trust` |
-| `aps profile` | Manage agent profiles | `capability`, `create`, `delete`, `edit`, `export`, `import`, `list`, `share`, `show`, `status`, `trust`, `workspace` |
+| `aps profile` | Manage agent profiles | `capability`, `create`, `delete`, `edit`, `export`, `import`, `list`, `secret`, `share`, `show`, `status`, `trust`, `workspace` |
 | `aps run` | Run a command in a profile context |  |
 | `aps serve` | Start protocol server |  |
 | `aps service` | Manage profile-facing services | `add`, `conversation`, `routes`, `show`, `start`, `status`, `stop`, `test` |

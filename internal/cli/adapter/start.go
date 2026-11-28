@@ -30,7 +30,7 @@ The command prints a "Starting <name>... running (PID <pid>)"
 progress line on a TTY, or emits structured runtime state with
 --json. On failure it surfaces the error and — for messenger
 devices missing a token — hints the corresponding
-aps secrets set <NAME>_TOKEN command. The Already-Running case
+aps profile secret set <profile> <NAME>_TOKEN command. The Already-Running case
 returns success.
 
 Mutates local runtime state. Idempotent only in the
@@ -110,7 +110,7 @@ func renderStartError(dev *coreadapter.Adapter, err error) error {
 
 	if dev.Type == coreadapter.AdapterTypeMessenger {
 		tokenEnv := fmt.Sprintf("%s_TOKEN", toEnvName(dev.Name))
-		fmt.Printf("  Set it: aps secrets set %s \"your-token\"\n", tokenEnv)
+		fmt.Printf("  Set it: printf %%s \"$VALUE\" | aps profile secret set <profile> %s\n", tokenEnv)
 	}
 
 	return err
