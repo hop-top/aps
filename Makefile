@@ -64,9 +64,11 @@ lint-sigpipe: ## Fail on a writer piped into an early-exit reader (head, grep -q
 lint-docs: ## Validate documentation links, site routes, site command examples and referenced test files
 	@rc=0; bash scripts/check-links.sh || rc=1; bash scripts/check-site-commands.sh || rc=1; exit $$rc
 
-test-scripts: ## Test script logic (link-check retry and site checks) with stubs
+test-scripts: ## Test script logic (link-check retry, site checks, messenger setup) with stubs
 	@bash scripts/test-check-links.sh
 	@bash scripts/test-check-site-commands.sh
+	@bash scripts/test-setup-messenger.sh
+	@bash scripts/test-setup-telegram.sh
 
 # Generated doc regions (cog markers). Marker files are discovered
 # dynamically, so both targets are a green no-op until the first

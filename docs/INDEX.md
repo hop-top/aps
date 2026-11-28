@@ -24,7 +24,7 @@ Quick navigation to all APS documentation.
 - [**Move SMS and WhatsApp to uma**](user/uma-migration.md) — Opt-in migration of native services, verify, rollback
 
 ### Scripts
-- [**Scripts Documentation**](../scripts/README.md) — `setup-telegram.sh`, `setup-messenger.sh`
+- [**Scripts Documentation**](../scripts/README.md) — `setup-messenger.sh` (Telegram, Slack, Discord, mail), `setup-telegram.sh`
 
 ## Architecture & Design
 
@@ -49,7 +49,7 @@ Quick navigation to all APS documentation.
 ### Set up a messenger
 1. Read [Messengers Overview](MESSENGERS_OVERVIEW.md)
 2. Choose: [Telegram](user/uma-telegram.md) | [Discord](DISCORD_SETUP.md)
-3. Run: `./scripts/setup-messenger.sh --type=<platform>`
+3. Run: `./scripts/setup-messenger.sh --type <platform>`
 
 ### Inspect conversation history
 ```bash

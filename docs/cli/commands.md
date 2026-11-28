@@ -2059,7 +2059,7 @@ The command prints a "Starting <name>... running (PID <pid>)"
 progress line on a TTY, or emits structured runtime state with
 --json. On failure it surfaces the error and — for messenger
 devices missing a token — hints the corresponding
-aps secrets set <NAME>_TOKEN command. The Already-Running case
+aps profile secret set <profile> <NAME>_TOKEN command. The Already-Running case
 returns success.
 
 Mutates local runtime state. Idempotent only in the
@@ -2603,7 +2603,7 @@ The command prints a "Starting <name>... running (PID <pid>)"
 progress line on a TTY, or emits structured runtime state with
 --json. On failure it surfaces the error and — for messenger
 devices missing a token — hints the corresponding
-aps secrets set <NAME>_TOKEN command. The Already-Running case
+aps profile secret set <profile> <NAME>_TOKEN command. The Already-Running case
 returns success.
 
 Mutates local runtime state. Idempotent only in the
@@ -6009,6 +6009,7 @@ Create, list, and inspect agent profiles.
 * [aps profile export](#aps-profile-export)	 - Export a profile record
 * [aps profile import](#aps-profile-import)	 - Import a shared profile bundle or an agent role manifest
 * [aps profile list](#aps-profile-list)	 - List all available profiles
+* [aps profile secret](#aps-profile-secret)	 - Manage secrets in a profile's secret store
 * [aps profile share](#aps-profile-share)	 - Export a shareable profile bundle
 * [aps profile show](#aps-profile-show)	 - Show profile details
 * [aps profile status](#aps-profile-status)	 - Show bundle resolution status for a profile
@@ -6528,6 +6529,181 @@ aps profile list [flags]
 ### SEE ALSO
 
 * [aps profile](#aps-profile)	 - Manage agent profiles
+
+## aps profile secret
+
+Manage secrets in a profile's secret store
+
+### Options
+
+```
+  -h, --help[=true|false]   help for secret
+```
+
+### Options inherited from parent commands
+
+```
+      --format string            Output format (csv, human, json, table, text, yaml) (default "table")
+      --instance string          backend instance to target (defaults to config)
+      --no-color[=true|false]    Disable ANSI color
+      --no-hints[=true|false]    Suppress next-step hints after command output
+      --no-redact[=true|false]   disable redaction of secrets/PII in logs and output (DEBUG ONLY)
+      --offline[=true|false]     Disable network access
+  -p, --profile string           profile id (no default; workspace commands and the policy principal id fall back to $APS_PROFILE)
+      --quiet[=true|false]       Suppress non-essential output
+  -V, --verbose count            Increase log verbosity (-V=debug, -VV=trace)
+      --workspace string         workspace id (defaults to active workspace)
+```
+
+### SEE ALSO
+
+* [aps profile](#aps-profile)	 - Manage agent profiles
+* [aps profile secret delete](#aps-profile-secret-delete)	 - Remove a secret from a profile's secret store
+* [aps profile secret list](#aps-profile-secret-list)	 - List the secret names of a profile (never values)
+* [aps profile secret set](#aps-profile-secret-set)	 - Store a secret in a profile's secret store
+
+## aps profile secret delete
+
+Remove a secret from a profile's secret store
+
+### Synopsis
+
+Remove secret NAME from the profile's secret store (configured
+secrets.backend). Services that bind it as secret:NAME fail to authenticate
+until it is set again.
+
+Profile: the optional first argument; without it --profile, then
+$APS_PROFILE, then the user name ($USER, $USERNAME on Windows), first match
+wins. The profile must exist; none is created.
+
+Mutating: writes the secret store of the profile. Idempotent: removing a
+secret that is not there is a no-op.
+
+```
+aps profile secret delete [profile] <NAME> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for delete
+```
+
+### Options inherited from parent commands
+
+```
+      --format string            Output format (csv, human, json, table, text, yaml) (default "table")
+      --instance string          backend instance to target (defaults to config)
+      --no-color[=true|false]    Disable ANSI color
+      --no-hints[=true|false]    Suppress next-step hints after command output
+      --no-redact[=true|false]   disable redaction of secrets/PII in logs and output (DEBUG ONLY)
+      --offline[=true|false]     Disable network access
+  -p, --profile string           profile id (no default; workspace commands and the policy principal id fall back to $APS_PROFILE)
+      --quiet[=true|false]       Suppress non-essential output
+  -V, --verbose count            Increase log verbosity (-V=debug, -VV=trace)
+      --workspace string         workspace id (defaults to active workspace)
+```
+
+### SEE ALSO
+
+* [aps profile secret](#aps-profile-secret)	 - Manage secrets in a profile's secret store
+
+## aps profile secret list
+
+List the secret names of a profile (never values)
+
+### Synopsis
+
+Print the names of the secrets in the profile's secret store, one per
+line, sorted. Values are never printed.
+
+Profile: the optional first argument; without it --profile, then
+$APS_PROFILE, then the user name ($USER, $USERNAME on Windows), first match
+wins. The profile must exist; none is created.
+
+Read-only. Idempotent.
+
+```
+aps profile secret list [profile] [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for list
+```
+
+### Options inherited from parent commands
+
+```
+      --format string            Output format (csv, human, json, table, text, yaml) (default "table")
+      --instance string          backend instance to target (defaults to config)
+      --no-color[=true|false]    Disable ANSI color
+      --no-hints[=true|false]    Suppress next-step hints after command output
+      --no-redact[=true|false]   disable redaction of secrets/PII in logs and output (DEBUG ONLY)
+      --offline[=true|false]     Disable network access
+  -p, --profile string           profile id (no default; workspace commands and the policy principal id fall back to $APS_PROFILE)
+      --quiet[=true|false]       Suppress non-essential output
+  -V, --verbose count            Increase log verbosity (-V=debug, -VV=trace)
+      --workspace string         workspace id (defaults to active workspace)
+```
+
+### SEE ALSO
+
+* [aps profile secret](#aps-profile-secret)	 - Manage secrets in a profile's secret store
+
+## aps profile secret set
+
+Store a secret in a profile's secret store
+
+### Synopsis
+
+Store the value read from stdin as secret NAME of the profile, through
+the configured secrets.backend (the file backend edits the profile's
+secrets.env in place, owner-only). A service binding refers to it as
+--env NAME=secret:NAME.
+
+The value is never an argument and is never printed: pipe it on stdin
+(printf %s "$value" | aps profile secret set my-agent TELEGRAM_BOT_TOKEN), or
+type it at the hidden prompt on a terminal. One trailing newline is removed.
+An empty value, an unknown profile and a backend that cannot be written (the
+env backend is read-only) are refused with nothing stored.
+
+Profile: the optional first argument; without it --profile, then
+$APS_PROFILE, then the user name ($USER, $USERNAME on Windows), first match
+wins. The profile must exist; none is created.
+
+Mutating: writes the secret store of the profile. Idempotent: setting the
+same value again changes nothing.
+
+```
+aps profile secret set [profile] <NAME> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for set
+```
+
+### Options inherited from parent commands
+
+```
+      --format string            Output format (csv, human, json, table, text, yaml) (default "table")
+      --instance string          backend instance to target (defaults to config)
+      --no-color[=true|false]    Disable ANSI color
+      --no-hints[=true|false]    Suppress next-step hints after command output
+      --no-redact[=true|false]   disable redaction of secrets/PII in logs and output (DEBUG ONLY)
+      --offline[=true|false]     Disable network access
+  -p, --profile string           profile id (no default; workspace commands and the policy principal id fall back to $APS_PROFILE)
+      --quiet[=true|false]       Suppress non-essential output
+  -V, --verbose count            Increase log verbosity (-V=debug, -VV=trace)
+      --workspace string         workspace id (defaults to active workspace)
+```
+
+### SEE ALSO
+
+* [aps profile secret](#aps-profile-secret)	 - Manage secrets in a profile's secret store
 
 ## aps profile share
 

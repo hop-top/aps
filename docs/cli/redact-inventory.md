@@ -132,7 +132,7 @@ choke point that should redact it.
 - **X5** `internal/cli/adapter/create.go`, `start.go`, `pair.go`,
   `approve.go`, `presence_cmd.go`, `test_messenger.go` — adapter
   metadata, names, types, Q codes; no secrets in the printed values
-  (note: the `Set it: aps secrets set %s "your-token"` lines print
+  (note: the `Set it: ... | aps profile secret set <profile> %s` lines print
   the env-var NAME, not the value).
 - **X6** Bus `warn:` lines in `internal/cli/bus.go` — log token
   ABSENCE, never the value.

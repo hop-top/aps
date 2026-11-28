@@ -168,7 +168,7 @@ func renderCreateSuccess(dev *coreadapter.Adapter, profileID string) error {
 	fmt.Printf("    1. Edit manifest:  $EDITOR %s\n", dev.ManifestPath)
 	if dev.Type == coreadapter.AdapterTypeMessenger {
 		tokenEnv := fmt.Sprintf("%s_TOKEN", toEnvName(dev.Name))
-		fmt.Printf("    2. Set secrets:    aps secrets set %s \"...\"\n", tokenEnv)
+		fmt.Printf("    2. Set secrets:    printf %%s \"$VALUE\" | aps profile secret set %s %s\n", profileID, tokenEnv)
 	}
 	fmt.Printf("    3. Start device:   aps device start %s\n", dev.Name)
 	fmt.Println()
