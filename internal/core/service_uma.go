@@ -130,6 +130,7 @@ var umaAdapterSpecs = map[string]UmaAdapterSpec{
 		},
 		validate: validateUmaRelay,
 	},
+	UmaAdapterTelegram: umaTelegramSpec,
 	UmaAdapterHTTPMail: {
 		Key:            UmaAdapterHTTPMail,
 		Platform:       umaPlatformEmail,
@@ -337,6 +338,15 @@ const (
 		"(set --reply none)"
 )
 
+// adviceTelegramSecret is the advice for the native Telegram webhook secret
+// options: a telegram.messages service reads the secret from a binding.
+func adviceTelegramSecret(adapterKey string) string {
+	if adapterKey == UmaAdapterTelegram {
+		return "bind the webhook secret token with --env " + EnvTelegramWebhookSecret + "=secret:NAME"
+	}
+	return adviceTelegram
+}
+
 // genericWebhookAdapter reports whether the adapter verifies the generic
 // webhook auth options rather than a provider signature.
 func genericWebhookAdapter(adapterKey string) bool {
@@ -445,8 +455,8 @@ var umaIgnoredRules = []umaIgnoredRule{
 	onlyFor(OptionRecipientHeader, UmaAdapterHTTPMail, adviceMail),
 	onlyFor(OptionTrustedAuthservID, UmaAdapterHTTPMail, adviceMail),
 	onlyFor(OptionAuthResultsField, UmaAdapterHTTPMail, adviceMail),
-	{option: "webhook_secret_token", flag: "webhook-secret-token", advice: fixedAdvice(adviceTelegram)},
-	{option: "webhook_secret_token_env", flag: "webhook-secret-token-env", advice: fixedAdvice(adviceTelegram)},
+	{option: "webhook_secret_token", flag: "webhook-secret-token", advice: adviceTelegramSecret},
+	{option: "webhook_secret_token_env", flag: "webhook-secret-token-env", advice: adviceTelegramSecret},
 	{option: "bot_user_id", flag: "bot-user-id", advice: fixedAdvice(adviceSlack)},
 	{option: "require_bot_mention", flag: "require-bot-mention", boolean: true, advice: fixedAdvice(adviceSlack)},
 	{option: "dedup_ttl", flag: "dedup-ttl", advice: fixedAdvice(adviceSlack)},

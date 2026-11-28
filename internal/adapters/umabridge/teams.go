@@ -64,7 +64,7 @@ var teamsEntry = entry{
 	address: same,
 	// A reply goes to the conversation the message came from, as the native
 	// provider's did, not to the sender's personal chat.
-	selection: func() model.Selection { return model.Selection{Mode: model.ModePerRoom} },
+	selection: model.ModePerRoom,
 	normalize: teamsNormalize,
 }
 

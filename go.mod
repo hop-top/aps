@@ -37,6 +37,7 @@ require (
 	hop.top/kit v0.5.0-beta.16
 	hop.top/uma v0.1.0-alpha.0
 	hop.top/uma/adapter/chat/teams v0.1.0-alpha.0
+	hop.top/uma/adapter/chat/telegram v0.1.0-alpha.0
 	hop.top/uma/adapter/mail v0.1.0-alpha.0
 	hop.top/uma/adapter/messaging/meta v0.1.0-alpha.0
 	hop.top/uma/adapter/messaging/twilio v0.1.0-alpha.0
