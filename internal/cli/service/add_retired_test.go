@@ -55,15 +55,18 @@ func TestAddCmd_RetiredAdapterIsRefused(t *testing.T) {
 	}
 }
 
-// The three chat providers that moved to uma are refused by name and by their
-// former alias, with the command that moves existing services.
+// The chat providers and the email ticket adapter that moved to uma are
+// refused by name and by their former alias, with the command that moves
+// existing services.
 func TestAddCmd_RetiredChatProvidersAreRefused(t *testing.T) {
-	for _, name := range []string{"telegram", "slack", "teams"} {
+	for _, retired := range []struct{ typ, name string }{
+		{"message", "telegram"}, {"message", "slack"}, {"message", "teams"}, {"message", "discord"}, {"ticket", "email"},
+	} {
 		for label, args := range map[string][]string{
-			"alias":     {"add", "old", "--type", name, "--profile", "p"},
-			"canonical": {"add", "old", "--type", "message", "--adapter", name, "--profile", "p"},
+			"alias":     {"add", "old", "--type", retired.name, "--profile", "p"},
+			"canonical": {"add", "old", "--type", retired.typ, "--adapter", retired.name, "--profile", "p"},
 		} {
-			t.Run(name+"/"+label, func(t *testing.T) {
+			t.Run(retired.typ+"/"+retired.name+"/"+label, func(t *testing.T) {
 				t.Setenv("XDG_DATA_HOME", t.TempDir())
 				t.Setenv("APS_DATA_PATH", "")
 				cmd := newTestServiceCmd()
@@ -73,7 +76,7 @@ func TestAddCmd_RetiredChatProvidersAreRefused(t *testing.T) {
 				cmd.SetArgs(args)
 				err := cmd.Execute()
 				require.Error(t, err)
-				assert.Contains(t, err.Error(), "message/"+name)
+				assert.Contains(t, err.Error(), retired.typ+"/"+retired.name)
 				assert.Contains(t, err.Error(), "aps migrate services")
 			})
 		}

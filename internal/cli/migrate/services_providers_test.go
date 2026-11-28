@@ -69,3 +69,67 @@ func TestMigrateServices_ChatProviders(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, strings.Contains(out, "No services use a retired adapter"), out)
 }
+
+// The native Discord provider and the email ticket adapter, as the command
+// previews, moves and then leaves them.
+func TestMigrateServices_DiscordAndEmail(t *testing.T) {
+	isolate(t)
+	save(t, &core.ServiceConfig{
+		ID: "dc", Type: "message", Adapter: "discord", Profile: "p",
+		Env:     map[string]string{"DISCORD_BOT_TOKEN": "secret:DC_TOKEN"},
+		Options: map[string]string{"default_action": "p=a", "reply": "text"},
+	})
+	save(t, &core.ServiceConfig{
+		ID: "mail", Type: "ticket", Adapter: "email", Profile: "p",
+		Options: map[string]string{"default_action": "triage", "auth_token_env": "MAIL_TOKEN"},
+	})
+	dcBefore, mailBefore := fileBytes(t, "dc"), fileBytes(t, "mail")
+
+	// Dry run lists both with what is missing and writes nothing.
+	out, err := runServices(t, "", "--dry-run")
+	require.NoError(t, err)
+	for _, want := range []string{
+		"message/discord", "discord.chat", "application_id", "bot_user_id",
+		"ticket/email", "http.mail", "recipients",
+	} {
+		assert.Contains(t, out, want)
+	}
+	assert.Equal(t, dcBefore, fileBytes(t, "dc"))
+	assert.Equal(t, mailBefore, fileBytes(t, "mail"))
+
+	// Apply rewrites both.
+	out, err = runServices(t, "json")
+	require.NoError(t, err)
+	var reports []serviceReport
+	require.NoError(t, json.Unmarshal([]byte(out), &reports))
+	to := map[string]string{}
+	missing := map[string][]string{}
+	for _, r := range reports {
+		to[r.Service] = r.To
+		assert.Equal(t, actionMigrated, r.Action)
+		for _, m := range r.Missing {
+			missing[r.Service] = append(missing[r.Service], strings.Fields(m.Name)[0])
+		}
+	}
+	assert.Equal(t, map[string]string{"dc": "discord.chat", "mail": "http.mail"}, to)
+	assert.Equal(t, []string{"application_id", "bot_user_id"}, missing["dc"])
+	assert.Equal(t, []string{"recipients"}, missing["mail"])
+
+	dc, err := core.LoadService("dc")
+	require.NoError(t, err)
+	assert.Equal(t, "message", dc.Type)
+	assert.Equal(t, core.AdapterUma, dc.Adapter)
+	assert.Equal(t, core.UmaAdapterDiscord, dc.Options[core.OptionUmaAdapter])
+	assert.Equal(t, "secret:DC_TOKEN", dc.Env["DISCORD_BOT_TOKEN"])
+	mail, err := core.LoadService("mail")
+	require.NoError(t, err)
+	assert.Equal(t, "message", mail.Type)
+	assert.Equal(t, core.AdapterUma, mail.Adapter)
+	assert.Equal(t, core.UmaAdapterHTTPMail, mail.Options[core.OptionUmaAdapter])
+	assert.Equal(t, "secret:MAIL_TOKEN", mail.Env["MAIL_TOKEN"])
+
+	// A second run finds nothing left.
+	out, err = runServices(t, "")
+	require.NoError(t, err)
+	assert.Contains(t, out, "No services use a retired adapter")
+}
