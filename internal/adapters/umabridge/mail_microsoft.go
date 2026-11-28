@@ -27,6 +27,8 @@ import (
 // endpoint of the service's tenant; the national clouds are not hosted.
 var microsoftEntry = entry{
 	typeKey: model.TypeMicrosoftMail,
+	// Auto-replies and bounces never run the action (mail loops).
+	refuse: refuseAutomatedMail,
 	factory: func(d factoryDeps) adapter.Factory {
 		return microsoft.NewFactory(microsoft.Options{Endpoint: d.opts.Mail.GraphEndpoint})
 	},

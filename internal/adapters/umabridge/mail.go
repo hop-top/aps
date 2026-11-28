@@ -21,6 +21,8 @@ const mailDestination = "mail"
 
 var httpMailEntry = entry{
 	typeKey: model.TypeHttpMail,
+	// Auto-replies and bounces never run the action (mail loops).
+	refuse: refuseAutomatedMail,
 	factory: func(d factoryDeps) adapter.Factory {
 		return httpmail.NewFactory(httpmail.Options{ReplayStore: d.replay})
 	},

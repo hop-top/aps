@@ -86,10 +86,9 @@ func mailPayloadOf(m *model.Message) mailPayload {
 
 // refuseAutomatedMail keeps an auto-responder and a bounce from running the
 // action: answering one starts a mail loop. Automated is what RFC 3834 says:
-// an Auto-Submitted value other than "no", or a null reverse path. uma
-// records such mail as a message like any other; google.mail and
-// microsoft.mail do not surface the header on the message, so they cannot be
-// told apart here.
+// an Auto-Submitted value other than "no", or a null reverse path (smtp.mail
+// only). uma records such mail as a message like any other; every mail
+// adapter puts the raw Auto-Submitted value in its payload headers.
 func refuseAutomatedMail(m *model.Message) string {
 	p := mailPayloadOf(m)
 	if model.IsAutoSubmitted(p.Headers.AutoSubmitted) || (p.MailFrom != nil && *p.MailFrom == "") {
