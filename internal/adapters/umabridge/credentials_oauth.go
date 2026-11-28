@@ -2,6 +2,7 @@ package umabridge
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"net/http"
@@ -155,7 +156,8 @@ type oauthState struct {
 	mu  sync.Mutex
 	gen atomic.Uint64 // counts refreshes that issued a token
 
-	fp           string // client id and secret as last resolved
+	clientID     string // client id as last resolved
+	clientSecret string // client secret as last resolved
 	boundRefresh string // refresh token binding as last resolved
 	refresh      string // refresh token in use: boundRefresh, or its rotation
 
@@ -167,8 +169,9 @@ type oauthState struct {
 	warned  bool
 }
 
-func (st *oauthState) reset(fp, bound string) {
-	st.fp, st.boundRefresh, st.refresh = fp, bound, bound
+func (st *oauthState) reset(in tokenInputs) {
+	st.clientID, st.clientSecret = in.clientID, in.clientSecret
+	st.boundRefresh, st.refresh = in.refresh, in.refresh
 	st.access, st.expiry = "", time.Time{}
 	st.failed, st.retryAt, st.lastErr = 0, time.Time{}, nil
 	st.warned = false
@@ -200,11 +203,8 @@ func (c *credentials) oauthCredential(ctx context.Context, req ports.CredentialR
 		user, _ = c.value(spec.User)
 	}
 
-	// The client as resolved now, kept to notice a changed binding; compared,
-	// never derived from or written anywhere.
-	fp := clientID + "\x00" + clientSecret
 	tok, expiry, err := c.oauth.token(ctx, c, req, spec, tokenInputs{
-		fp: fp, clientID: clientID, clientSecret: clientSecret, refresh: refresh,
+		clientID: clientID, clientSecret: clientSecret, refresh: refresh,
 	})
 	if err != nil {
 		return nil, nil, err
@@ -213,7 +213,7 @@ func (c *credentials) oauthCredential(ctx context.Context, req ports.CredentialR
 }
 
 type tokenInputs struct {
-	fp, clientID, clientSecret, refresh string
+	clientID, clientSecret, refresh string
 }
 
 // token returns a usable access token, refreshing it when the cache is empty,
@@ -225,10 +225,10 @@ func (rt *oauthRuntime) token(ctx context.Context, c *credentials, req ports.Cre
 	defer st.mu.Unlock()
 
 	now := rt.clock.Now()
-	if in.fp != st.fp || in.refresh != st.boundRefresh {
+	if !st.sameClient(in) {
 		// A changed client or refresh token binding: what was cached, and any
 		// backoff earned by the old one, no longer applies.
-		st.reset(in.fp, in.refresh)
+		st.reset(in)
 	}
 	// A caller that saw its token rejected wants a new one, unless a refresh
 	// finished while it waited for the lock.
@@ -370,4 +370,17 @@ func profileSecretWriter(profile string) func(name, value string) error {
 		core.ResetProfileSecretCache()
 		return nil
 	}
+}
+
+// sameClient reports whether the client and refresh token bindings resolve to
+// what the cached state was built from. The values are compared in constant
+// time and only in memory; nothing is derived from them.
+func (st *oauthState) sameClient(in tokenInputs) bool {
+	return constantTimeEqual(st.clientID, in.clientID) &&
+		constantTimeEqual(st.clientSecret, in.clientSecret) &&
+		constantTimeEqual(st.boundRefresh, in.refresh)
+}
+
+func constantTimeEqual(a, b string) bool {
+	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }

@@ -122,7 +122,7 @@ func (t *teamsTokens) source() (*botauth.Source, error) {
 
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.src != nil && t.signs == signs {
+	if t.src != nil && sameSigning(t.signs, signs) {
 		return t.src, nil
 	}
 	src, err := botauth.New(cfg)
@@ -237,4 +237,13 @@ func stripTeamsMentions(text string) string {
 		text = text[:start] + text[start+end+len(closeTag):]
 	}
 	return strings.Join(strings.Fields(text), " ")
+}
+
+// sameSigning compares what two token sources sign with, in constant time.
+func sameSigning(a, b [4]string) bool {
+	same := true
+	for i := range a {
+		same = constantTimeEqual(a[i], b[i]) && same
+	}
+	return same
 }
