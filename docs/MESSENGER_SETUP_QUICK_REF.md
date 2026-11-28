@@ -141,6 +141,12 @@ endpoint. Inbound auth is the Microsoft-signed Bot Framework JWT; there is no
 signing secret, and `aps service test --probe` cannot impersonate Microsoft —
 verify with a real Teams message.
 
+To host Teams on uma instead, add `--type uma --uma-adapter microsoft.teams`
+with `--option tenant_id=<tenant GUID>` and `--option service_url=<Bot Connector
+URL>`, and bind either `TEAMS_APP_PASSWORD` or `TEAMS_APP_CERTIFICATE` with
+`TEAMS_APP_PRIVATE_KEY`; see
+[Microsoft Teams (`microsoft.teams`)](user/messengers.md#microsoft-teams-microsoftteams).
+
 ### Discord
 
 ```bash

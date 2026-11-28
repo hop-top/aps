@@ -144,7 +144,7 @@ func New(ctx context.Context, cfg Config) (*Bridge, error) {
 		blobs = fileBlobs{dir: filepath.Join(cfg.MediaDir, "blobs")}
 	}
 	factory := ent.factory(factoryDeps{
-		opts: cfg.Options, host: *host,
+		opts: cfg.Options, host: *host, creds: creds, http: httpClient,
 		// In memory, as the engine's store: replay rejection lasts as long
 		// as the bridge.
 		replay: webhookauth.NewMemoryReplayStore(0, clock),
@@ -238,14 +238,18 @@ func (b *Bridge) provision(ctx context.Context, serviceID string, ent entry, ext
 		return fmt.Errorf("uma bridge: configure channel: %w", err)
 	}
 	lock := true
+	selection := model.Selection{
+		Mode: model.ModePerContact, LockToSingle: &lock, LifecycleRules: model.RuleSetContactLifecycleV1,
+	}
+	if ent.selection != nil {
+		selection = ent.selection()
+	}
 	if _, err := cfgSvc.ConfigureInbox(ctx, model.ConfigureInbox{
 		Command: command("aps.bridge.inbox"),
 		Inbox: model.Inbox{
 			Ref: model.InboxRef{Tenant: tenant}, Channel: b.channel, Key: serviceID, Name: serviceID,
 			Destinations: []string{destination},
-			Selection: model.Selection{
-				Mode: model.ModePerContact, LockToSingle: &lock, LifecycleRules: model.RuleSetContactLifecycleV1,
-			},
+			Selection:    selection,
 		},
 	}); err != nil {
 		return fmt.Errorf("uma bridge: configure inbox: %w", err)

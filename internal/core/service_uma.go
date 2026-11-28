@@ -68,6 +68,10 @@ type UmaAdapterSpec struct {
 	// operator runs, authenticated by the generic webhook auth options
 	// (UmaWebhookAuthFor) instead of a provider signature.
 	GenericWebhook bool
+	// Verifies names what uma checks on an inbound request when it is not the
+	// provider's signature (the Bot Framework token of Teams); empty for the
+	// provider signature.
+	Verifies string
 	// platform derives Platform from the options, when the adapter serves
 	// more than one.
 	platform func(options map[string]string) string
@@ -133,6 +137,7 @@ var umaAdapterSpecs = map[string]UmaAdapterSpec{
 		GenericWebhook: true,
 		validate:       validateUmaHTTPMail,
 	},
+	UmaAdapterTeams: umaTeamsSpec,
 }
 
 // UmaAdapterCatalogue returns the supported uma adapter keys, sorted.
@@ -240,6 +245,9 @@ func describeUmaServiceRuntime(service *ServiceConfig) ServiceRuntimeInfo {
 	}
 	spec, _ := UmaAdapterSpecFor(key)
 	verifies := "the provider signature"
+	if spec.Verifies != "" {
+		verifies = spec.Verifies
+	}
 	if spec.GenericWebhook {
 		auth, _ := UmaWebhookAuthFor(service.Options)
 		verifies = "webhook auth: " + auth.Scheme
@@ -324,6 +332,7 @@ const (
 	adviceTicket   = "it is a ticket option; a uma service is a message service"
 	adviceRelay    = "only the relay.messages adapter reads it"
 	adviceMail     = "only the http.mail adapter reads it"
+	adviceTeams    = "only the microsoft.teams adapter reads it"
 	adviceMailOnly = "http.mail receives only; an action's reply is refused and logged, never sent " +
 		"(set --reply none)"
 )
@@ -385,6 +394,19 @@ func onlyFor(option, adapterKey, advice string) umaIgnoredRule {
 	}
 }
 
+// adviceTeamsAppID is the advice for the native app id options.
+const adviceTeamsAppID = "bind the app id with --env " + EnvTeamsAppID + "=secret:NAME"
+
+// teamsRule is a rule for a native Teams option a microsoft.teams service does
+// not read.
+func teamsRule(option, advice string) umaIgnoredRule {
+	return umaIgnoredRule{
+		option:  option,
+		applies: func(key, _ string) bool { return key == UmaAdapterTeams },
+		advice:  fixedAdvice(advice),
+	}
+}
+
 // umaIgnoredRules is every option a uma service accepts and the bridge does
 // not read, derived from what the bridge consumes: its channel configuration
 // (internal/adapters/umabridge catalogue), the env bindings it resolves, and
@@ -436,6 +458,11 @@ var umaIgnoredRules = []umaIgnoredRule{
 	{option: "group", flag: "group", advice: fixedAdvice(adviceTicket)},
 	{option: optionEvents, flag: optionEvents, advice: fixedAdvice(adviceTicket)},
 	{option: "provider", flag: "provider", advice: fixedAdvice("pick the provider with --uma-adapter")},
+	onlyFor(OptionTeamsTenantID, UmaAdapterTeams, adviceTeams),
+	onlyFor(OptionTeamsServiceURL, UmaAdapterTeams, adviceTeams),
+	teamsRule("app_id", adviceTeamsAppID),
+	teamsRule("app_id_env", adviceTeamsAppID),
+	teamsRule("teams_token_url", "uma mints the Bot Connector token from the tenant_id option, at the host's authority"),
 	{
 		option: "receive", flag: "receive",
 		applies: func(_, value string) bool { return !strings.EqualFold(value, receiveModeWebhook) },
