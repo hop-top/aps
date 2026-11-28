@@ -39,7 +39,6 @@ var slackEntry = entry{
 	},
 	address:    same,
 	selection:  model.ModePerRoom,
-	refuse:     refuseSlackBot,
 	normalize:  normalizeSlack,
 	noRedirect: true,
 }
@@ -50,15 +49,6 @@ func truthy(value string) bool {
 		return true
 	}
 	return false
-}
-
-// refuseSlackBot keeps the native provider's rule that a message of another
-// bot is not run: uma reports it as an automated message from a bot sender.
-func refuseSlackBot(m *model.Message) string {
-	if m.Author.Kind == model.ContactKindBot {
-		return "Slack bot message is not handled"
-	}
-	return ""
 }
 
 // slackPayload is the message payload the adapter attaches to every message:

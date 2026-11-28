@@ -59,6 +59,9 @@ func (p *provider) normalizeInteraction(st *turnState) (*msgtypes.NormalizedMess
 		return nil, errInteractionDeclined
 	}
 	msg.Text = strings.TrimSpace(msg.Text)
+	if err := p.agents.check(in.Actor.Kind, msg); err != nil {
+		return nil, err
+	}
 	if p.validate != nil {
 		if err := p.validate(msg); err != nil {
 			return nil, err

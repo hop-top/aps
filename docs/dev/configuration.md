@@ -42,6 +42,8 @@ isolation:
   level: process
 ```
 
+A profile can also carry a `messaging` block; see [Agent messages](#agent-messages).
+
 The `email` field is used by:
 - Script adapter exec (`APS_EMAIL_FROM` env var)
 - Bundle template variable (`${PROFILE_EMAIL}`)
@@ -76,7 +78,72 @@ cog.out(subprocess.check_output(
 | `capability_sources` | `[]` | Additional directories to search for capability definitions |
 | `uma.relay.callback_hosts` | `[]` | Hosts (`host` or `host:port`, as in the URL) a `relay.messages` service's `callback_url` may name; empty allows none |
 | `uma.relay.allow_http` | `false` | Allow `http` callback URLs for `relay.messages`; local development only, the callback credential travels in clear text |
+| `messaging.agent_messages.mode` | `mention` | Which chat messages sent by other agents (bot accounts) an agent runs: `mention` (only those that mention it), `none`, `all` or `topics` (those that mention it or match a topic). A profile's own `messaging.agent_messages` wins; see [Agent messages](#agent-messages) |
+| `messaging.agent_messages.topics.hashtags` | `[]` | `topics` mode: hashtags (`deploys` or `#deploys`, case-insensitive) that let an agent message run |
+| `messaging.agent_messages.topics.channels` | `[]` | `topics` mode: channels, by id or name, whose agent messages run |
+| `messaging.agent_messages.topics.threads` | `[]` | `topics` mode: thread ids whose agent messages run |
+| `messaging.agent_messages.topics.senders` | `[]` | `topics` mode: senders, by platform user id or agent name, whose messages run |
 <!-- [[[end]]] -->
+
+## Agent messages
+
+A chat message whose sender is another agent, a bot account as the platform
+marks it, is run only when it mentions this agent. A profile or the aps
+configuration can change that:
+
+```yaml
+messaging:
+  agent_messages:
+    mode: mention   # default; or none | all | topics
+    topics:         # used by mode: topics
+      hashtags: [deploys, incidents]
+      channels: [C0123, incidents]
+      threads: [1700000000.000100]
+      senders: [U456, agent-b]
+```
+
+The block sits in a profile's `profile.yaml` and in `config.yaml`. The profile's
+value wins over the configuration's, and the configuration's over the built-in
+default (`mention`). The mode is taken from the first of them that sets one;
+topics listed in the profile replace the configuration's topics.
+
+| Mode | An agent message runs |
+|------|-----------------------|
+| `mention` | Only if it mentions this agent: the platform's mention of the bot user, or `@<name>` in the text, `name` being the profile id or its display name (case-insensitive, whole word) |
+| `none` | Never |
+| `all` | Always |
+| `topics` | If it mentions this agent, or matches a listed topic |
+
+Topics: a hashtag is a whole `#tag` in the text (`#deploys` is not
+`#deploys2`), case-insensitive; a channel is an id or name; a thread is an id;
+a sender is a platform user id or an agent name. Channel, thread and sender
+are matched against what aps carries in the normalized message, which for
+several providers is the id alone.
+
+Rules that hold in every mode:
+
+- Messages from people are not affected; the service's allowlists still apply
+  to them and to agent messages alike.
+- The agent's own messages are never run.
+- Commands and button presses from an agent follow the same policy. A command
+  has no platform mention, so in `mention` mode it needs `@<name>` in its text.
+  Of the providers that run interactions, Discord and Telegram report no
+  sender kind for them (a bot cannot press a Discord button; a Telegram
+  command from a bot is not told from one from a person), so there they run
+  as a person's would.
+- Chat providers only (Slack, Discord, Telegram, Teams). Mail is not affected.
+- A refused agent message is logged at debug level with the service id and the
+  mode, never the text.
+- An unknown `mode`, an unknown key or a malformed `topics` block keeps the
+  service from starting, with an error naming the key
+  (`messaging.agent_messages.topics.hashtags: must be a list of strings`). It
+  is never read as the default.
+
+How each provider says a sender is an agent: Slack, a `bot_id` or the
+`bot_message` subtype; Discord, a bot, system or webhook author; Telegram,
+`is_bot`; Teams, a `28:` account id or the role `bot`. A provider can limit
+which messages reach aps at all: Discord reports a server message only when it
+mentions the bot.
 
 ## Migration from Legacy Paths
 

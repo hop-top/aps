@@ -112,6 +112,11 @@ contrast, is rebuilt on its next request after a change.
 | Flood control | Waited out and retried by uma |
 | Delivery status | `accepted` once queued; later failures are not reported to the action |
 
+Messages of other bots follow the
+[agent message policy](../dev/configuration.md#agent-messages): by default they
+run only when they mention the bot (its `@username`, or a reply to one of its
+messages) or `@<profile id or name>`.
+
 Commands and button presses follow the same service policy as a message from
 that chat (`allowed_chats`) and are de-duplicated the same
 way, so a redelivery runs the action once. `mentions_only` does not apply to

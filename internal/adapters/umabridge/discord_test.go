@@ -231,7 +231,12 @@ func TestDiscordGuildMessageNeedsAMentionDirectOnesDoNot(t *testing.T) {
 func TestDiscordMessageOfAnotherBotIsNotRun(t *testing.T) {
 	h := newDiscordHarness(t, dcService(), replyWith("ok"))
 	h.receive(t)
-	h.api.gw.dispatch(t, "MESSAGE_CREATE", dcFixture(t, "message_bot_author", nil))
+	// The fixture addresses the bot, which the default policy runs; this one
+	// mentions nobody.
+	h.api.gw.dispatch(t, "MESSAGE_CREATE", dcFixture(t, "message_dm", map[string]any{
+		"id": "1500000000000000006", "content": "automated hello",
+		"author": map[string]any{"id": dcOtherBot, "username": "other-bot", "bot": true},
+	}))
 	h.api.gw.dispatch(t, "MESSAGE_CREATE", dcFixture(t, "message_dm", nil))
 
 	waitFor(t, "marker", func() bool { return len(h.exec.calls()) == 1 })

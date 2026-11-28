@@ -48,6 +48,9 @@ type provider struct {
 	// validate is aps's service policy (allowed numbers, senders, channels),
 	// applied to the normalized message before anything else touches it.
 	validate func(*msgtypes.NormalizedMessage) error
+	// agents is the policy for messages sent by other agents; nil for an
+	// adapter that is not a chat.
+	agents *agentGate
 }
 
 var (
@@ -114,6 +117,9 @@ func (p *provider) NormalizeIngress(ctx context.Context, _ msgtypes.NativeIngres
 		if reason := p.entry.refuse(m); reason != "" {
 			return nil, msgtypes.ErrSenderNotAllowed(p.service, reason) //nolint:wrapcheck // typed refusal the runtime classifies
 		}
+	}
+	if err := p.agents.check(m.Author.Kind, msg); err != nil {
+		return nil, err
 	}
 	// Policy first: a refused sender's media is never copied out of the
 	// engine.

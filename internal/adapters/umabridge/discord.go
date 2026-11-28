@@ -49,7 +49,6 @@ var discordEntry = entry{
 	channel:     discordChannel,
 	address:     same,
 	selection:   model.ModePerRoom,
-	refuse:      refuseDiscordBot,
 	thread:      discordReplyThread,
 	normalize:   func(m *model.Message, msg *msgtypes.NormalizedMessage) { normalizeDiscord("", m, msg) },
 	interaction: discordInteraction,
@@ -138,16 +137,6 @@ func discordPublicKey(binding func(string) (string, bool)) error {
 		return fmt.Errorf("public key bound to %s is not a %d-byte Ed25519 key in hex", core.EnvDiscordPublicKey, discordPublicKeyBytes)
 	}
 	return nil
-}
-
-// refuseDiscordBot keeps one bot's reply from running another's action: uma
-// reports a bot, system or webhook author as an automated message from a bot
-// sender. What the application authored itself never reaches here.
-func refuseDiscordBot(m *model.Message) string {
-	if m.Author.Kind == model.ContactKindBot {
-		return "Discord bot message is not handled"
-	}
-	return ""
 }
 
 // discordPayload is the message payload the adapter attaches to every

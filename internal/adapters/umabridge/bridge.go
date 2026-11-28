@@ -186,7 +186,16 @@ func New(ctx context.Context, cfg Config) (*Bridge, error) {
 	// native providers' messages pass through, on the normalized message.
 	validator := msgtypes.NewServiceValidator()
 	policy := msgtypes.ServiceValidationConfig{ID: svc.ID, Adapter: svc.Adapter, Profile: svc.Profile, Env: svc.Env, Options: svc.Options}
+	var agents *agentGate
+	if isChat(ent.typeKey) {
+		agentPolicy, err := core.LoadAgentMessagePolicy(svc.Profile)
+		if err != nil {
+			return nil, errors.Join(fmt.Errorf("uma bridge: service %q: %w", svc.ID, err), engine.Close(context.WithoutCancel(ctx)))
+		}
+		agents = newAgentGate(svc.ID, agentPolicy, ownSenders(ent.typeKey, svc.Options, binding))
+	}
 	p := &provider{
+		agents:   agents,
 		platform: spec.PlatformFor(svc.Options), ingress: b.ingressMode(), entry: ent, key: key, service: svc.ID, receiving: destination,
 		mediaDir: cfg.MediaDir, receiveOnly: spec.ReceiveOnly,
 		validate: func(msg *msgtypes.NormalizedMessage) error { return validator.ValidateMessage(policy, msg) },

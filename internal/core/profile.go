@@ -132,6 +132,7 @@ type Profile struct {
 	Scope         *ScopeConfig         `yaml:"scope,omitempty" json:"scope,omitempty"`
 	Roles         []string             `yaml:"roles,omitempty" json:"roles,omitempty"` // owner, assignee, evaluator, auditor
 	TrustLedger   *TrustLedger         `yaml:"trust_ledger,omitempty" json:"trust_ledger,omitempty"`
+	Messaging     *MessagingConfig     `yaml:"messaging,omitempty" json:"messaging,omitempty"`
 }
 
 // KnowledgeConfig references external knowledge sources for a profile.

@@ -52,6 +52,7 @@ type Config struct {
 	Profile           ProfileDefaultsConfig `yaml:"profile,omitempty"`
 	Idempotency       IdempotencyConfig     `yaml:"idempotency,omitempty"`
 	Uma               UmaHostConfig         `yaml:"uma,omitempty"`
+	Messaging         *MessagingConfig      `yaml:"messaging,omitempty"`
 }
 
 // ProfileDefaultsConfig controls default behaviour when creating profiles.
