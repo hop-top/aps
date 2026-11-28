@@ -28,6 +28,9 @@ type MailOptions struct {
 	// Microsoft Graph root of a microsoft.mail service.
 	GmailEndpoint string
 	GraphEndpoint string
+	// GoogleCertsURL overrides where the keys that sign a Pub/Sub push token
+	// are fetched.
+	GoogleCertsURL string
 	// Poll overrides how long a mailbox receiver waits between rounds
 	// (Gmail history, Graph delta, IMAP on a server without IDLE); zero takes
 	// the adapter's.

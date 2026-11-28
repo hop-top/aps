@@ -380,11 +380,14 @@ var umaGoogleMailSpec = UmaAdapterSpec{
 	RequiredEnv:  []string{EnvGoogleClientID, EnvGoogleRefreshToken},
 	OptionalEnv:  []string{EnvGoogleClientSecret},
 	receiveModes: []UmaReceiveMode{{Name: UmaReceiveMailbox, Receiver: true}},
+	pushWebhook:  GmailPushEnabled,
 	validate:     validateUmaGoogleMail,
 }
 
 func validateUmaGoogleMail(svc *ServiceConfig, r *ServiceValidationResult) {
 	validateMailAddress(UmaAdapterGoogleMail, svc.Options, r, false)
+	validateMailPoll(UmaAdapterGoogleMail, svc.Options, r)
+	validateGmailPush(svc.Options, r)
 	warnNoAllowedSenders(UmaAdapterGoogleMail, svc.Options, r)
 }
 
@@ -392,8 +395,9 @@ var umaMicrosoftMailSpec = UmaAdapterSpec{
 	Key:          UmaAdapterMicrosoftMail,
 	Platform:     umaPlatformEmail,
 	RequiredEnv:  []string{EnvMicrosoftClientID, EnvMicrosoftRefreshToken},
-	OptionalEnv:  []string{EnvMicrosoftClientSecret},
+	OptionalEnv:  []string{EnvMicrosoftClientSecret, EnvMicrosoftNotificationSecret},
 	receiveModes: []UmaReceiveMode{{Name: UmaReceiveMailbox, Receiver: true}},
+	pushWebhook:  GraphPushEnabled,
 	validate:     validateUmaMicrosoftMail,
 }
 
@@ -407,5 +411,7 @@ func validateUmaMicrosoftMail(svc *ServiceConfig, r *ServiceValidationResult) {
 	if m := strings.TrimSpace(o[OptionMailMailbox]); m != "" && strings.ContainsAny(m, " \t\r\n/?#") {
 		r.Issues = append(r.Issues, "uma "+key+" option "+OptionMailMailbox+" must be a user ID or user principal name")
 	}
+	validateMailPoll(key, o, r)
+	validateGraphPush(svc, r)
 	warnNoAllowedSenders(key, o, r)
 }

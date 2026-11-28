@@ -4,14 +4,15 @@
 
 `--type uma` hosts a mailbox in an in-process uma engine. Four adapters
 cover the ways mail reaches a profile action, and all four are run by
-`aps serve`: none has a webhook.
+`aps serve`. None has a webhook, except `google.mail` and `microsoft.mail`
+with push turned on.
 
 | `--uma-adapter` | Mail comes from | Replies go out through |
 | --- | --- | --- |
 | `imap.mail` | An IMAP mailbox (IDLE, or polling on a server without it) | SMTP submission of the same account |
 | `smtp.mail` | An SMTP listener `aps serve` opens (an MX, or a local MTA handing mail over) | An SMTP relay you name |
-| `google.mail` | A Gmail mailbox, by `users.history` polling | `users.messages.send` |
-| `microsoft.mail` | A Microsoft 365 or Outlook.com mailbox, by a Graph delta query | `createReply`, then `send` |
+| `google.mail` | A Gmail mailbox, by `users.history` polling, and Pub/Sub push when set | `users.messages.send` |
+| `microsoft.mail` | A Microsoft 365 or Outlook.com mailbox, by a Graph delta query, and change notifications when set | `createReply`, then `send` |
 
 For mail posted to aps by a relay you run, use `http.mail` (receive only):
 [Email relay](uma-migration.md#email-relay-httpmail).
@@ -27,7 +28,8 @@ and validation warns: set `--allowed-sender`.
 on shutdown, next to the services it serves. No other command starts one:
 `aps service start` says the service receives under `aps serve` and prints no
 webhook URL. The service's webhook route (`/services/<id>/webhook`) answers
-`404` to every request.
+`404` to every request, except for a `google.mail` or `microsoft.mail` service
+with push turned on (see [Push](#push)).
 
 The receive mode is `mailbox` (`imap.mail`, `google.mail`, `microsoft.mail`)
 or `listener` (`smtp.mail`). It is the default, and the only one: leave
@@ -142,10 +144,9 @@ aps service add gmail-support \
 OAuth 2.0 flow; aps only exchanges it, at `oauth2.googleapis.com`.
 
 The receiver reads `users.history` from the stored history id every five
-minutes; a first start synchronizes the inbox messages of the last hour.
-Gmail push (a Pub/Sub topic and an authenticated push subscription) is not
-set up, so no webhook is hosted and a message can wait up to five minutes.
-Replies are sent into the Gmail thread of the message they answer.
+minutes (see `poll_interval_ms`); a first start synchronizes the inbox
+messages of the last hour. Without push, a message can wait up to the poll
+interval. Replies are sent into the Gmail thread of the message they answer.
 
 ## microsoft.mail
 
@@ -170,11 +171,65 @@ The token needs the delegated or application permissions `Mail.ReadWrite` and
 flow; aps exchanges it at `login.microsoftonline.com`, for the tenant named.
 Only the global cloud is hosted.
 
-The receiver resumes a delta query on the inbox every five minutes, and a
-first start reads the messages of the last hour. Graph change notifications
-(a public notification URL, `validationToken` and `clientState`) are not set
-up, so no webhook is hosted and a message can wait up to five minutes. A
+The receiver resumes a delta query on the inbox every five minutes (see
+`poll_interval_ms`), and a first start reads the messages of the last hour.
+Without change notifications, a message can wait up to the poll interval. A
 reply is created as a reply to the received message, updated and sent.
+
+## Poll interval and push
+
+Both mailbox adapters poll, and push is opt-in next to the polling, which
+stays on as the safety net for notifications the provider drops.
+
+`poll_interval_ms` (`google.mail`, `microsoft.mail`) is the wait between two
+reads of the mailbox, in milliseconds, from `30000` (30 seconds) to `3600000`
+(one hour); unset is five minutes. The adapter spreads each wait by 10% so
+mailboxes do not poll in phase. A value outside the bounds, or one that is not
+a whole number, is refused by `service add` and at start.
+
+### Push
+
+With push on, `aps serve` still runs the receiver, and the service's webhook
+route (`POST /services/<id>/webhook`) is mounted for the provider. With push
+off the route answers `404` as before. The route is served by the receiver's
+own engine, so a notification wakes that receiver; until the receiver runs,
+the route answers `503` and the provider retries. Push settings are read when
+`aps serve` starts, like the rest of the service.
+
+The adapter, not aps, authenticates every push before it reads anything. aps
+adds no check of its own in front of it.
+
+`google.mail`: Pub/Sub push. The receiver keeps a `users.watch` on the inbox
+for the topic and renews it; Gmail notifies the topic, and a push subscription
+on it posts to the service's webhook URL with authentication enabled.
+
+| Option | Required with `topic` | Meaning |
+| --- | --- | --- |
+| `topic` | | The Pub/Sub topic, `projects/<project>/topics/<topic>`; setting it turns push on |
+| `push_audience` | yes | The audience the subscription's OIDC token carries; the webhook URL, unless the subscription says otherwise |
+| `push_service_account` | yes | The email of the service account the subscription authenticates as |
+
+A push is accepted only with a bearer token signed by a current Google key,
+issued by Google, for `push_audience`, naming `push_service_account` with a
+verified email, and unexpired. A missing token is answered `401`, a rejected
+one `403`, and neither reaches Gmail. A valid push reads one history page and
+runs the mail it finds, and wakes the receiver. Grant the Pub/Sub service
+account `gmail-api-push@system.gserviceaccount.com` publish rights on the
+topic.
+
+`microsoft.mail`: Graph change notifications. The receiver keeps a
+subscription on the inbox for `notification_url` and renews it.
+
+| Option or binding | Required | Meaning |
+| --- | --- | --- |
+| `notification_url` | | The public `https` URL of the service webhook, `<public base>/services/<id>/webhook`; setting it turns push on. A URL with another path gets a warning: the notifications arrive only if a proxy maps it to the route |
+| `MICROSOFT_NOTIFICATION_SECRET` | with `notification_url` | A secret of at least 16 bytes; the subscription's `clientState` is derived from it (HMAC), and the secret never reaches Graph |
+
+The webhook answers Graph's `validationToken` handshake, and accepts a
+notification only when its `clientState` matches, compared in constant time;
+a request with none that does is answered `403`. A notified message is read
+from the mailbox by its id and runs the action. Lifecycle notifications
+(reauthorization, subscription removal, missed) wake the receiver.
 
 ## Credentials
 
@@ -187,7 +242,7 @@ Which bindings a service needs depends on the kind of credential.
 | `imap.mail` (IMAP and submission, one credential) | `IMAP_USERNAME`, `IMAP_PASSWORD` | `IMAP_CLIENT_CERT`, `IMAP_CLIENT_KEY` (PEM) | `IMAP_USERNAME`, `IMAP_OAUTH_CLIENT_ID`, `IMAP_OAUTH_REFRESH_TOKEN`; `IMAP_OAUTH_CLIENT_SECRET` |
 | `smtp.mail` (the relay) | `SMTP_USERNAME`, `SMTP_PASSWORD` | `SMTP_CLIENT_CERT`, `SMTP_CLIENT_KEY` (PEM) | `SMTP_USERNAME`, `SMTP_OAUTH_CLIENT_ID`, `SMTP_OAUTH_REFRESH_TOKEN`; `SMTP_OAUTH_CLIENT_SECRET` |
 | `google.mail` | | | `GOOGLE_CLIENT_ID`, `GOOGLE_REFRESH_TOKEN`; `GOOGLE_CLIENT_SECRET` |
-| `microsoft.mail` | | | `MICROSOFT_CLIENT_ID`, `MICROSOFT_REFRESH_TOKEN`; `MICROSOFT_CLIENT_SECRET` |
+| `microsoft.mail` | | | `MICROSOFT_CLIENT_ID`, `MICROSOFT_REFRESH_TOKEN`; `MICROSOFT_CLIENT_SECRET`; with push, `MICROSOFT_NOTIFICATION_SECRET` |
 
 A service binds one kind completely; `service add` names a binding that is
 missing, and refuses two kinds at once. A client certificate authenticates
@@ -269,7 +324,8 @@ The route changes with the type: `POST /services/<id>/webhook`, not
 Options: `address`, `imap_host`, `imap_port`, `imap_security`, `smtp_host`,
 `smtp_port`, `smtp_security`, `mailbox`, `oauth_provider`, `tenant_id`,
 `listen`, `insecure_remote`, `hostname`, `relay_host`, `relay_port`,
-`relay_security` (with `recipients`, as `http.mail` has it).
+`relay_security` (with `recipients`, as `http.mail` has it), `poll_interval_ms`,
+`topic`, `push_audience`, `push_service_account`, `notification_url`.
 
 Bindings: `IMAP_USERNAME`, `IMAP_PASSWORD`, `IMAP_CLIENT_CERT`,
 `IMAP_CLIENT_KEY`, `IMAP_OAUTH_CLIENT_ID`, `IMAP_OAUTH_CLIENT_SECRET`,
@@ -277,5 +333,6 @@ Bindings: `IMAP_USERNAME`, `IMAP_PASSWORD`, `IMAP_CLIENT_CERT`,
 `SMTP_CLIENT_CERT`, `SMTP_CLIENT_KEY`, `SMTP_OAUTH_CLIENT_ID`,
 `SMTP_OAUTH_CLIENT_SECRET`, `SMTP_OAUTH_REFRESH_TOKEN`, `GOOGLE_CLIENT_ID`,
 `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, `MICROSOFT_CLIENT_ID`,
-`MICROSOFT_CLIENT_SECRET`, `MICROSOFT_REFRESH_TOKEN`; and, only in a migrated
+`MICROSOFT_CLIENT_SECRET`, `MICROSOFT_REFRESH_TOKEN`,
+`MICROSOFT_NOTIFICATION_SECRET`; and, only in a migrated
 service, `MAIL_WEBHOOK_TOKEN`, `MAIL_WEBHOOK_SECRET`.
