@@ -338,8 +338,11 @@ func TestTelegramEditOfAKnownMessageIsNotMessageOnTheUmaPath(t *testing.T) {
 		"the edit of a known message ran no action")
 }
 
-// A message of another bot runs the action, as it did on the native provider.
+// A message of another bot runs the action, as it did on the native provider,
+// under the policy that lets every agent message through; the default runs
+// only the ones that mention the agent (agent_policy_test.go).
 func TestTelegramMessageOfAnotherBotRunsTheAction(t *testing.T) {
+	useAgentPolicy(t, core.AgentMessagesAll, core.AgentMessageTopics{})
 	h := newTelegramHarness(t, tgService(), replyWith("ok"))
 	raw, _ := json.Marshal(map[string]any{"update_id": 1, "message": map[string]any{
 		"message_id": 96, "from": map[string]any{"id": 3300, "is_bot": true, "first_name": "Other"},

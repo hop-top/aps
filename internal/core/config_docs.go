@@ -48,7 +48,30 @@ var configFieldTable = map[string]ConfigFieldDoc{
 		Default:     "`false`",
 		Description: "Allow `http` callback URLs for `relay.messages`; local development only, the callback credential travels in clear text",
 	},
+	"messaging.agent_messages.mode": {
+		Default:     "`mention`",
+		Description: "Which chat messages sent by other agents (bot accounts) an agent runs: `mention` (only those that mention it), `none`, `all` or `topics` (those that mention it or match a topic). A profile's own `messaging.agent_messages` wins; see [Agent messages](#agent-messages)",
+	},
+	"messaging.agent_messages.topics.hashtags": {
+		Default:     emptyListDefault,
+		Description: "`topics` mode: hashtags (`deploys` or `#deploys`, case-insensitive) that let an agent message run",
+	},
+	"messaging.agent_messages.topics.channels": {
+		Default:     emptyListDefault,
+		Description: "`topics` mode: channels, by id or name, whose agent messages run",
+	},
+	"messaging.agent_messages.topics.threads": {
+		Default:     emptyListDefault,
+		Description: "`topics` mode: thread ids whose agent messages run",
+	},
+	"messaging.agent_messages.topics.senders": {
+		Default:     emptyListDefault,
+		Description: "`topics` mode: senders, by platform user id or agent name, whose messages run",
+	},
 }
+
+// emptyListDefault is the rendered default of a list field that is empty.
+const emptyListDefault = "`[]`"
 
 // Locations for config sections whose leaves are documented outside the
 // global Fields table.

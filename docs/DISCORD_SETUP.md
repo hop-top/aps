@@ -109,7 +109,7 @@ commands and presses to it.
 | Slash command | `/name arguments`, where a subcommand is part of the name (`/ticket close`) and the arguments are a JSON object of option name to value, or a context menu command's target ID | The channel, and the thread it came from |
 | Button or select | The component's custom id; selected values are in the `discord_values` metadata | The channel, and the thread it came from |
 | Modal submission, autocomplete | Not run | n/a |
-| Message of a bot or webhook | Not run | n/a |
+| Message of a bot or webhook | Per the [agent message policy](dev/configuration.md#agent-messages): by default only when it mentions the bot | As for a message |
 
 Metadata keys: `discord_channel_id`, `discord_parent_channel_id` (in a thread),
 `discord_guild_id`, `discord_message_id`, `discord_bot_mentioned`; for

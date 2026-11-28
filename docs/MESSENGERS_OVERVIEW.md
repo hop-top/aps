@@ -256,8 +256,10 @@ Controls and limits:
 - `--allowed-channel` matches Slack channel IDs.
 - `--require-bot-mention` blocks non-DM messages unless the event is
   `app_mention` or text contains `<@BOT_USER_ID>`.
-- Slack bot messages are ignored and duplicate `event_id` deliveries are
-  dropped by uma.
+- Slack bot messages follow the
+  [agent message policy](dev/configuration.md#agent-messages) (by default only
+  those that mention the bot run); duplicate `event_id` deliveries are dropped
+  by uma.
 - Replies use `chat.postMessage` and are text only; file upload is not
   supported.
 

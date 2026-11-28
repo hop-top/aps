@@ -44,6 +44,31 @@ func TestConfigFieldDocsPinned(t *testing.T) {
 			Default:     "`false`",
 			Description: "Allow `http` callback URLs for `relay.messages`; local development only, the callback credential travels in clear text",
 		},
+		{
+			Path:        "messaging.agent_messages.mode",
+			Default:     "`mention`",
+			Description: "Which chat messages sent by other agents (bot accounts) an agent runs: `mention` (only those that mention it), `none`, `all` or `topics` (those that mention it or match a topic). A profile's own `messaging.agent_messages` wins; see [Agent messages](#agent-messages)",
+		},
+		{
+			Path:        "messaging.agent_messages.topics.hashtags",
+			Default:     "`[]`",
+			Description: "`topics` mode: hashtags (`deploys` or `#deploys`, case-insensitive) that let an agent message run",
+		},
+		{
+			Path:        "messaging.agent_messages.topics.channels",
+			Default:     "`[]`",
+			Description: "`topics` mode: channels, by id or name, whose agent messages run",
+		},
+		{
+			Path:        "messaging.agent_messages.topics.threads",
+			Default:     "`[]`",
+			Description: "`topics` mode: thread ids whose agent messages run",
+		},
+		{
+			Path:        "messaging.agent_messages.topics.senders",
+			Default:     "`[]`",
+			Description: "`topics` mode: senders, by platform user id or agent name, whose messages run",
+		},
 	}
 	if !reflect.DeepEqual(docs, want) {
 		t.Errorf("ConfigFieldDocs mismatch:\n got: %#v\nwant: %#v", docs, want)

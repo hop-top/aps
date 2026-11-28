@@ -239,7 +239,8 @@ with a real message from the installed app. See
 ### Discord
 
 Discord is hosted through uma: `--type uma --uma-adapter discord.chat`. See
-[Discord setup](../DISCORD_SETUP.md).
+[Discord setup](../DISCORD_SETUP.md). Messages of other bots follow the
+[agent message policy](../dev/configuration.md#agent-messages).
 
 ### SMS
 
@@ -479,7 +480,9 @@ aps service add team-chat-uma \
   mentions the bot; direct messages always pass. A message and the
   `app_mention` Slack sends for it are one event. A leading `<@bot>` is
   stripped from the text the action sees. The bot's own messages are never
-  reported; a message of another bot is refused and logged.
+  reported. A message of another bot follows the
+  [agent message policy](../dev/configuration.md#agent-messages): by default it
+  runs only when it mentions the bot.
 - **Replies** are `chat.postMessage` calls, sent asynchronously, in the
   thread of the message they answer: a top-level message starts a thread, a
   thread reply stays in its thread. Text only. A reply's attachments are
@@ -594,6 +597,9 @@ aps service add teams-uma \
   is its thread. Sender ids are Teams account ids (`29:...`), so
   `--allowed-number` and `--allowed-channel` filter on `29:...` and conversation
   ids. A reply goes to the conversation the message came from, as a reply to it.
+- **Messages of other bots** follow the
+  [agent message policy](../dev/configuration.md#agent-messages): by default
+  they run only when they mention the bot.
 - **Not carried.** Attachments are described, not fetched: an attachment-only
   message has empty text and no attachment URL. Only text replies are sent.
   Edits, deletions, reactions and card actions are recorded by uma but start no

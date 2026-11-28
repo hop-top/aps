@@ -102,6 +102,9 @@ type telegramPayload struct {
 	MessageID int64  `json:"message_id"`
 	Thread    int64  `json:"thread"`
 	ReplyTo   int64  `json:"reply_to"`
+	// Addressed is the platform's own sign that the message is meant for the
+	// bot: it mentions it, or replies to one of its messages.
+	Addressed bool `json:"addressed"`
 }
 
 // telegramMedia is uma's description of the files a message carries.
@@ -133,6 +136,7 @@ func telegramMessage(m *model.Message, msg *msgtypes.NormalizedMessage) {
 	msg.Channel = msgtypes.Channel{ID: chat, Name: chat, Type: telegramChannelType(p.ChatType), PlatformID: chat}
 	msg.PlatformMetadata["telegram_chat_id"] = chat
 	msg.PlatformMetadata["telegram_message_id"] = strconv.FormatInt(p.MessageID, 10)
+	msg.PlatformMetadata["telegram_bot_mentioned"] = p.Addressed
 	switch {
 	case p.Thread != 0:
 		thread := strconv.FormatInt(p.Thread, 10)
