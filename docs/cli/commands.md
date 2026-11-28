@@ -5207,7 +5207,7 @@ Long-running daemon that subscribes to configured bus topic patterns
 for the given profile and prints every matching event as JSONL on stdout.
 
 Honors SIGTERM/SIGINT for graceful shutdown — in-flight async forwarders
-flush before exit (see drainBus in internal/cli/bus.go).
+flush before exit.
 
 Examples:
   aps listen --profile noor
@@ -9562,7 +9562,7 @@ By default, all detected conflicts are listed (pending, auto-resolved
 awaiting review, manual, and fully resolved). Use --unresolved to
 narrow to only conflicts still requiring attention.
 
-The --workspace flag is a global (T-0376) and inherits from the active
+The --workspace flag is a global and inherits from the active
 workspace when not supplied.
 
 ```
@@ -9775,19 +9775,19 @@ Delete a context variable
 
 Remove a key from the workspace's shared context store and
 persist the truncated snapshot. The delete is mediated by the
-T-1292 policy gate: the kit pre_persisted topic is published with
+policy gate: the kit pre_persisted topic is published with
 Op=delete and kind=workspace_context before the in-memory mutation
 fans out, and CEL rules can veto via context.request_attrs (the
 variable's visibility and the calling workspace_id are stuffed in
 for the principal/role resolver to read).
 
 --workspace inherits from the active workspace, --profile names
-the deleting agent, and --note (T-1291) attaches a free-form
+the deleting agent, and --note attaches a free-form
 rationale that flows into the policy context. Marked
 SideEffectDestructiveLocal: a destructive-token confirm gates the
 apply path (--force bypasses) and --dry-run is opted out because
 preview would only restate the key argument. Deleting a key that
-is absent (or private and owned by another profile, per T-1309)
+is absent (or private and owned by another profile)
 returns a not-found error rather than silently succeeding.
 
 Confirmation token: this command refuses to run without --confirm-token,
@@ -9841,11 +9841,11 @@ Get a context variable
 Read a single context variable from the active or selected
 workspace and print its value to stdout.
 
-The lookup honours the T-1309 visibility filter: when --profile (or
+The lookup honours the visibility filter: when --profile (or
 the inherited APS_PROFILE global) is set, private variables owned
 by other profiles are hidden and the key reads as not found.
 Passing no profile falls through to the raw view used by tooling
-and tests. --workspace inherits from the active workspace (T-0376);
+and tests. --workspace inherits from the active workspace;
 --json swaps the bare-value output for the full ContextVariable
 record. Companion: aps workspace ctx set, ctx list, ctx history.
 
@@ -9938,7 +9938,7 @@ List all context variables
 
 List context variables in the active or selected workspace.
 
-The --workspace flag is a global (T-0376) and inherits from the
+The --workspace flag is a global and inherits from the
 active workspace when not supplied. Use --key-prefix to narrow
 the listing to keys starting with a given string.
 
@@ -9983,7 +9983,7 @@ Set a context variable in the workspace.
 By default variables are workspace-wide ("shared"): visible to every
 member, gated by the per-key ACL. Pass --private to scope the
 variable to the current profile only — private variables are
-invisible to other profiles' workspace ctx get/list (T-1309).
+invisible to other profiles' workspace ctx get/list.
 
 ```
 aps workspace ctx set <key> <value> [flags]
