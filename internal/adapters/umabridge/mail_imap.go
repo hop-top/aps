@@ -21,7 +21,7 @@ var imapEntry = entry{
 	purposes:        fixed(nil),
 	credentialSpecs: imapCredentialSpecs,
 	channel:         imapChannel,
-	tune:            tuneMailPoll("poll_interval_ms"),
+	tune:            tuneMailPoll,
 	address:         same,
 	normalize:       stableMailMessage("imap"),
 	refuse:          refuseAutomatedMail,

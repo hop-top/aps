@@ -259,25 +259,27 @@ func mailOAuth(options map[string]string) (*oauthProvider, error) {
 	return nil, errors.New("option " + core.OptionOAuthProvider + " must be google or microsoft")
 }
 
+// mailPollField is the poll interval field of every uma mail adapter's
+// configuration, in milliseconds.
+const mailPollField = "poll_interval_ms"
+
 // tuneMailPoll sets the poll interval a mail adapter's configuration carries,
 // for a host that overrides it (a test).
-func tuneMailPoll(field string) func(model.Extension, Options) (model.Extension, error) {
-	return func(ext model.Extension, o Options) (model.Extension, error) {
-		if o.Mail.Poll <= 0 {
-			return ext, nil
-		}
-		var cfg map[string]any
-		if err := json.Unmarshal(ext.Data, &cfg); err != nil {
-			return ext, fmt.Errorf("mail configuration: %w", err)
-		}
-		cfg[field] = o.Mail.Poll.Milliseconds()
-		data, err := json.Marshal(cfg)
-		if err != nil {
-			return ext, fmt.Errorf("mail configuration: %w", err)
-		}
-		ext.Data = data
+func tuneMailPoll(ext model.Extension, o Options) (model.Extension, error) {
+	if o.Mail.Poll <= 0 {
 		return ext, nil
 	}
+	var cfg map[string]any
+	if err := json.Unmarshal(ext.Data, &cfg); err != nil {
+		return ext, fmt.Errorf("mail configuration: %w", err)
+	}
+	cfg[mailPollField] = o.Mail.Poll.Milliseconds()
+	data, err := json.Marshal(cfg)
+	if err != nil {
+		return ext, fmt.Errorf("mail configuration: %w", err)
+	}
+	ext.Data = data
+	return ext, nil
 }
 
 // providerMessageID is the id the provider gave the message: Gmail's, Graph's.

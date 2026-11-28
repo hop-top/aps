@@ -42,7 +42,7 @@ var microsoftEntry = entry{
 		}}}, nil
 	},
 	channel:   microsoftChannel,
-	tune:      tuneMailPoll("poll_interval_ms"),
+	tune:      tuneMailPoll,
 	address:   same,
 	normalize: stableMailMessage("graph"),
 }
