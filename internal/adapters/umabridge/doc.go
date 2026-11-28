@@ -15,6 +15,16 @@
 // back as a uma Messages.Reply, which the engine's delivery worker sends
 // through the provider adapter.
 //
+// Credential kinds: a purpose is a static secret by default. A catalogue
+// entry may also give it a username and password, a PEM client certificate
+// and key, or OAuth2 with a refresh token (Google or Microsoft, whose token
+// endpoints are fixed by the entry). Which one is returned follows what the
+// adapter accepts and what the service binds. Access tokens are cached in
+// memory and refreshed shortly before expiry, one refresh at a time; a
+// refresh token the provider rotates is written back to the profile's secret
+// backend under the binding's secret name. Obtaining the first refresh token
+// is the provider's own consent flow, outside the bridge.
+//
 // Not here: mounting the provider webhook at a URL (Bridge.Webhook is the
 // seam; the messenger adapter mounts it at the service's webhook route), and
 // mapping uma conversations onto aps session history.

@@ -20,6 +20,12 @@ type credentials struct {
 	env      map[string]string // the service's env bindings
 	store    core.SecretLookup
 	environ  core.SecretLookup
+
+	// service, specs and oauth give a purpose the kinds beyond a static
+	// secret (see configure); empty for a service that needs none.
+	service string
+	specs   map[string]credSpec
+	oauth   *oauthRuntime
 }
 
 func newCredentials(purposes, env map[string]string, store core.SecretLookup) *credentials {
@@ -39,7 +45,10 @@ func (c *credentials) value(binding string) (string, bool) {
 	return core.ResolveSecretValue(bound, c.store, c.environ)
 }
 
-func (c *credentials) Resolve(_ context.Context, req ports.CredentialRequest) (ports.Credential, error) {
+func (c *credentials) Resolve(ctx context.Context, req ports.CredentialRequest) (ports.Credential, error) {
+	if spec, ok := c.specs[req.Purpose]; ok {
+		return c.resolveSpec(ctx, req, spec)
+	}
 	binding, ok := c.purposes[req.Purpose]
 	if !ok {
 		return nil, model.NewError(model.Unsupported, "no credential for purpose")

@@ -106,6 +106,9 @@ func New(ctx context.Context, cfg Config) (*Bridge, error) {
 		store = core.ProfileSecretLookup(svc.Profile)
 	}
 	creds := newCredentials(ent.purposes(svc.Options), svc.Env, store)
+	if err := attachCredentialKinds(creds, ent, svc, cfg); err != nil {
+		return nil, fmt.Errorf("uma bridge: %w", err)
+	}
 	binding := func(name string) (string, bool) { return creds.value(name) }
 	extension, destination, err := ent.channel(svc.Options, binding)
 	if err != nil {
