@@ -155,6 +155,11 @@ aps adapter messenger link add main-telegram \
 aps adapter messenger start main-telegram
 ```
 
+## Hosted By uma
+
+The same bot can be hosted by an in-process uma engine instead; see
+[Host a Telegram Bot Through uma](user/uma-telegram.md).
+
 ## Troubleshooting
 
 | Problem | Check |

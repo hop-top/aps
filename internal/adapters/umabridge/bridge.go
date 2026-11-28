@@ -237,19 +237,12 @@ func (b *Bridge) provision(ctx context.Context, serviceID string, ent entry, ext
 	if err != nil {
 		return fmt.Errorf("uma bridge: configure channel: %w", err)
 	}
-	lock := true
-	selection := model.Selection{
-		Mode: model.ModePerContact, LockToSingle: &lock, LifecycleRules: model.RuleSetContactLifecycleV1,
-	}
-	if ent.selection != nil {
-		selection = ent.selection()
-	}
 	if _, err := cfgSvc.ConfigureInbox(ctx, model.ConfigureInbox{
 		Command: command("aps.bridge.inbox"),
 		Inbox: model.Inbox{
 			Ref: model.InboxRef{Tenant: tenant}, Channel: b.channel, Key: serviceID, Name: serviceID,
 			Destinations: []string{destination},
-			Selection:    selection,
+			Selection:    ent.selectionRule(),
 		},
 	}); err != nil {
 		return fmt.Errorf("uma bridge: configure inbox: %w", err)

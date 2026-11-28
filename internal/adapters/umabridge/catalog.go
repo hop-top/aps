@@ -77,9 +77,9 @@ type entry struct {
 	// noRedirect marks an adapter that sends a credential to a URL the
 	// operator configured: its HTTP client must never follow a redirect.
 	noRedirect bool
-	// selection is how the inbox groups conversations; nil is one per
-	// contact.
-	selection func() model.Selection
+	// selection is the conversation selection mode of the inbox, which also
+	// decides where a reply goes; empty is per contact.
+	selection string
 	// webhookPurpose is the credential purpose of the generic webhook
 	// authentication the adapter verifies; empty for a provider signature.
 	webhookPurpose string
@@ -186,6 +186,7 @@ var catalogue = map[string]entry{
 	core.UmaAdapterRelay:    relayEntry,
 	core.UmaAdapterHTTPMail: httpMailEntry,
 	core.UmaAdapterTeams:    teamsEntry,
+	core.UmaAdapterTelegram: telegramEntry,
 }
 
 func requireBinding(binding func(string) (string, bool), name string) (string, error) {
@@ -202,4 +203,14 @@ func lookupEntry(key string) (entry, error) {
 		return entry{}, fmt.Errorf("unsupported uma adapter %q (one of %s)", key, strings.Join(core.UmaAdapterCatalogue(), ", "))
 	}
 	return e, nil
+}
+
+// selectionRule is the entry's inbox selection: per contact, the default,
+// with its lifecycle rules, or the entry's own mode, which takes none.
+func (e entry) selectionRule() model.Selection {
+	if e.selection != "" {
+		return model.Selection{Mode: e.selection}
+	}
+	lock := true
+	return model.Selection{Mode: model.ModePerContact, LockToSingle: &lock, LifecycleRules: model.RuleSetContactLifecycleV1}
 }
