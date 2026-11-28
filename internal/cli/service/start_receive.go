@@ -8,9 +8,9 @@ import (
 )
 
 // printStartReceive reports how the service takes its events: the webhook URL
-// a provider calls, or, for a service a receiver reads, that it receives by
-// that mode (polling, gateway) under `aps serve`. `service start` runs no
-// receiver either way.
+// a provider calls, or, for a service a receiver reads, the receive mode
+// (polling, gateway, mailbox, listener) it runs under `aps serve`. `service
+// start` runs no receiver either way.
 func printStartReceive(out io.Writer, service *core.ServiceConfig, baseURL string) error {
 	if core.UmaReceiverService(service) {
 		mode := core.UmaReceiveModeOf(service)

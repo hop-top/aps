@@ -39,6 +39,8 @@ type Options struct {
 	RESTTimeout time.Duration
 	// OAuth are the settings of the OAuth2 refresh of the credentials.
 	OAuth OAuthOptions
+	// Mail are the settings of the mail adapters.
+	Mail MailOptions
 }
 
 // factoryDeps is what a factory is built from: the test seams, the uma host
@@ -52,6 +54,10 @@ type factoryDeps struct {
 	// adapter whose host mints its own tokens.
 	creds *credentials
 	http  ports.HTTPClient
+	// service are the options of the service the factory is built for, for
+	// an adapter that takes a host setting from them (the address an smtp.mail
+	// listener binds).
+	service map[string]string
 }
 
 // entry is one uma adapter the bridge can host: how to build its factory,
@@ -71,6 +77,12 @@ type entry struct {
 	// (the address inbound messages arrive at) from the service options and
 	// resolved bindings.
 	channel func(options map[string]string, binding func(string) (string, bool)) (model.Extension, string, error)
+	// tune, when set, adjusts the channel configuration with the host's
+	// settings (a poll interval), after channel built it.
+	tune func(model.Extension, Options) (model.Extension, error)
+	// ingress is how the events of a receiving service arrive; empty is
+	// polling.
+	ingress msgtypes.IngressMode
 	// address renders a provider address as aps carries it in sender and
 	// channel ids.
 	address func(string) string
@@ -208,12 +220,16 @@ var catalogue = map[string]entry{
 			return nil
 		},
 	},
-	core.UmaAdapterRelay:    relayEntry,
-	core.UmaAdapterHTTPMail: httpMailEntry,
-	core.UmaAdapterTeams:    teamsEntry,
-	core.UmaAdapterTelegram: telegramEntry,
-	"slack.chat":            slackEntry,
-	core.UmaAdapterDiscord:  discordEntry,
+	core.UmaAdapterRelay:         relayEntry,
+	core.UmaAdapterHTTPMail:      httpMailEntry,
+	core.UmaAdapterTeams:         teamsEntry,
+	core.UmaAdapterTelegram:      telegramEntry,
+	"slack.chat":                 slackEntry,
+	core.UmaAdapterDiscord:       discordEntry,
+	core.UmaAdapterIMAPMail:      imapEntry,
+	core.UmaAdapterSMTPMail:      smtpEntry,
+	core.UmaAdapterGoogleMail:    googleEntry,
+	core.UmaAdapterMicrosoftMail: microsoftEntry,
 }
 
 func requireBinding(binding func(string) (string, bool), name string) (string, error) {

@@ -467,7 +467,6 @@ func TestDescribeServiceRuntime_TicketAdapters(t *testing.T) {
 		wantReceive string
 		wantReply   string
 	}{
-		{"email", "inbound email events (mail relay or poller JSON)", "reply body or status metadata"},
 		{"jira", "Jira issue/comment events", "Jira comment body or status metadata"},
 		{"linear", "Linear issue/comment events", "Linear comment body or status metadata"},
 		{"gitlab", "GitLab issue/MR/note events", "GitLab note body or status metadata"},
@@ -496,7 +495,7 @@ func TestDescribeServiceRuntime_TicketAdapters(t *testing.T) {
 
 func TestSyntheticServiceWebhookPayload_EmailUsesAllowedSender(t *testing.T) {
 	payload, identity, err := SyntheticServiceWebhookPayload(&ServiceConfig{
-		ID: "support-inbox", Type: "ticket", Adapter: "email", Profile: "inbox",
+		ID: "support-inbox", Type: "message", Adapter: "email", Profile: "inbox",
 		Options: map[string]string{"allowed_senders": "*@corp.example, ops@example.com"},
 	})
 	require.NoError(t, err)
@@ -508,7 +507,7 @@ func TestSyntheticServiceWebhookPayload_EmailUsesAllowedSender(t *testing.T) {
 	assert.NotEmpty(t, body["to"])
 	assert.NotEmpty(t, body["message_id"])
 
-	payload, identity, err = SyntheticServiceWebhookPayload(&ServiceConfig{ID: "x", Type: "ticket", Adapter: "email", Profile: "inbox"})
+	payload, identity, err = SyntheticServiceWebhookPayload(&ServiceConfig{ID: "x", Type: "message", Adapter: "email", Profile: "inbox"})
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(payload, &body))
 	assert.Equal(t, "APS Service Test <service-test@aps.local>", body["from"])
@@ -524,20 +523,20 @@ func TestDescribeServiceRuntime_TicketGitHubStaysComponent(t *testing.T) {
 func TestValidateServiceConfig_TicketService(t *testing.T) {
 	t.Run("default action with auth is valid", func(t *testing.T) {
 		got := ValidateServiceConfig(&ServiceConfig{
-			ID: "support-inbox", Type: "ticket", Adapter: "email", Profile: "inbox",
+			ID: "support-inbox", Type: "ticket", Adapter: "jira", Profile: "inbox",
 			Options: map[string]string{OptionDefaultAction: "triage", "auth_token_env": "SUPPORT_TOKEN", "allowed_senders": "*@corp.example"},
 		})
 		assert.True(t, got.Valid, got.Issues)
 		assert.Empty(t, got.Warnings)
 	})
 	t.Run("missing default action is invalid", func(t *testing.T) {
-		got := ValidateServiceConfig(&ServiceConfig{ID: "support-inbox", Type: "ticket", Adapter: "email", Profile: "inbox"})
+		got := ValidateServiceConfig(&ServiceConfig{ID: "support-inbox", Type: "ticket", Adapter: "jira", Profile: "inbox"})
 		assert.False(t, got.Valid)
 		assert.Contains(t, strings.Join(got.Issues, "\n"), "default_action")
 	})
 	t.Run("no auth and no allowlist warn", func(t *testing.T) {
 		got := ValidateServiceConfig(&ServiceConfig{
-			ID: "support-inbox", Type: "ticket", Adapter: "email", Profile: "inbox",
+			ID: "support-inbox", Type: "ticket", Adapter: "jira", Profile: "inbox",
 			Options: map[string]string{OptionDefaultAction: "triage"},
 		})
 		assert.True(t, got.Valid, got.Issues)
@@ -554,7 +553,7 @@ func TestValidateServiceConfig_TicketService(t *testing.T) {
 	})
 	t.Run("routing and default action conflict", func(t *testing.T) {
 		got := ValidateServiceConfig(&ServiceConfig{
-			ID: "x", Type: "ticket", Adapter: "email", Profile: "inbox",
+			ID: "x", Type: "ticket", Adapter: "jira", Profile: "inbox",
 			Options: map[string]string{OptionDefaultAction: "triage"},
 			Routing: &msgroute.Config{Routes: []msgroute.Route{{Match: msgroute.TerminalMatch, Action: "triage"}}},
 		})

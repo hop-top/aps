@@ -290,7 +290,7 @@ hosted by an in-process uma engine instead of the aps-native
 provider. The aps-native `--type sms`, `--type whatsapp` and email adapter stay
 the default; nothing changes for services that do not ask for uma. Profiles, actions,
 routing (`--default-action`, `--route-table`) and reply policy (`--reply`)
-work as for any message service. `--uma-adapter` picks the uma adapter:
+work as for any message service. `--uma-adapter` picks the uma adapter. The four mail adapters read a mailbox or listen for mail under `aps serve`, with no webhook; they are configured in [Mail through uma](uma-mail.md):
 
 | `--uma-adapter` | Provider | Required options | Required `--env` bindings |
 | --- | --- | --- | --- |
@@ -300,6 +300,10 @@ work as for any message service. `--uma-adapter` picks the uma adapter:
 | `microsoft.teams` | Microsoft Teams bot | `--option tenant_id`, `--option service_url` | `TEAMS_APP_ID`; `TEAMS_APP_PASSWORD`, or `TEAMS_APP_CERTIFICATE` with `TEAMS_APP_PRIVATE_KEY` |
 | `relay.messages` | Your own SMS or WhatsApp gateway | `--option medium=sms` or `whatsapp`, `--from`, `--option callback_url` (unless `--reply none`), webhook auth | The webhook secret's binding, `RELAY_CALLBACK_TOKEN` |
 | `http.mail` | Your own email relay, receive only | `--option recipients`, webhook auth | The webhook secret's binding |
+| `imap.mail` | An IMAP mailbox, answered over SMTP submission | `--option address`, `imap_host`, `smtp_host` | A password, a client certificate or an OAuth2 refresh token: [Mail through uma](uma-mail.md) |
+| `smtp.mail` | An inbound SMTP listener, answered through a relay | `--option listen`, `recipients`, `address`, `relay_host` | The relay's credential: [Mail through uma](uma-mail.md) |
+| `google.mail` | A Gmail mailbox, Gmail API | none | `GOOGLE_CLIENT_ID`, `GOOGLE_REFRESH_TOKEN`; `GOOGLE_CLIENT_SECRET` |
+| `microsoft.mail` | A Microsoft 365 or Outlook.com mailbox, Graph | `--option tenant_id` | `MICROSOFT_CLIENT_ID`, `MICROSOFT_REFRESH_TOKEN`; `MICROSOFT_CLIENT_SECRET` |
 | `slack.chat` | Slack workspace chat, Events API | `--option team_id`, `--bot-user-id` | `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET` |
 | `discord.chat` | Discord bot, Gateway or Interactions Endpoint ([guide](../DISCORD_SETUP.md)) | `--option application_id`, `--option bot_user_id` | `DISCORD_BOT_TOKEN`; `DISCORD_PUBLIC_KEY` for `receive=interactions` |
 
@@ -623,7 +627,8 @@ URL. `--allowed-sender` accepts exact addresses or `*@domain` globs,
 case-insensitive; with none set any sender routes (validation warns). The
 bridge authenticates with the generic webhook auth flags (`--auth-scheme`
 plus `--auth-token-env` or `--signature-secret-env`); without them the config
-is valid but validation warns that the route is open. Details:
+is valid but validation warns that the route is open. To read a mailbox
+instead of being posted to, see [Mail through uma](uma-mail.md). Details:
 [Email](../MESSENGERS_OVERVIEW.md#email) and
 [Generic webhook auth](../MESSENGERS_OVERVIEW.md#generic-webhook-auth). To host
 it in uma instead, receive only:
@@ -644,7 +649,7 @@ aps service add jira-intake \
 This persists `type: ticket`, `adapter: jira`. It is not a chat message
 service and is not mounted at `/services/<id>/webhook`; `aps serve` mounts it
 at `/services/jira-intake/ticket/jira` instead. Setup, auth, payloads, and the
-email adapter: [Ticket services](tickets.md).
+[Ticket services](tickets.md).
 
 ## Routing Many Organizations On One Number
 

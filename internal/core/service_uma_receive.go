@@ -51,17 +51,18 @@ func (s UmaAdapterSpec) ReceiveModeNames() []string {
 }
 
 // defaultReceiveMode is the mode a service takes when option "receive" is
-// unset: the adapter's own default, else webhook.
+// unset: the mode the adapter names as its default, else its first mode
+// (webhook for an adapter that declares none).
 func (s UmaAdapterSpec) defaultReceiveMode() string {
 	if s.defaultReceive != "" {
 		return s.defaultReceive
 	}
-	return receiveModeWebhook
+	return s.ReceiveModes()[0].Name
 }
 
 // ReceiveModeFor resolves the receive mode a service's options select: the
-// adapter's default (webhook unless it names another) when unset. False when
-// the adapter does not support the value.
+// adapter's default when unset. False when the adapter does not support the
+// value.
 func (s UmaAdapterSpec) ReceiveModeFor(options map[string]string) (UmaReceiveMode, bool) {
 	want := strings.ToLower(strings.TrimSpace(options[optionReceive]))
 	if want == "" {
@@ -133,7 +134,9 @@ func UmaReceiveModeOf(service *ServiceConfig) string {
 // adapter that declares modes of its own.
 func validateUmaReceiveMode(spec UmaAdapterSpec, value string, result *ServiceValidationResult) {
 	if strings.TrimSpace(value) == "" {
-		result.Warnings = append(result.Warnings, "message receive mode not set; assuming "+spec.defaultReceiveMode())
+		if len(spec.ReceiveModes()) > 1 {
+			result.Warnings = append(result.Warnings, "message receive mode not set; assuming "+spec.defaultReceiveMode())
+		}
 		return
 	}
 	if _, ok := spec.ReceiveModeFor(map[string]string{optionReceive: value}); !ok {

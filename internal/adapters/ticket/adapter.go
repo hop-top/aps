@@ -1,4 +1,4 @@
-// Package ticket mounts ticket service webhooks (email, Jira, Linear, GitLab)
+// Package ticket mounts ticket service webhooks (Jira, Linear, GitLab)
 // into aps serve: per-service routes, shared service auth, payload
 // normalization, sender-aware routing, and profile action execution.
 package ticket

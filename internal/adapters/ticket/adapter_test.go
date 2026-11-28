@@ -14,12 +14,16 @@ import (
 	"hop.top/kit/go/ai/ext"
 )
 
-const emailWebhookBody = `{
-	"message_id": "<abc@example.com>",
-	"from": "Alice <alice@example.com>",
-	"to": "support@example.com",
-	"subject": "Cannot log in",
-	"body": "Password reset link never arrives."
+const jiraWebhookBody = `{
+	"webhookEvent": "jira:issue_created",
+	"issue": {"key": "SUP-1", "fields": {
+		"summary": "Cannot log in",
+		"description": "Password reset link never arrives.",
+		"project": {"key": "SUP"},
+		"status": {"name": "Open"},
+		"issuetype": {"name": "Bug"}
+	}},
+	"user": {"accountId": "a1", "displayName": "Alice", "emailAddress": "alice@example.com"}
 }`
 
 type fakeCore struct {
@@ -95,7 +99,7 @@ func TestAdapter_MountsServiceWebhookPathAndExecutesAction(t *testing.T) {
 	service := &core.ServiceConfig{
 		ID:      "support-inbox",
 		Type:    "ticket",
-		Adapter: AdapterEmail,
+		Adapter: AdapterJira,
 		Profile: "inbox",
 		Options: map[string]string{core.OptionDefaultAction: "triage"},
 	}
@@ -103,7 +107,7 @@ func TestAdapter_MountsServiceWebhookPathAndExecutesAction(t *testing.T) {
 	apsCore := &fakeCore{output: "ack"}
 	mux := newTestMux(t, apsCore)
 
-	rec := postJSON(mux, core.ServiceWebhookPath(service), emailWebhookBody, nil)
+	rec := postJSON(mux, core.ServiceWebhookPath(service), jiraWebhookBody, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body.String())
 	}
@@ -136,7 +140,7 @@ func TestAdapter_MountsServiceWebhookPathAndExecutesAction(t *testing.T) {
 	if response["status"] != "success" || response["body"] != "ack" {
 		t.Fatalf("response = %v, want status success body ack", response)
 	}
-	if response["ticket_id"] != "<abc@example.com>" {
+	if response["ticket_id"] != "SUP-1" {
 		t.Fatalf("response ticket_id = %v", response["ticket_id"])
 	}
 
@@ -157,14 +161,14 @@ func TestAdapter_FailedActionIsReported(t *testing.T) {
 	service := &core.ServiceConfig{
 		ID:      "support-inbox",
 		Type:    "ticket",
-		Adapter: AdapterEmail,
+		Adapter: AdapterJira,
 		Profile: "inbox",
 		Options: map[string]string{core.OptionDefaultAction: "triage"},
 	}
 	saveTicketService(t, service)
 	mux := newTestMux(t, &fakeCore{status: protocol.RunStatusFailed, output: "boom"})
 
-	rec := postJSON(mux, core.ServiceWebhookPath(service), emailWebhookBody, nil)
+	rec := postJSON(mux, core.ServiceWebhookPath(service), jiraWebhookBody, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body.String())
 	}
@@ -179,7 +183,7 @@ func TestAdapter_UnknownServiceIs404(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	mux := newTestMux(t, &fakeCore{})
 
-	rec := postJSON(mux, "/services/ghost/ticket/email", emailWebhookBody, nil)
+	rec := postJSON(mux, "/services/ghost/ticket/jira", jiraWebhookBody, nil)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404; body=%s", rec.Code, rec.Body.String())
 	}
@@ -190,8 +194,8 @@ func TestAdapter_NoCatchAllRoute(t *testing.T) {
 	apsCore := &fakeCore{}
 	mux := newTestMux(t, apsCore)
 
-	for _, path := range []string{"/tickets/email/webhook", "/services/ticket/email", "/ticket/email"} {
-		rec := postJSON(mux, path, emailWebhookBody, nil)
+	for _, path := range []string{"/tickets/jira/webhook", "/services/ticket/jira", "/ticket/jira"} {
+		rec := postJSON(mux, path, jiraWebhookBody, nil)
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("%s: status = %d, want 404", path, rec.Code)
 		}
@@ -214,10 +218,10 @@ func TestAdapter_RejectsTypeAndAdapterMismatch(t *testing.T) {
 	apsCore := &fakeCore{}
 	mux := newTestMux(t, apsCore)
 
-	if rec := postJSON(mux, "/services/chat/ticket/email", emailWebhookBody, nil); rec.Code != http.StatusBadRequest {
+	if rec := postJSON(mux, "/services/chat/ticket/jira", jiraWebhookBody, nil); rec.Code != http.StatusBadRequest {
 		t.Fatalf("message service on ticket route: status = %d, want 400; body=%s", rec.Code, rec.Body.String())
 	}
-	if rec := postJSON(mux, "/services/issues/ticket/email", emailWebhookBody, nil); rec.Code != http.StatusBadRequest {
+	if rec := postJSON(mux, "/services/issues/ticket/gitlab", jiraWebhookBody, nil); rec.Code != http.StatusBadRequest {
 		t.Fatalf("adapter mismatch: status = %d, want 400; body=%s", rec.Code, rec.Body.String())
 	}
 	if len(apsCore.inputs) != 0 {
@@ -228,7 +232,7 @@ func TestAdapter_RejectsTypeAndAdapterMismatch(t *testing.T) {
 func TestAdapter_GetIsMethodNotAllowed(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	mux := newTestMux(t, &fakeCore{})
-	req := httptest.NewRequest(http.MethodGet, "/services/support-inbox/ticket/email", nil)
+	req := httptest.NewRequest(http.MethodGet, "/services/support-inbox/ticket/jira", nil)
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusMethodNotAllowed {
@@ -242,7 +246,7 @@ func TestAdapter_EnforcesServiceBearerToken(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	t.Setenv("SUPPORT_INBOX_TOKEN", "s3cret")
 	service := &core.ServiceConfig{
-		ID: "support-inbox", Type: "ticket", Adapter: AdapterEmail, Profile: "inbox",
+		ID: "support-inbox", Type: "ticket", Adapter: AdapterJira, Profile: "inbox",
 		Options: map[string]string{
 			core.OptionDefaultAction: "triage",
 			"auth_token_env":         "SUPPORT_INBOX_TOKEN",
@@ -253,16 +257,16 @@ func TestAdapter_EnforcesServiceBearerToken(t *testing.T) {
 	mux := newTestMux(t, apsCore)
 	path := core.ServiceWebhookPath(service)
 
-	if rec := postJSON(mux, path, emailWebhookBody, nil); rec.Code != http.StatusUnauthorized {
+	if rec := postJSON(mux, path, jiraWebhookBody, nil); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("missing token: status = %d, want 401; body=%s", rec.Code, rec.Body.String())
 	}
-	if rec := postJSON(mux, path, emailWebhookBody, map[string]string{"Authorization": "Bearer wrong"}); rec.Code != http.StatusUnauthorized {
+	if rec := postJSON(mux, path, jiraWebhookBody, map[string]string{"Authorization": "Bearer wrong"}); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("wrong token: status = %d, want 401; body=%s", rec.Code, rec.Body.String())
 	}
 	if len(apsCore.inputs) != 0 {
 		t.Fatalf("unauthenticated requests must not execute; ran %d", len(apsCore.inputs))
 	}
-	if rec := postJSON(mux, path, emailWebhookBody, map[string]string{"Authorization": "Bearer s3cret"}); rec.Code != http.StatusOK {
+	if rec := postJSON(mux, path, jiraWebhookBody, map[string]string{"Authorization": "Bearer s3cret"}); rec.Code != http.StatusOK {
 		t.Fatalf("valid token: status = %d, want 200; body=%s", rec.Code, rec.Body.String())
 	}
 	if len(apsCore.inputs) != 1 {
@@ -273,7 +277,7 @@ func TestAdapter_EnforcesServiceBearerToken(t *testing.T) {
 func TestAdapter_AllowedSendersGate(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	service := &core.ServiceConfig{
-		ID: "support-inbox", Type: "ticket", Adapter: AdapterEmail, Profile: "inbox",
+		ID: "support-inbox", Type: "ticket", Adapter: AdapterJira, Profile: "inbox",
 		Options: map[string]string{
 			core.OptionDefaultAction: "triage",
 			"allowed_senders":        "bob@example.com, *@corp.example",
@@ -284,10 +288,10 @@ func TestAdapter_AllowedSendersGate(t *testing.T) {
 	mux := newTestMux(t, apsCore)
 	path := core.ServiceWebhookPath(service)
 
-	if rec := postJSON(mux, path, emailWebhookBody, nil); rec.Code != http.StatusForbidden {
+	if rec := postJSON(mux, path, jiraWebhookBody, nil); rec.Code != http.StatusForbidden {
 		t.Fatalf("unlisted sender: status = %d, want 403; body=%s", rec.Code, rec.Body.String())
 	}
-	corp := strings.Replace(emailWebhookBody, "alice@example.com", "carol@corp.example", 1)
+	corp := strings.Replace(jiraWebhookBody, "alice@example.com", "carol@corp.example", 1)
 	if rec := postJSON(mux, path, corp, nil); rec.Code != http.StatusOK {
 		t.Fatalf("glob-listed sender: status = %d, want 200; body=%s", rec.Code, rec.Body.String())
 	}
@@ -299,7 +303,7 @@ func TestAdapter_AllowedSendersGate(t *testing.T) {
 func TestAdapter_InvalidPayloadIs400(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	service := &core.ServiceConfig{
-		ID: "support-inbox", Type: "ticket", Adapter: AdapterEmail, Profile: "inbox",
+		ID: "support-inbox", Type: "ticket", Adapter: AdapterJira, Profile: "inbox",
 		Options: map[string]string{core.OptionDefaultAction: "triage"},
 	}
 	saveTicketService(t, service)
@@ -309,7 +313,7 @@ func TestAdapter_InvalidPayloadIs400(t *testing.T) {
 	if rec := postJSON(mux, path, "not json", nil); rec.Code != http.StatusBadRequest {
 		t.Fatalf("malformed JSON: status = %d, want 400", rec.Code)
 	}
-	if rec := postJSON(mux, path, `{"subject":"no sender"}`, nil); rec.Code != http.StatusBadRequest {
+	if rec := postJSON(mux, path, `{"webhookEvent":"jira:issue_created"}`, nil); rec.Code != http.StatusBadRequest {
 		t.Fatalf("unnormalizable payload: status = %d, want 400; body=%s", rec.Code, rec.Body.String())
 	}
 }
@@ -317,13 +321,13 @@ func TestAdapter_InvalidPayloadIs400(t *testing.T) {
 func TestAdapter_UnroutedServiceIsReported(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	service := &core.ServiceConfig{
-		ID: "support-inbox", Type: "ticket", Adapter: AdapterEmail, Profile: "inbox",
+		ID: "support-inbox", Type: "ticket", Adapter: AdapterJira, Profile: "inbox",
 	}
 	saveTicketService(t, service)
 	apsCore := &fakeCore{}
 	mux := newTestMux(t, apsCore)
 
-	rec := postJSON(mux, core.ServiceWebhookPath(service), emailWebhookBody, nil)
+	rec := postJSON(mux, core.ServiceWebhookPath(service), jiraWebhookBody, nil)
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want 422; body=%s", rec.Code, rec.Body.String())
 	}
@@ -343,7 +347,7 @@ func routeTableFixture(t *testing.T) *msgroute.Config {
 func TestAdapter_RouteTableDispatchesBySender(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	service := &core.ServiceConfig{
-		ID: "support-inbox", Type: "ticket", Adapter: AdapterEmail, Profile: "inbox",
+		ID: "support-inbox", Type: "ticket", Adapter: AdapterJira, Profile: "inbox",
 		Routing: routeTableFixture(t),
 	}
 	saveTicketService(t, service)
@@ -351,10 +355,10 @@ func TestAdapter_RouteTableDispatchesBySender(t *testing.T) {
 	mux := newTestMux(t, apsCore)
 	path := core.ServiceWebhookPath(service)
 
-	if rec := postJSON(mux, path, emailWebhookBody, nil); rec.Code != http.StatusOK {
+	if rec := postJSON(mux, path, jiraWebhookBody, nil); rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body.String())
 	}
-	vip := strings.Replace(emailWebhookBody, "alice@example.com", "ceo@vip.example", 1)
+	vip := strings.Replace(jiraWebhookBody, "alice@example.com", "ceo@vip.example", 1)
 	if rec := postJSON(mux, path, vip, nil); rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body.String())
 	}

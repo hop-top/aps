@@ -147,7 +147,11 @@ var umaAdapterSpecs = map[string]UmaAdapterSpec{
 	UmaAdapterTeams: umaTeamsSpec,
 	umaKeySlack:     umaSlackSpec,
 
-	UmaAdapterDiscord: umaDiscordSpec,
+	UmaAdapterDiscord:       umaDiscordSpec,
+	UmaAdapterIMAPMail:      umaIMAPMailSpec,
+	UmaAdapterSMTPMail:      umaSMTPMailSpec,
+	UmaAdapterGoogleMail:    umaGoogleMailSpec,
+	UmaAdapterMicrosoftMail: umaMicrosoftMailSpec,
 }
 
 // UmaAdapterCatalogue returns the supported uma adapter keys, sorted.
@@ -445,6 +449,31 @@ func onlyFor(option, adapterKey, advice string) umaIgnoredRule {
 // adviceTeamsAppID is the advice for the native app id options.
 const adviceTeamsAppID = "bind the app id with --env " + EnvTeamsAppID + "=secret:NAME"
 
+// onlyForAny is a rule for an option several adapters read.
+func onlyForAny(option, advice string, adapterKeys ...string) umaIgnoredRule {
+	return umaIgnoredRule{
+		option: option,
+		applies: func(key, _ string) bool {
+			for _, k := range adapterKeys {
+				if k == key {
+					return false
+				}
+			}
+			return true
+		},
+		advice: fixedAdvice(advice),
+	}
+}
+
+// tenantReader reports whether the adapter reads option tenant_id.
+func tenantReader(key string) bool {
+	switch key {
+	case UmaAdapterTeams, UmaAdapterMicrosoftMail, UmaAdapterIMAPMail, UmaAdapterSMTPMail:
+		return true
+	}
+	return false
+}
+
 // teamsRule is a rule for a native Teams option a microsoft.teams service does
 // not read.
 func teamsRule(option, advice string) umaIgnoredRule {
@@ -488,7 +517,7 @@ var umaIgnoredRules = []umaIgnoredRule{
 	onlyFor(OptionMedium, UmaAdapterRelay, adviceRelay),
 	onlyFor(OptionCallbackURL, UmaAdapterRelay, adviceRelay),
 	onlyFor(OptionCallbackHeader, UmaAdapterRelay, adviceRelay),
-	onlyFor(OptionRecipients, UmaAdapterHTTPMail, adviceMail),
+	onlyForAny(OptionRecipients, adviceMailRecipients, UmaAdapterHTTPMail, UmaAdapterSMTPMail),
 	onlyFor(OptionFormats, UmaAdapterHTTPMail, adviceMail),
 	onlyFor(OptionRecipientHeader, UmaAdapterHTTPMail, adviceMail),
 	onlyFor(OptionTrustedAuthservID, UmaAdapterHTTPMail, adviceMail),
@@ -506,7 +535,11 @@ var umaIgnoredRules = []umaIgnoredRule{
 	{option: "group", flag: "group", advice: fixedAdvice(adviceTicket)},
 	{option: optionEvents, flag: optionEvents, advice: fixedAdvice(adviceTicket)},
 	{option: "provider", flag: "provider", advice: fixedAdvice("pick the provider with --uma-adapter")},
-	onlyFor(OptionTeamsTenantID, UmaAdapterTeams, adviceTeams),
+	{
+		option:  OptionTeamsTenantID,
+		applies: func(key, _ string) bool { return !tenantReader(key) },
+		advice:  fixedAdvice(adviceTeams + ", and the mail adapters that mint Microsoft tokens"),
+	},
 	onlyFor(OptionTeamsServiceURL, UmaAdapterTeams, adviceTeams),
 	teamsRule("app_id", adviceTeamsAppID),
 	teamsRule("app_id_env", adviceTeamsAppID),

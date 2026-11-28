@@ -29,7 +29,7 @@ cog.out(subprocess.check_output(
 <!-- [[[end]]] -->
 
 Ticket aliases share the same command grammar but resolve to `ticket`, not
-`message`: `email`, `github`, `gitlab`, `jira`, and `linear`. Ticket services
+`message`: `github`, `gitlab`, `jira`, and `linear`. Ticket services
 are mounted by the ticket HTTP adapter (`internal/adapters/ticket`) at
 `POST /services/<id>/ticket/<adapter>`; see [Ticket Service Flow](#ticket-service-flow).
 
@@ -377,9 +377,10 @@ All message adapters normalize to:
 }
 ```
 
-`github` and `email` still exist in the lower-level messenger normalizer for
-older message-adapter code, but user-facing service aliases route them to
-`ticket` services, whose email normalizer accepts the same flat email JSON.
+`github` still exists in the lower-level messenger normalizer for older
+message-adapter code, but its user-facing service alias routes to a `ticket`
+service. The `email` message adapter has no alias: it is
+`--type message --adapter email`.
 
 ## Conversation And Thread Policy
 

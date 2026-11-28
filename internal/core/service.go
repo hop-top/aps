@@ -177,7 +177,6 @@ var serviceTypeAliases = map[string]string{
 	"sms":      "message sms",
 	"whatsapp": "message whatsapp",
 	"uma":      "message uma",
-	"email":    "ticket email",
 	"github":   "ticket github",
 	"gitlab":   "ticket gitlab",
 	"jira":     "ticket jira",
@@ -948,7 +947,6 @@ func SyntheticServiceWebhookPayload(service *ServiceConfig) ([]byte, SyntheticPr
 // payloads are normalized (false = route answers but payloads are rejected
 // until a normalizer lands).
 var knownTicketAdapters = map[string]bool{
-	"email":  true,
 	"jira":   true,
 	"linear": true,
 	"gitlab": true,
@@ -982,9 +980,6 @@ func describeTicketServiceRuntime(service *ServiceConfig) ServiceRuntimeInfo {
 		info.Maturity = "ready"
 	}
 	switch adapter {
-	case "email":
-		info.Receives = "inbound email events (mail relay or poller JSON)"
-		info.Replies = "reply body or status metadata"
 	case "jira":
 		info.Receives = "Jira issue/comment events"
 		info.Replies = "Jira comment body or status metadata"

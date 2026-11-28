@@ -27,7 +27,7 @@ This page is a router. Find your intent, follow the link.
 | Hook a profile to Telegram, Slack, Teams, Discord, SMS, WhatsApp, or email | [docs/MESSENGERS_OVERVIEW.md](docs/MESSENGERS_OVERVIEW.md) |
 | Copy-paste messenger setup one-liners | [docs/MESSENGER_SETUP_QUICK_REF.md](docs/MESSENGER_SETUP_QUICK_REF.md) |
 | Understand messenger user flows end to end | [docs/user/messengers.md](docs/user/messengers.md) |
-| Route inbound tickets (email, Jira, Linear, GitLab) | [docs/user/tickets.md](docs/user/tickets.md) |
+| Route inbound tickets (Jira, Linear, GitLab) | [docs/user/tickets.md](docs/user/tickets.md) |
 | Talk to a profile over the A2A protocol | [docs/user/a2a-quickstart.md](docs/user/a2a-quickstart.md), examples in [docs/user/a2a-examples.md](docs/user/a2a-examples.md) |
 | Talk to a profile over the ACP protocol | [docs/user/acp-quickstart.md](docs/user/acp-quickstart.md) |
 | Reach my profiles from another machine | [docs/user/remote-access.md](docs/user/remote-access.md) |

@@ -117,6 +117,9 @@ func New(ctx context.Context, cfg Config) (*Bridge, error) {
 	}
 	binding := func(name string) (string, bool) { return creds.value(name) }
 	extension, destination, err := ent.channel(svc.Options, binding)
+	if err == nil && ent.tune != nil {
+		extension, err = ent.tune(extension, cfg.Options)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("uma bridge: %w", err)
 	}
@@ -148,12 +151,19 @@ func New(ctx context.Context, cfg Config) (*Bridge, error) {
 		blobs = fileBlobs{dir: filepath.Join(cfg.MediaDir, "blobs")}
 	}
 	factory := ent.factory(factoryDeps{
-		opts: cfg.Options, host: *host, creds: creds, http: httpClient,
+		opts: cfg.Options, host: *host, creds: creds, http: httpClient, service: svc.Options,
 		// In memory, as the engine's store: replay rejection lasts as long
 		// as the bridge.
 		replay: webhookauth.NewMemoryReplayStore(0, clock),
 	})
+	// An adapter that declares extension capabilities (a mailbox list, labels)
+	// brings the definitions the engine checks them against.
+	var extensions []adapter.ExtensionDefinition
+	if ex, ok := factory.(extensionDeclarer); ok {
+		extensions = ex.Extensions()
+	}
 	engine, err := uma.New(uma.Config{
+		Extensions:  extensions,
 		Store:       memory.New(memory.Options{Clock: clock}),
 		Authorizer:  authorizer{},
 		Adapters:    []adapter.Factory{factory},
