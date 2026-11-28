@@ -38,6 +38,9 @@ type provider struct {
 	service  string
 	// receiving is the address inbound messages arrive at.
 	receiving string
+	// ingress is how the service's events arrive: by webhook, or by polling
+	// when a receiver reads them.
+	ingress msgtypes.IngressMode
 	// mediaDir is where inbound media is materialized; empty means none.
 	mediaDir string
 	// receiveOnly marks an adapter with no send path: a delivery is refused.
@@ -56,7 +59,7 @@ func (p *provider) Metadata() msgtypes.ProviderRuntimeMetadata {
 	meta := msgtypes.ProviderRuntimeMetadata{
 		Provider:      p.platform,
 		DisplayName:   "uma " + p.key,
-		IngressModes:  []msgtypes.IngressMode{msgtypes.IngressModeWebhook},
+		IngressModes:  []msgtypes.IngressMode{p.ingress},
 		DeliveryModes: []msgtypes.DeliveryMode{msgtypes.DeliveryModeText},
 	}
 	if p.receiveOnly {

@@ -2,6 +2,7 @@ package messenger
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -20,6 +21,7 @@ type Adapter struct {
 	history *coremessenger.LazyConversationStore
 
 	umaOptions umabridge.Options
+	umaSeams   umaSeams
 	uma        *umaMounts
 }
 
@@ -151,10 +153,27 @@ func (a *Adapter) RegisterRoutes(mux *http.ServeMux, apsCore protocol.APSCore) e
 	return nil
 }
 
+// StartReceivers starts a receiver for every uma service that takes its
+// provider's events without a webhook (a poll loop, a persistent
+// connection), after RegisterRoutes. Only `aps serve` calls it: the adapter
+// starts none on its own, so a command that merely registers routes, or a
+// service with a webhook, runs no receiver. ctx ends them, as Stop does.
+func (a *Adapter) StartReceivers(ctx context.Context) error {
+	a.mu.RLock()
+	uma := a.uma
+	a.mu.RUnlock()
+	if uma == nil {
+		return errors.New("messenger: routes are not registered; no receiver can start")
+	}
+	uma.startReceivers(ctx)
+	return nil
+}
+
 // mountUma installs the uma bridge host for a router, closing the one a
 // previous registration left.
 func (a *Adapter) mountUma(router *MessageRouter) *umaMounts {
 	mounts := newUmaMounts(router, a.umaOptions)
+	mounts.seams = a.umaSeams
 	a.mu.Lock()
 	previous := a.uma
 	a.uma = mounts

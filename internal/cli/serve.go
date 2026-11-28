@@ -164,11 +164,23 @@ func runServe(cmd *cobra.Command, args []string) error {
 		}
 	}()
 
+	// This process serves: receivers of services that take events without a
+	// webhook run here and nowhere else. A failing receiver is logged and
+	// retried by the adapter; none stops the server.
+	receiverCtx, stopReceivers := context.WithCancel(cmd.Context())
+	defer stopReceivers()
+	if err := mgr.StartReceivers(receiverCtx); err != nil {
+		logging.GetLogger().Error("starting receivers", err)
+	}
+
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
 	<-sigChan
 
 	logging.GetLogger().Info("shutting down protocol server")
+	// Receivers wind down while the server drains; the adapter's close
+	// below waits for them, bounded.
+	stopReceivers()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 

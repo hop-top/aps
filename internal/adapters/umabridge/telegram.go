@@ -33,10 +33,10 @@ var telegramEntry = entry{
 	noRedirect:  true,
 }
 
-// telegramChannel builds the channel configuration. The service receives by
-// webhook only, as the native Telegram provider does: uma's long polling
-// needs a receiver loop the bridge has no place for, so the channel says it
-// takes updates at its webhook and uma never offers the other way. The inbox
+// telegramChannel builds the channel configuration. A service takes updates
+// at its webhook by default, as the native Telegram provider does; with
+// receive=polling the channel reads them by long polling (getUpdates) from a
+// receiver `aps serve` runs, and no webhook secret is involved. The inbox
 // destination is the bot's user ID.
 func telegramChannel(options map[string]string, binding func(string) (string, bool)) (model.Extension, string, error) {
 	token, ok := binding(core.EnvTelegramBotToken)
@@ -47,23 +47,34 @@ func telegramChannel(options map[string]string, binding func(string) (string, bo
 	if err != nil {
 		return model.Extension{}, "", err
 	}
-	// uma answers a request 503, with no reason, when the secret is missing
-	// or short; say which binding to look at when the bridge starts instead.
-	secret, ok := binding(core.EnvTelegramWebhookSecret)
-	if !ok || secret == "" {
-		return model.Extension{}, "", fmt.Errorf("webhook secret binding %s resolves to nothing", core.EnvTelegramWebhookSecret)
-	}
-	if len(secret) < telegramMinSecretBytes {
-		return model.Extension{}, "", fmt.Errorf("webhook secret bound to %s is %d bytes; Telegram webhooks need at least %d",
-			core.EnvTelegramWebhookSecret, len(secret), telegramMinSecretBytes)
+	receive := telegram.ReceiveWebhook
+	if strings.EqualFold(strings.TrimSpace(options["receive"]), core.UmaReceivePolling) {
+		receive = telegram.ReceivePoll
+	} else if err := telegramWebhookSecret(binding); err != nil {
+		return model.Extension{}, "", err
 	}
 	cfg := telegram.Config{
 		BotID:        botID,
 		BotUsername:  strings.TrimPrefix(strings.TrimSpace(options[core.OptionBotUsername]), "@"),
 		MentionsOnly: strings.EqualFold(strings.TrimSpace(options[core.OptionMentionsOnly]), "true"),
-		Receive:      telegram.ReceiveWebhook,
+		Receive:      receive,
 	}
 	return cfg.Extension(), strconv.FormatInt(botID, 10), nil
+}
+
+// telegramWebhookSecret checks the secret token uma verifies on a webhook.
+// uma answers a request 503, with no reason, when it is missing or short; say
+// which binding to look at when the bridge starts instead.
+func telegramWebhookSecret(binding func(string) (string, bool)) error {
+	secret, ok := binding(core.EnvTelegramWebhookSecret)
+	if !ok || secret == "" {
+		return fmt.Errorf("webhook secret binding %s resolves to nothing", core.EnvTelegramWebhookSecret)
+	}
+	if len(secret) < telegramMinSecretBytes {
+		return fmt.Errorf("webhook secret bound to %s is %d bytes; Telegram webhooks need at least %d",
+			core.EnvTelegramWebhookSecret, len(secret), telegramMinSecretBytes)
+	}
+	return nil
 }
 
 // telegramBotID is the bot's user ID: the option when set, else the number

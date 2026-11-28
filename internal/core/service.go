@@ -625,7 +625,11 @@ func validateMessageServiceConfig(service *ServiceConfig, result *ServiceValidat
 	case strings.TrimSpace(options[OptionDefaultAction]) == "":
 		result.Issues = append(result.Issues, "message service requires option default_action to dispatch inbound messages")
 	}
-	validateMessageReceiveMode(options["receive"], result)
+	if spec, ok := UmaAdapterSpecForService(service); ok && len(spec.receiveModes) > 0 {
+		validateUmaReceiveMode(spec, options["receive"], result)
+	} else {
+		validateMessageReceiveMode(options["receive"], result)
+	}
 	validateMessageReplyMode(options["reply"], result)
 	validateGenericWebhookAuth(options, result)
 	switch adapter {

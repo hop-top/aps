@@ -4,6 +4,7 @@ package adapters
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"sort"
 	"sync"
@@ -86,6 +87,28 @@ func (m *Manager) RegisterRoutes(mux *http.ServeMux, core protocol.APSCore) erro
 		}
 	}
 	return nil
+}
+
+// ReceiverHost is an Extension that runs receivers for services that take
+// events without a webhook. Only a serving process starts them.
+type ReceiverHost interface {
+	StartReceivers(ctx context.Context) error
+}
+
+// StartReceivers asks every Extension that hosts receivers to start them,
+// after RegisterRoutes. Errors are returned joined and do not stop the
+// other extensions; a receiver that fails later is that extension's to
+// retry. ctx ends the receivers.
+func (m *Manager) StartReceivers(ctx context.Context) error {
+	var errs []error
+	for _, e := range m.ext.Extensions() {
+		if h, ok := e.(ReceiverHost); ok {
+			if err := h.StartReceivers(ctx); err != nil {
+				errs = append(errs, err)
+			}
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // DefaultManager returns a Manager pre-populated with the default aps

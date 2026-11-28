@@ -72,6 +72,9 @@ type UmaAdapterSpec struct {
 	// provider's signature (the Bot Framework token of Teams); empty for the
 	// provider signature.
 	Verifies string
+	// receiveModes lists the values of option "receive" the adapter
+	// supports, webhook first; empty is webhook only.
+	receiveModes []UmaReceiveMode
 	// platform derives Platform from the options, when the adapter serves
 	// more than one.
 	platform func(options map[string]string) string
@@ -182,7 +185,7 @@ func validateUmaMessageService(service *ServiceConfig, result *ServiceValidation
 		result.Issues = append(result.Issues, fmt.Sprintf("unsupported uma adapter %q (one of %s)", key, strings.Join(UmaAdapterCatalogue(), ", ")))
 		return
 	}
-	requireEnv(service.Env, result, spec.RequiredEnv...)
+	requireEnv(service.Env, result, spec.RequiredEnvFor(options)...)
 	if spec.validate != nil {
 		spec.validate(service, result)
 	}
@@ -275,6 +278,13 @@ func describeUmaServiceRuntime(service *ServiceConfig) ServiceRuntimeInfo {
 			ReceiveMode:   receiveModeWebhook,
 			DeliveryModes: []string{probeWhatsAppTextType},
 		},
+	}
+	if UmaReceiverService(service) {
+		mode, _ := spec.ReceiveModeFor(service.Options)
+		info.Receives = "receiver started by `aps serve` (" + mode.Name + "); the webhook route refuses requests"
+		info.Routes = nil
+		info.Metadata.Ingress = "uma engine receiver"
+		info.Metadata.ReceiveMode = mode.Name
 	}
 	switch {
 	case spec.ReceiveOnly:
@@ -488,9 +498,13 @@ var umaIgnoredRules = []umaIgnoredRule{
 	teamsRule("app_id_env", adviceTeamsAppID),
 	teamsRule("teams_token_url", "uma mints the Bot Connector token from the tenant_id option, at the host's authority"),
 	{
-		option: "receive", flag: "receive",
-		applies: func(_, value string) bool { return !strings.EqualFold(value, receiveModeWebhook) },
-		advice:  fixedAdvice("a uma service receives by webhook only"),
+		option: optionReceive, flag: optionReceive,
+		applies: func(key, value string) bool {
+			spec, _ := UmaAdapterSpecFor(key)
+			_, ok := spec.ReceiveModeFor(map[string]string{optionReceive: value})
+			return !ok && !strings.EqualFold(value, receiveModeWebhook)
+		},
+		advice: fixedAdvice("a uma service receives by webhook only"),
 	},
 	{
 		option: "phone_number_id", flag: "phone-number-id",
