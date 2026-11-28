@@ -6,18 +6,21 @@ services.
 ## Setup
 
 Use `aps service add` for new message services. Adapter names such as
-`telegram`, `slack`, `sms`, and `whatsapp` are service type aliases:
+`uma`, `sms`, and `whatsapp` are service type aliases:
 kit aliasing resolves them to canonical `type: message` plus the concrete
-adapter. Discord is hosted through uma only: `--type uma --uma-adapter
-discord.chat`.
+adapter. Telegram, Slack, Teams and Discord are hosted through uma only:
+`--type uma --uma-adapter <key>`.
 
 ```bash
 aps service add support-bot \
-  --type telegram \
+  --type uma --uma-adapter telegram.messages \
   --profile my-agent \
+  --option bot_username=my_support_bot \
   --allowed-chat "-1001234567890" \
   --default-action handle-telegram \
-  --reply text
+  --reply text \
+  --env TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN \
+  --env TELEGRAM_WEBHOOK_SECRET_TOKEN=secret:TELEGRAM_WEBHOOK_SECRET_TOKEN
 
 aps service show support-bot
 aps service routes support-bot
@@ -87,10 +90,7 @@ cog.out(subprocess.check_output(
 ]]] -->
 | Adapter alias | Canonical config | Incoming payload support | Reply shape | Notes |
 | --- | --- | --- | --- | --- |
-| `slack` | `type: message`, `adapter: slack` | Events API event envelope JSON | text response JSON | Slack URL verification and app provisioning are outside `aps service add`. |
 | `sms` | `type: message`, `adapter: sms` | Twilio-style or generic phone fields in JSON/form | text response metadata | Twilio signatures require exact public `--webhook-url`. |
-| `teams` | `type: message`, `adapter: teams` | Bot Framework `message` activity JSON | message activity JSON | — |
-| `telegram` | `type: message`, `adapter: telegram` | Bot API `message` and `edited_message` JSON | `sendMessage` JSON | Chat IDs are numeric; groups usually start with `-100`. |
 | `whatsapp` | `type: message`, `adapter: whatsapp` | Cloud API JSON or Twilio-style WhatsApp JSON/form | text/template response metadata | Use `--phone-number-id` for Cloud API channel IDs. |
 <!-- [[[end]]] -->
 
@@ -99,9 +99,9 @@ cog.out(subprocess.check_output(
 Chat platforms resolve to `message`. Work-item platforms resolve to `ticket`:
 
 ```bash
-aps service add support-bot --type slack --profile assistant --dry-run
+aps service add support-bot --type sms --profile assistant --dry-run
 # type: message
-# adapter: slack
+# adapter: sms
 
 aps service add jira-intake --type jira --profile triage --dry-run
 # type: ticket

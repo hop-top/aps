@@ -334,23 +334,41 @@ func TestServeUma_WhatsAppCloud_VerifiesAndSignsOverTheRawBody(t *testing.T) {
 func TestServeUma_NativeServicesKeepTheirRoutes(t *testing.T) {
 	srv, _, _ := newUmaServer(t, "")
 	require.NoError(t, core.SaveService(&core.ServiceConfig{
-		ID: "tg", Type: "message", Adapter: "telegram", Profile: "assistant",
-		Options: map[string]string{"default_action": "triage", "reply": "none"},
+		ID: "sms-native", Type: "message", Adapter: "sms", Profile: "assistant",
+		Options: map[string]string{"default_action": "triage", "provider": "generic", "from": "+15550100002", "reply": "none"},
 	}))
 	require.NoError(t, core.SaveService(&core.ServiceConfig{
 		ID: "wa-native", Type: "message", Adapter: "whatsapp", Profile: "assistant",
 		Options: map[string]string{"default_action": "triage", "reply": "none"},
 	}))
 
-	for _, id := range []string{"tg", "wa-native"} {
+	for _, id := range []string{"sms-native", "wa-native"} {
 		status, body, header := doServe(t, http.MethodGet, srv.URL+"/services/"+id+"/webhook?hub.mode=subscribe", nil, nil)
 		assert.Equal(t, http.StatusMethodNotAllowed, status, id)
 		assert.Equal(t, "POST", header.Get("Allow"), id)
 		assert.Equal(t, "Method Not Allowed\n", body, id)
 	}
-	status, _, _ := doServe(t, http.MethodPost, srv.URL+"/services/tg/webhook", []byte(`{"message":{"message_id":1,"from":{"id":456,"first_name":"Alice"},"chat":{"id":-1001234567890,"type":"group"},"text":"hello"}}`),
+	payload, _, err := core.SyntheticMessageWebhookPayload("sms", map[string]string{"provider": "generic", "from": "+15550100002"})
+	require.NoError(t, err)
+	status, _, _ := doServe(t, http.MethodPost, srv.URL+"/services/sms-native/webhook", payload,
 		map[string]string{"Content-Type": "application/json"})
 	assert.Equal(t, http.StatusOK, status)
+}
+
+// TestServeUma_RetiredAdapterAnswers410 pins that a service of an adapter aps
+// no longer hosts is told how to migrate, whatever the method.
+func TestServeUma_RetiredAdapterAnswers410(t *testing.T) {
+	srv, _, _ := newUmaServer(t, "")
+	require.NoError(t, core.SaveService(&core.ServiceConfig{
+		ID: "tg-old", Type: "message", Adapter: "telegram", Profile: "assistant",
+		Options: map[string]string{"default_action": "triage"},
+	}))
+	for _, method := range []string{http.MethodPost, http.MethodGet} {
+		status, body, _ := doServe(t, method, srv.URL+"/services/tg-old/webhook", []byte(`{}`),
+			map[string]string{"Content-Type": "application/json"})
+		assert.Equal(t, http.StatusGone, status, method)
+		assert.Contains(t, body, "aps migrate services", method)
+	}
 }
 
 // TestServeUma_AuthTokenGatesTheWebhookLikeEveryAdapterRoute documents that

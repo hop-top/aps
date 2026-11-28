@@ -19,7 +19,7 @@ table below.
 | service | Profile-facing inbound route at `<data-dir>/services/<id>.yaml`: `type`, `adapter`, `profile`, `options`, optional `routing`. Types: message, ticket. | `aps service add\|show\|routes\|status\|test\|start\|stop` | [Service](#service) |
 | message service | Service `type: message`: chat-like payloads at `POST /services/<id>/webhook`; normalize, dispatch one profile action, answer platform-shaped JSON. | `aps service add <id> --type <alias>` | [Messenger integration](user/messengers.md) |
 | ticket service | Service `type: ticket` (`email`, `github`, `gitlab`, `jira`, `linear`): work-item events at `POST /services/<id>/ticket/<adapter>`, normalized to `NormalizedTicket`. | `aps service add --type jira` | [Tickets](user/tickets.md) |
-| service alias | `--type telegram` persists `type: message`, `adapter: telegram` (kit aliasing); ticket aliases give `type: ticket`. | `--type <alias>`, `--type message --adapter <name>` | [Create a service](user/messengers.md#create-a-message-service) |
+| service alias | `--type sms` persists `type: message`, `adapter: sms` (kit aliasing); ticket aliases give `type: ticket`. | `--type <alias>`, `--type message --adapter <name>` | [Create a service](user/messengers.md#create-a-message-service) |
 | service profile | Profile from `--profile` on `aps service add`: default routing context; where a bare `default_action` or route `action:` resolves. | service `profile:` | [Routing](dev/messenger-architecture.md#routing) |
 | `aps serve` | APS HTTP server: mounts all message and ticket service routes plus REST API (`/profiles`, `/sessions`, `/a2a/...`); `--auth-token` = bearer auth. | `aps serve --addr <host:port>` | [REST API](architecture.md#rest-api-aps-serve) |
 | messenger | Overloaded: adapter type, legacy adapter-device pipeline, or HTTP adapter behind message services. Qualify. | — | [Messenger](#messenger) |
@@ -100,7 +100,7 @@ table below.
 | "messenger" for an `aps service add` route | message service |
 | `aps adapter messenger ...` for a new integration | `aps service add`; adapter devices are legacy |
 | `aps profile link-messenger`, `aps messengers create --template` | removed forms; `aps service add` |
-| "adapter" for `--type telegram` | service alias; `adapter:` is the persisted field |
+| "adapter" for `--type sms` | service alias; `adapter:` is the persisted field |
 | "history" or "context" for the stdin array | `prior_turns`, bounded by `history_turns` |
 | "reply turn" | outbound turn |
 | `action: profile=name` inside a route table | `profile:` and `action:` set separately |

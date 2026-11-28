@@ -54,34 +54,6 @@ func TestServiceValidator_ProviderAuthHookRequiresToken(t *testing.T) {
 	}
 }
 
-func TestServiceValidator_TelegramSecretToken(t *testing.T) {
-	validator := NewServiceValidator()
-	service := ServiceValidationConfig{
-		ID:      "support-bot",
-		Adapter: "telegram",
-		Options: map[string]string{
-			"webhook_secret_token": "telegram-secret",
-		},
-	}
-
-	err := validator.ValidateRequest(context.Background(), RequestValidationInput{
-		Service: service,
-		Headers: http.Header{},
-	})
-	if !IsAuthFailed(err) {
-		t.Fatalf("missing telegram token error = %v, want auth failure", err)
-	}
-
-	headers := http.Header{}
-	headers.Set(TelegramSecretTokenHeader, "telegram-secret")
-	if err := validator.ValidateRequest(context.Background(), RequestValidationInput{
-		Service: service,
-		Headers: headers,
-	}); err != nil {
-		t.Fatalf("ValidateRequest with telegram token: %v", err)
-	}
-}
-
 func TestServiceValidator_HMACTimestampAndReplay(t *testing.T) {
 	now := time.Date(2026, 5, 11, 12, 0, 0, 0, time.UTC)
 	body := []byte(`{"ok":true}`)
@@ -150,7 +122,9 @@ func TestServiceValidator_RejectsStaleTimestamp(t *testing.T) {
 	}
 }
 
-func TestServiceValidator_SlackSigningSecret(t *testing.T) {
+// The Slack signature scheme is available to any generic webhook route once
+// its headers are named: no provider hook supplies them.
+func TestServiceValidator_GenericSlackSignatureScheme(t *testing.T) {
 	now := time.Date(2026, 5, 11, 12, 0, 0, 0, time.UTC)
 	body := []byte(`{"type":"event_callback","event_id":"Ev1","event":{"type":"app_mention","user":"U1","channel":"C1","text":"<@UBOT> hi","ts":"1710000000.000001"}}`)
 	ts := strconv.FormatInt(now.Unix(), 10)
@@ -158,30 +132,26 @@ func TestServiceValidator_SlackSigningSecret(t *testing.T) {
 	headers.Set("X-Slack-Request-Timestamp", ts)
 	headers.Set("X-Slack-Signature", "v0="+slackSignature("secret", ts, body))
 
-	t.Setenv("SLACK_SIGNING_SECRET", "secret")
+	t.Setenv("RELAY_SIGNING_SECRET", "secret")
 	validator := NewServiceValidator()
 	validator.Now = func() time.Time { return now }
-
-	err := validator.ValidateRequest(context.Background(), RequestValidationInput{
-		Service: ServiceValidationConfig{
-			ID:      "slack-bot",
-			Adapter: "slack",
-			Env:     map[string]string{"SLACK_SIGNING_SECRET": "secret:SLACK_SIGNING_SECRET"},
-			Options: map[string]string{},
+	service := ServiceValidationConfig{
+		ID:      "relay-bot",
+		Adapter: "email",
+		Options: map[string]string{
+			"auth_scheme":          "slack-signing-secret",
+			"auth_header":          "X-Slack-Signature",
+			"timestamp_header":     "X-Slack-Request-Timestamp",
+			"signature_secret_env": "RELAY_SIGNING_SECRET",
 		},
-		Headers: headers,
-		Body:    body,
-	})
-	if err != nil {
+	}
+
+	if err := validator.ValidateRequest(context.Background(), RequestValidationInput{Service: service, Headers: headers, Body: body}); err != nil {
 		t.Fatalf("ValidateRequest Slack signature: %v", err)
 	}
 
 	headers.Set("X-Slack-Signature", "v0=bad")
-	if err := validator.ValidateRequest(context.Background(), RequestValidationInput{
-		Service: ServiceValidationConfig{ID: "slack-bot", Adapter: "slack", Options: map[string]string{}},
-		Headers: headers,
-		Body:    body,
-	}); !IsAuthFailed(err) {
+	if err := validator.ValidateRequest(context.Background(), RequestValidationInput{Service: service, Headers: headers, Body: body}); !IsAuthFailed(err) {
 		t.Fatalf("invalid Slack signature error = %v, want auth failure", err)
 	}
 }
@@ -365,15 +335,6 @@ func TestServiceValidator_DescribeAuth(t *testing.T) {
 	}
 	if generic.Requirements.Scheme != AuthSchemeBearer || generic.Requirements.Header != "Authorization" || generic.Requirements.TokenEnv != "MAIL_BRIDGE_TOKEN" {
 		t.Fatalf("generic requirements = %+v", generic.Requirements)
-	}
-
-	slack := validator.DescribeAuth(ServiceValidationConfig{
-		ID:      "slack-support",
-		Adapter: "slack",
-		Env:     map[string]string{"SLACK_SIGNING_SECRET": "secret:SLACK_SIGNING_SECRET"},
-	})
-	if slack.Provider != "slack" || slack.Requirements.Scheme != AuthSchemeSlack || slack.Requirements.Header != "X-Slack-Signature" {
-		t.Fatalf("slack summary = %+v", slack)
 	}
 
 	twilio := validator.DescribeAuth(ServiceValidationConfig{

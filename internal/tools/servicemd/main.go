@@ -125,7 +125,7 @@ func persistedAdapters() string {
 	var b strings.Builder
 	b.WriteString("| Input | Persisted type | Persisted adapter |\n")
 	b.WriteString("| --- | --- | --- |\n")
-	b.WriteString("| `--type message --adapter telegram` | `message` | `telegram` |\n")
+	b.WriteString("| `--type message --adapter sms` | `message` | `sms` |\n")
 	for _, row := range aliasesFor("message") {
 		fmt.Fprintf(&b, "| `--type %s` | `message` | `%s` |\n", row.alias, row.adapter)
 	}

@@ -44,9 +44,6 @@ type Handler struct {
 	voiceHandler      VoiceHandler
 	validator         *msgtypes.ServiceValidator
 	chatRunner        ChatTurnRunner
-	telegramTransport TelegramTransport
-	slackTransport    SlackTransport
-	teamsTransport    TeamsTransport
 	whatsappTransport msgtypes.WhatsAppTransport
 	umaWebhook        func(http.ResponseWriter, *http.Request, *core.ServiceConfig)
 }
@@ -56,9 +53,6 @@ type Handler struct {
 // Additional functional options may be provided (e.g. WithVoiceHandler).
 func NewHandler(router *MessageRouter, normalizer *Normalizer, logger MessageLogger, opts ...func(*Handler)) *Handler {
 	validator := msgtypes.NewServiceValidator()
-	validator.Hooks[string(msgtypes.PlatformTelegram)] = msgtypes.TelegramAuthHook{}
-	validator.Hooks[string(msgtypes.PlatformSlack)] = msgtypes.SlackAuthHook{}
-	validator.Hooks[string(msgtypes.PlatformTeams)] = msgtypes.TeamsAuthHook{}
 	validator.Hooks[string(msgtypes.PlatformWhatsApp)] = msgtypes.WhatsAppAuthHook{}
 	validator.Hooks["whatsapp-cloud"] = msgtypes.WhatsAppAuthHook{}
 	h := &Handler{router: router, normalizer: normalizer, logger: logger, validator: validator}
@@ -79,15 +73,6 @@ func WithServiceValidator(v *msgtypes.ServiceValidator) func(*Handler) {
 			if v.Hooks == nil {
 				v.Hooks = msgtypes.ProviderAuthHooks{}
 			}
-			if _, ok := v.Hooks[string(msgtypes.PlatformTelegram)]; !ok {
-				v.Hooks[string(msgtypes.PlatformTelegram)] = msgtypes.TelegramAuthHook{}
-			}
-			if _, ok := v.Hooks[string(msgtypes.PlatformSlack)]; !ok {
-				v.Hooks[string(msgtypes.PlatformSlack)] = msgtypes.SlackAuthHook{}
-			}
-			if _, ok := v.Hooks[string(msgtypes.PlatformTeams)]; !ok {
-				v.Hooks[string(msgtypes.PlatformTeams)] = msgtypes.TeamsAuthHook{}
-			}
 			if _, ok := v.Hooks[string(msgtypes.PlatformWhatsApp)]; !ok {
 				v.Hooks[string(msgtypes.PlatformWhatsApp)] = msgtypes.WhatsAppAuthHook{}
 			}
@@ -97,20 +82,6 @@ func WithServiceValidator(v *msgtypes.ServiceValidator) func(*Handler) {
 		}
 		h.validator = v
 	}
-}
-
-func WithTelegramTransport(t TelegramTransport) func(*Handler) {
-	return func(h *Handler) { h.telegramTransport = t }
-}
-
-func WithSlackTransport(t SlackTransport) func(*Handler) {
-	return func(h *Handler) { h.slackTransport = t }
-}
-
-// WithTeamsTransport overrides the Bot Framework connector transport used for
-// outbound Teams delivery; tests inject recording transports through it.
-func WithTeamsTransport(t TeamsTransport) func(*Handler) {
-	return func(h *Handler) { h.teamsTransport = t }
 }
 
 func WithWhatsAppTransport(t msgtypes.WhatsAppTransport) func(*Handler) {
@@ -221,18 +192,6 @@ func (h *Handler) handleWebhookForMessenger(w http.ResponseWriter, r *http.Reque
 			return
 		}
 	}
-	if service != nil && platform == string(msgtypes.PlatformTelegram) {
-		h.handleTelegramServiceWebhook(w, r, rawBody, messengerName, service)
-		return
-	}
-	if service != nil && platform == string(msgtypes.PlatformSlack) && serviceProvider(service, string(msgtypes.PlatformSlack)) == string(msgtypes.PlatformSlack) {
-		h.handleSlackServiceWebhook(w, r, rawBody, messengerName, service)
-		return
-	}
-	if service != nil && platform == string(msgtypes.PlatformTeams) {
-		h.handleTeamsServiceWebhook(w, r, rawBody, messengerName, service)
-		return
-	}
 	if service != nil && platform == string(msgtypes.PlatformWhatsApp) {
 		h.handleWhatsAppServiceWebhook(w, r, rawBody, messengerName, service)
 		return
@@ -242,11 +201,6 @@ func (h *Handler) handleWebhookForMessenger(w http.ResponseWriter, r *http.Reque
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
-	}
-	if msgtypes.MessengerPlatform(platform) == msgtypes.PlatformSlack {
-		if handleSlackAcknowledgement(w, body, h.serviceValidator(), messengerName, service) {
-			return
-		}
 	}
 
 	// Normalize the platform-specific event into a NormalizedMessage.
@@ -383,291 +337,6 @@ func twilioSMSReply(service *core.ServiceConfig, result *ActionResult) string {
 		return ""
 	}
 	return strings.TrimSpace(result.Output)
-}
-
-func (h *Handler) handleTelegramServiceWebhook(w http.ResponseWriter, r *http.Request, rawBody []byte, serviceID string, service *core.ServiceConfig) {
-	provider := NewTelegramProvider(TelegramProviderConfig{
-		BotToken:  resolveServiceEnv(service, "TELEGRAM_BOT_TOKEN"),
-		Transport: h.telegramTransport,
-	})
-	validatingProvider := &serviceValidatingProvider{
-		base:      provider,
-		validator: h.serviceValidator(),
-		service:   serviceValidationConfig(service),
-	}
-	var deliveryAttempts []msgtypes.DeliveryAttempt
-	runtime, err := msgtypes.NewRuntime(
-		validatingProvider,
-		h.router,
-		&serviceRuntimeExecutor{router: h.router, service: service, chatRunner: h.chatRunner},
-		runtimeOptionsWithDeliveryAttempts(serviceID, &deliveryAttempts, h.router.ConversationStore()),
-	)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, fmt.Sprintf("telegram runtime failed: %v", err))
-		return
-	}
-
-	result, err := runtime.HandleIngress(r.Context(), msgtypes.NativeIngress{
-		ServiceID:  serviceID,
-		Provider:   string(msgtypes.PlatformTelegram),
-		Mode:       msgtypes.IngressModeWebhook,
-		Method:     r.Method,
-		Path:       r.URL.Path,
-		Headers:    r.Header,
-		Query:      r.URL.Query(),
-		Body:       rawBody,
-		RemoteAddr: r.RemoteAddr,
-	})
-	if err != nil {
-		_ = recordServiceDeliveryAttempts(serviceID, deliveryAttempts, nil)
-		writeRuntimeError(w, err)
-		return
-	}
-	if result != nil && result.Message != nil {
-		_ = core.RecordServiceInboundEvent(serviceID, core.ServiceEventMeta{
-			MessageID: result.Message.ID,
-			Platform:  string(msgtypes.PlatformTelegram),
-			ChannelID: result.Message.Channel.ID,
-			SenderID:  result.Message.Sender.ID,
-			Status:    inboundStatusReceived,
-		})
-		if result.Delivery != nil {
-			_ = recordServiceDeliveryAttempts(serviceID, result.DeliveryAttempts, result.Message)
-			if len(result.DeliveryAttempts) == 0 {
-				_ = core.RecordServiceOutboundEvent(serviceID, core.ServiceEventMeta{
-					MessageID: result.Message.ID,
-					Platform:  string(msgtypes.PlatformTelegram),
-					ChannelID: result.Message.Channel.ID,
-					SenderID:  result.Message.Sender.ID,
-					Status:    result.Delivery.Status,
-				})
-			}
-		} else if result.Result != nil {
-			_ = recordServiceExecutionEvent(serviceID, result.Message, result.Result)
-		}
-	}
-
-	response := map[string]any{
-		"status":    "accepted",
-		"timestamp": time.Now().UTC().Format(time.RFC3339),
-	}
-	if result != nil {
-		if result.Message != nil {
-			response["message_id"] = result.Message.ID
-		}
-		response["route"] = result.Route.TargetAction()
-		if result.Result != nil {
-			response["status"] = result.Result.Status
-		}
-		if result.Delivery != nil {
-			response["delivery"] = result.Delivery
-		}
-	}
-	writeJSON(w, http.StatusOK, response)
-}
-
-func (h *Handler) handleSlackServiceWebhook(w http.ResponseWriter, r *http.Request, rawBody []byte, serviceID string, service *core.ServiceConfig) {
-	body, err := decodeWebhookBody(string(msgtypes.PlatformSlack), r.Header, rawBody)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	if handleSlackAcknowledgement(w, body, h.serviceValidator(), serviceID, service) {
-		return
-	}
-
-	provider := NewSlackProvider(SlackProviderConfig{
-		BotToken:   resolveServiceEnv(service, "SLACK_BOT_TOKEN"),
-		BaseURL:    serviceOption(service, "slack_api_base_url"),
-		Transport:  h.slackTransport,
-		Normalizer: h.normalizer,
-	})
-	validatingProvider := &serviceValidatingProvider{
-		base:      provider,
-		validator: h.serviceValidator(),
-		service:   serviceValidationConfig(service),
-	}
-	var deliveryAttempts []msgtypes.DeliveryAttempt
-	runtime, err := msgtypes.NewRuntime(
-		validatingProvider,
-		h.router,
-		&serviceRuntimeExecutor{router: h.router, service: service, chatRunner: h.chatRunner},
-		runtimeOptionsWithDeliveryAttempts(serviceID, &deliveryAttempts, h.router.ConversationStore()),
-	)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, fmt.Sprintf("slack runtime failed: %v", err))
-		return
-	}
-
-	result, err := runtime.HandleIngress(r.Context(), msgtypes.NativeIngress{
-		ServiceID:  serviceID,
-		Provider:   string(msgtypes.PlatformSlack),
-		Mode:       msgtypes.IngressModeWebhook,
-		Method:     r.Method,
-		Path:       r.URL.Path,
-		Headers:    r.Header,
-		Query:      r.URL.Query(),
-		Body:       rawBody,
-		RemoteAddr: r.RemoteAddr,
-	})
-	if err != nil {
-		_ = recordServiceDeliveryAttempts(serviceID, deliveryAttempts, nil)
-		writeProviderRuntimeError(w, string(msgtypes.PlatformSlack), err)
-		return
-	}
-	if result != nil && result.Message != nil {
-		_ = core.RecordServiceInboundEvent(serviceID, core.ServiceEventMeta{
-			MessageID: result.Message.ID,
-			Platform:  string(msgtypes.PlatformSlack),
-			ChannelID: result.Message.Channel.ID,
-			SenderID:  result.Message.Sender.ID,
-			Status:    inboundStatusReceived,
-		})
-		if result.Delivery != nil {
-			_ = recordServiceDeliveryAttempts(serviceID, result.DeliveryAttempts, result.Message)
-			if len(result.DeliveryAttempts) == 0 {
-				_ = core.RecordServiceOutboundEvent(serviceID, core.ServiceEventMeta{
-					MessageID: result.Message.ID,
-					Platform:  string(msgtypes.PlatformSlack),
-					ChannelID: result.Message.Channel.ID,
-					SenderID:  result.Message.Sender.ID,
-					Status:    result.Delivery.Status,
-				})
-			}
-		} else if result.Result != nil {
-			_ = recordServiceExecutionEvent(serviceID, result.Message, result.Result)
-		}
-	}
-
-	response := map[string]any{
-		"status":    "accepted",
-		"timestamp": time.Now().UTC().Format(time.RFC3339),
-	}
-	if result != nil {
-		if result.Message != nil {
-			response["message_id"] = result.Message.ID
-		}
-		response["route"] = result.Route.TargetAction()
-		if result.Result != nil {
-			response["status"] = result.Result.Status
-		}
-		if result.Delivery != nil {
-			response["delivery"] = result.Delivery
-		}
-	}
-	writeJSON(w, http.StatusOK, response)
-}
-
-func (h *Handler) handleTeamsServiceWebhook(w http.ResponseWriter, r *http.Request, rawBody []byte, serviceID string, service *core.ServiceConfig) {
-	body, err := decodeWebhookBody(string(msgtypes.PlatformTeams), r.Header, rawBody)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	if handleTeamsAcknowledgement(w, body) {
-		return
-	}
-
-	provider := NewTeamsProvider(TeamsProviderConfig{
-		AppID:       resolveServiceEnv(service, "TEAMS_APP_ID"),
-		AppPassword: resolveServiceEnv(service, "TEAMS_APP_PASSWORD"),
-		TenantID:    serviceOption(service, "tenant_id"),
-		TokenURL:    serviceOption(service, "teams_token_url"),
-		Transport:   h.teamsTransport,
-		Normalizer:  h.normalizer,
-	})
-	validatingProvider := &serviceValidatingProvider{
-		base:      provider,
-		validator: h.serviceValidator(),
-		service:   serviceValidationConfig(service),
-	}
-	var deliveryAttempts []msgtypes.DeliveryAttempt
-	runtime, err := msgtypes.NewRuntime(
-		validatingProvider,
-		h.router,
-		&serviceRuntimeExecutor{router: h.router, service: service, chatRunner: h.chatRunner},
-		runtimeOptionsWithDeliveryAttempts(serviceID, &deliveryAttempts, h.router.ConversationStore()),
-	)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, fmt.Sprintf("teams runtime failed: %v", err))
-		return
-	}
-
-	result, err := runtime.HandleIngress(r.Context(), msgtypes.NativeIngress{
-		ServiceID:  serviceID,
-		Provider:   string(msgtypes.PlatformTeams),
-		Mode:       msgtypes.IngressModeWebhook,
-		Method:     r.Method,
-		Path:       r.URL.Path,
-		Headers:    r.Header,
-		Query:      r.URL.Query(),
-		Body:       rawBody,
-		RemoteAddr: r.RemoteAddr,
-	})
-	if err != nil {
-		_ = recordServiceDeliveryAttempts(serviceID, deliveryAttempts, nil)
-		writeProviderRuntimeError(w, string(msgtypes.PlatformTeams), err)
-		return
-	}
-	if result != nil && result.Message != nil {
-		_ = core.RecordServiceInboundEvent(serviceID, core.ServiceEventMeta{
-			MessageID: result.Message.ID,
-			Platform:  string(msgtypes.PlatformTeams),
-			ChannelID: result.Message.Channel.ID,
-			SenderID:  result.Message.Sender.ID,
-			Status:    inboundStatusReceived,
-		})
-		if result.Delivery != nil {
-			_ = recordServiceDeliveryAttempts(serviceID, result.DeliveryAttempts, result.Message)
-			if len(result.DeliveryAttempts) == 0 {
-				_ = core.RecordServiceOutboundEvent(serviceID, core.ServiceEventMeta{
-					MessageID: result.Message.ID,
-					Platform:  string(msgtypes.PlatformTeams),
-					ChannelID: result.Message.Channel.ID,
-					SenderID:  result.Message.Sender.ID,
-					Status:    result.Delivery.Status,
-				})
-			}
-		} else if result.Result != nil {
-			_ = recordServiceExecutionEvent(serviceID, result.Message, result.Result)
-		}
-	}
-
-	response := map[string]any{
-		"status":    "accepted",
-		"timestamp": time.Now().UTC().Format(time.RFC3339),
-	}
-	if result != nil {
-		if result.Message != nil {
-			response["message_id"] = result.Message.ID
-		}
-		response["route"] = result.Route.TargetAction()
-		if result.Result != nil {
-			response["status"] = result.Result.Status
-		}
-		if result.Delivery != nil {
-			response["delivery"] = result.Delivery
-		}
-	}
-	writeJSON(w, http.StatusOK, response)
-}
-
-// handleTeamsAcknowledgement acknowledges Bot Framework activities that carry
-// no routable message (conversationUpdate on install, typing, reactions,
-// installationUpdate). The connector retries non-2xx deliveries, so these
-// must be accepted, not rejected.
-func handleTeamsAcknowledgement(w http.ResponseWriter, body map[string]any) bool {
-	activityType := getString(body, "type")
-	if activityType == "message" {
-		return false
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"status":      "ignored",
-		"reason":      "unsupported_teams_activity",
-		"activity_id": getString(body, "id"),
-		"timestamp":   time.Now().UTC().Format(time.RFC3339),
-	})
-	return true
 }
 
 func (h *Handler) handleWhatsAppVerification(w http.ResponseWriter, r *http.Request, serviceID, adapter string) {
@@ -972,25 +641,6 @@ func replyMetadata(msg *msgtypes.NormalizedMessage, service *core.ServiceConfig)
 		return metadata
 	}
 	switch msgtypes.MessengerPlatform(msg.Platform) {
-	case msgtypes.PlatformTelegram:
-		if msg.PlatformMetadata == nil {
-			return metadata
-		}
-		if id, ok := msg.PlatformMetadata["telegram_message_id"]; ok {
-			metadata["reply_to_message_id"] = id
-		}
-		if id, ok := msg.PlatformMetadata["telegram_message_thread_id"]; ok {
-			metadata["message_thread_id"] = id
-		}
-	case msgtypes.PlatformTeams:
-		if msg.PlatformMetadata == nil {
-			return metadata
-		}
-		for _, key := range []string{teamsMetaServiceURL, teamsMetaConversationID, teamsMetaActivityID, teamsMetaRecipientID} {
-			if value, ok := msg.PlatformMetadata[key]; ok {
-				metadata[key] = value
-			}
-		}
 	case msgtypes.PlatformWhatsApp:
 		metadata["to"] = msg.Sender.ID
 		metadata["phone_number_id"] = msg.Channel.ID
@@ -1110,10 +760,6 @@ func resolveServiceEnv(service *core.ServiceConfig, key string) string {
 	}
 	resolved, _ := core.ResolveSecretValue(value, core.ProfileSecretLookup(service.Profile), core.EnvSecretLookup)
 	return resolved
-}
-
-func writeRuntimeError(w http.ResponseWriter, err error) {
-	writeProviderRuntimeError(w, string(msgtypes.PlatformTelegram), err)
 }
 
 func writeProviderRuntimeError(w http.ResponseWriter, provider string, err error) {
@@ -1251,7 +897,7 @@ func writeTwiML(w http.ResponseWriter, reply string) {
 func writeText(w http.ResponseWriter, status int, body string) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(status)
-	// Used for WhatsApp / Slack URL-verification challenge echo. The
+	// Used for the WhatsApp URL-verification challenge echo. The
 	// challenge value comes from request query/body so we route it
 	// through the redactor to keep this surface consistent with the
 	// other writers in this file. Response is text/plain (no HTML
@@ -1289,69 +935,6 @@ func serviceValidationConfig(service *core.ServiceConfig) msgtypes.ServiceValida
 		Env:     service.Env,
 		Options: service.Options,
 	}
-}
-
-func handleSlackAcknowledgement(w http.ResponseWriter, body map[string]any, validator *msgtypes.ServiceValidator, serviceID string, service *core.ServiceConfig) bool {
-	if getString(body, "type") == "url_verification" {
-		challenge := getString(body, "challenge")
-		if challenge == "" {
-			writeError(w, http.StatusBadRequest, "Slack URL verification payload is missing challenge")
-			return true
-		}
-		writeText(w, http.StatusOK, challenge)
-		return true
-	}
-
-	eventID := getString(body, "event_id")
-	if serviceID != "" && eventID != "" && validator.MarkReplay(serviceID, "slack:event:"+eventID, slackDedupTTL(service)) {
-		writeJSON(w, http.StatusOK, map[string]any{
-			"status":     "duplicate",
-			"event_id":   eventID,
-			"message_id": eventID,
-			"timestamp":  time.Now().UTC().Format(time.RFC3339),
-		})
-		return true
-	}
-
-	event := getMap(body, "event")
-	if event == nil {
-		return false
-	}
-	eventType := getString(event, "type")
-	if eventType != "" && eventType != "message" && eventType != "app_mention" {
-		writeJSON(w, http.StatusOK, map[string]any{
-			"status":    "ignored",
-			"reason":    "unsupported_slack_event",
-			"event_id":  eventID,
-			"timestamp": time.Now().UTC().Format(time.RFC3339),
-		})
-		return true
-	}
-	if getString(event, "bot_id") != "" || getString(event, "subtype") == "bot_message" {
-		writeJSON(w, http.StatusOK, map[string]any{
-			"status":    "ignored",
-			"reason":    "slack_bot_message",
-			"event_id":  eventID,
-			"timestamp": time.Now().UTC().Format(time.RFC3339),
-		})
-		return true
-	}
-	return false
-}
-
-func slackDedupTTL(service *core.ServiceConfig) time.Duration {
-	if service == nil || service.Options == nil {
-		return 24 * time.Hour
-	}
-	value := strings.TrimSpace(service.Options["dedup_ttl"])
-	if value == "" {
-		return 24 * time.Hour
-	}
-	ttl, err := time.ParseDuration(value)
-	if err != nil || ttl <= 0 {
-		return 24 * time.Hour
-	}
-	return ttl
 }
 
 func decodeWebhookBody(platform string, headers http.Header, rawBody []byte) (map[string]any, error) {

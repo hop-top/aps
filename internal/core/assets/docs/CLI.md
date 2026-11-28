@@ -422,7 +422,7 @@ NormalizedMessage.ConversationState().SessionID
 ```
 
 Assistant replies are delivered through the configured message provider, for
-example Telegram `sendMessage`, not through action stdout or a socket bridge.
+example the provider's send API, not through action stdout or a socket bridge.
 
 ## Action Commands
 

@@ -15,7 +15,7 @@ Quick navigation to all APS documentation.
 ## Messenger Setup
 
 ### Platform Guides
-- [**Telegram Setup**](TELEGRAM_SETUP.md) — 2–3 min setup, best for commands and alerts
+- [**Telegram Setup**](user/uma-telegram.md) — Host a Telegram bot through uma, webhook or polling
 - [**Discord Setup**](DISCORD_SETUP.md) — 5 min setup, rich features, community use
 - [**Messenger Quick Reference**](MESSENGER_SETUP_QUICK_REF.md) — One-liners and troubleshooting for all platforms
 - [**Ticket Services**](user/tickets.md) — Email, Jira, Linear, GitLab inbound routes: auth, payloads, sender routing
@@ -47,7 +47,7 @@ Quick navigation to all APS documentation.
 
 ### Set up a messenger
 1. Read [Messengers Overview](MESSENGERS_OVERVIEW.md)
-2. Choose: [Telegram](TELEGRAM_SETUP.md) | [Discord](DISCORD_SETUP.md)
+2. Choose: [Telegram](user/uma-telegram.md) | [Discord](DISCORD_SETUP.md)
 3. Run: `./scripts/setup-messenger.sh --type=<platform>`
 
 ### Inspect conversation history
@@ -97,7 +97,6 @@ See [Configuration](dev/configuration.md) for XDG directories and migration from
 docs/
 ├── INDEX.md                        ← this file
 ├── MESSENGERS_OVERVIEW.md
-├── TELEGRAM_SETUP.md
 ├── DISCORD_SETUP.md
 ├── MESSENGER_SETUP_QUICK_REF.md
 ├── dev/

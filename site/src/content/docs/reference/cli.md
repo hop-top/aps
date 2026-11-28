@@ -70,7 +70,7 @@ cog.out(subprocess.check_output(
 | `aps env` | Output environment variables for configured capabilities |  |
 | `aps identity` | Manage DID-based agent identity | `badge`, `init`, `show`, `verify` |
 | `aps listen` | Subscribe to bus topics for a profile and print events as JSONL |  |
-| `aps migrate` | Migrate legacy configurations to new formats | `messengers` |
+| `aps migrate` | Migrate legacy configurations to new formats | `messengers`, `services` |
 | `aps observability` | Manage OpenTelemetry observability | `toggle` |
 | `aps org` | Inspect the reporting hierarchy across profiles | `check`, `show`, `snapshot` |
 | `aps policy` | Manage workspace access policies | `list`, `set`, `show`, `trust` |

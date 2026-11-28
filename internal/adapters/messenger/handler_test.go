@@ -47,34 +47,6 @@ func TestHandler_ServeHTTP_Success(t *testing.T) {
 		action   string
 	}{
 		{
-			name:     "telegram webhook",
-			platform: "telegram",
-			body: `{
-				"message": {
-					"message_id": 123,
-					"from": {"id": 456, "first_name": "Alice", "username": "alice_bot"},
-					"chat": {"id": -1001234567890, "title": "Research Team", "type": "group"},
-					"text": "Hello research agent!"
-				}
-			}`,
-			linkKey: "telegram:-1001234567890",
-			action:  "research-agent=handle_message",
-		},
-		{
-			name:     "slack webhook",
-			platform: "slack",
-			body: `{
-				"event": {
-					"user": "U12345",
-					"channel": "C01ABC2DEF",
-					"channel_type": "channel",
-					"text": "Hey from Slack"
-				}
-			}`,
-			linkKey: "slack:C01ABC2DEF",
-			action:  "dev-ops=notify",
-		},
-		{
 			name:     "github webhook",
 			platform: "github",
 			body: `{
@@ -277,10 +249,10 @@ func TestHandler_ServeHTTP_InvalidPath(t *testing.T) {
 }
 
 func TestHandler_NilLogger(t *testing.T) {
-	key := "telegram:-1001234567890"
+	key := "email:bob@example.com"
 	link := &msgtypes.ProfileMessengerLink{
 		ProfileID:     "research-agent",
-		MessengerName: "telegram",
+		MessengerName: "email",
 		Enabled:       true,
 	}
 	handler := newTestHandler(
@@ -290,14 +262,12 @@ func TestHandler_NilLogger(t *testing.T) {
 	)
 
 	body := `{
-		"message": {
-			"message_id": 1,
-			"from": {"id": 456, "first_name": "Alice"},
-			"chat": {"id": -1001234567890, "type": "group"},
-			"text": "test"
-		}
+		"from": "alice@example.com",
+		"to": "bob@example.com",
+		"subject": "Test",
+		"body": "test"
 	}`
-	req := httptest.NewRequest(http.MethodPost, "/messengers/telegram/webhook", strings.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/messengers/email/webhook", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 
@@ -309,10 +279,10 @@ func TestHandler_NilLogger(t *testing.T) {
 }
 
 func TestHandler_WithLogger(t *testing.T) {
-	key := "telegram:-1001234567890"
+	key := "email:bob@example.com"
 	link := &msgtypes.ProfileMessengerLink{
 		ProfileID:     "research-agent",
-		MessengerName: "telegram",
+		MessengerName: "email",
 		Enabled:       true,
 	}
 	logger := &mockLogger{}
@@ -323,14 +293,12 @@ func TestHandler_WithLogger(t *testing.T) {
 	)
 
 	body := `{
-		"message": {
-			"message_id": 1,
-			"from": {"id": 456, "first_name": "Alice"},
-			"chat": {"id": -1001234567890, "type": "group"},
-			"text": "test with logger"
-		}
+		"from": "alice@example.com",
+		"to": "bob@example.com",
+		"subject": "Test",
+		"body": "test with logger"
 	}`
-	req := httptest.NewRequest(http.MethodPost, "/messengers/telegram/webhook", strings.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/messengers/email/webhook", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 
@@ -354,9 +322,9 @@ func TestHandler_NormalizationFailure(t *testing.T) {
 		nil,
 	)
 
-	// Valid JSON but missing required telegram fields (no message/from/chat).
-	body := `{"update_id": 12345}`
-	req := httptest.NewRequest(http.MethodPost, "/messengers/telegram/webhook", strings.NewReader(body))
+	// Valid JSON but missing required email fields (no from/to).
+	body := `{"subject": "no sender"}`
+	req := httptest.NewRequest(http.MethodPost, "/messengers/email/webhook", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 
@@ -376,14 +344,12 @@ func TestHandler_RoutingFailure_UnknownChannel(t *testing.T) {
 	)
 
 	body := `{
-		"message": {
-			"message_id": 1,
-			"from": {"id": 456, "first_name": "Alice"},
-			"chat": {"id": -9999, "type": "private"},
-			"text": "unrouted"
-		}
+		"from": "alice@example.com",
+		"to": "nobody@example.com",
+		"subject": "Test",
+		"body": "unrouted"
 	}`
-	req := httptest.NewRequest(http.MethodPost, "/messengers/telegram/webhook", strings.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/messengers/email/webhook", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 

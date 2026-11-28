@@ -45,6 +45,7 @@ func NewMigrateCmd() *cobra.Command {
 	}
 
 	cmd.AddCommand(newMessengersCmd())
+	cmd.AddCommand(newServicesCmd())
 
 	return cmd
 }

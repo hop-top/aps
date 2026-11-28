@@ -50,9 +50,7 @@ func validateUmaTeams(svc *ServiceConfig, r *ServiceValidationResult) {
 	if !teamsGUID.MatchString(tenant) {
 		r.Issues = append(r.Issues, "uma microsoft.teams requires option "+OptionTeamsTenantID+" (the Microsoft Entra tenant ID, a GUID)")
 	}
-	raw := strings.TrimSpace(svc.Options[OptionTeamsServiceURL])
-	u, err := url.Parse(raw)
-	if raw == "" || err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery {
+	if !validTeamsServiceURL(svc.Options[OptionTeamsServiceURL]) {
 		r.Issues = append(r.Issues, "uma microsoft.teams requires option "+OptionTeamsServiceURL+
 			" (the Bot Connector URL Teams puts on activities, such as https://smba.trafficmanager.net/teams/; https, no credentials, query or fragment)")
 	}
@@ -67,4 +65,12 @@ func validateUmaTeams(svc *ServiceConfig, r *ServiceValidationResult) {
 	case !secret && cert != key:
 		r.Issues = append(r.Issues, "uma microsoft.teams certificate credentials need both "+EnvTeamsCertificate+" and "+EnvTeamsPrivateKey)
 	}
+}
+
+// validTeamsServiceURL reports whether raw is a Bot Connector URL uma accepts:
+// https, with no credentials, query or fragment.
+func validTeamsServiceURL(raw string) bool {
+	raw = strings.TrimSpace(raw)
+	u, err := url.Parse(raw)
+	return raw != "" && err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil && u.RawQuery == "" && u.Fragment == "" && !u.ForceQuery
 }

@@ -10,12 +10,14 @@ message integrations.
 
 ```bash
 aps service add support-bot \
-  --type telegram \
+  --type uma --uma-adapter telegram.messages \
   --profile my-agent \
+  --option bot_username=my_support_bot \
   --allowed-chat "-1001234567890" \
   --default-action handle-message \
   --reply text \
-  --env TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN
+  --env TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN \
+  --env TELEGRAM_WEBHOOK_SECRET_TOKEN=secret:TELEGRAM_WEBHOOK_SECRET_TOKEN
 
 aps service show support-bot
 aps service routes support-bot
@@ -61,10 +63,7 @@ cog.out(subprocess.check_output(
 | Alias | Canonical config |
 | --- | --- |
 | (none) | `type: message`, `adapter: email` -- pass `--type message --adapter email` |
-| `slack` | `type: message`, `adapter: slack` |
 | `sms` | `type: message`, `adapter: sms` |
-| `teams` | `type: message`, `adapter: teams` |
-| `telegram` | `type: message`, `adapter: telegram` |
 | `uma` | `type: message`, `adapter: uma` -- opt-in: provider I/O hosted by an in-process uma engine; also pass `--uma-adapter` |
 | `whatsapp` | `type: message`, `adapter: whatsapp` |
 <!-- [[[end]]] -->
@@ -89,7 +88,7 @@ cog.out(subprocess.check_output(
 Check alias resolution without writing:
 
 ```bash
-aps service add demo --type slack --profile my-agent --dry-run
+aps service add demo --type sms --profile my-agent --dry-run
 aps service add issue-demo --type jira --profile triage --dry-run
 ```
 
@@ -99,21 +98,27 @@ aps service add issue-demo --type jira --profile triage --dry-run
 
 ```bash
 aps service add telegram-support \
-  --type telegram \
+  --type uma --uma-adapter telegram.messages \
   --profile assistant \
+  --option bot_username=my_support_bot \
   --allowed-chat "-1001234567890" \
   --default-action handle-telegram \
   --reply text \
-  --webhook-secret-token-env TELEGRAM_WEBHOOK_SECRET \
-  --env TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN
+  --env TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN \
+  --env TELEGRAM_WEBHOOK_SECRET_TOKEN=secret:TELEGRAM_WEBHOOK_SECRET_TOKEN
 ```
+
+The webhook secret is bound as `TELEGRAM_WEBHOOK_SECRET_TOKEN` and must be at
+least 16 bytes; see [Host a Telegram Bot Through uma](user/uma-telegram.md).
 
 ### Slack
 
 ```bash
 aps service add slack-support \
-  --type slack \
+  --type uma --uma-adapter slack.chat \
   --profile assistant \
+  --option team_id=T0123ABCD \
+  --bot-user-id U012BOT \
   --allowed-channel C01ABC2DEF \
   --default-action triage \
   --reply text \
@@ -125,12 +130,13 @@ aps service add slack-support \
 
 ```bash
 aps service add teams-support \
-  --type teams \
+  --type uma --uma-adapter microsoft.teams \
   --profile assistant \
   --allowed-channel "19:abc123@thread.tacv2" \
   --default-action handle-teams \
   --reply text \
   --option tenant_id=f8cdef31-a31e-4b4a-93e4-5f571e91255a \
+  --option service_url=https://smba.trafficmanager.net/teams/ \
   --env TEAMS_APP_ID=secret:TEAMS_APP_ID \
   --env TEAMS_APP_PASSWORD=secret:TEAMS_APP_PASSWORD
 ```
@@ -140,10 +146,8 @@ endpoint. Inbound auth is the Microsoft-signed Bot Framework JWT; there is no
 signing secret, and `aps service test --probe` cannot impersonate Microsoft —
 verify with a real Teams message.
 
-To host Teams on uma instead, add `--type uma --uma-adapter microsoft.teams`
-with `--option tenant_id=<tenant GUID>` and `--option service_url=<Bot Connector
-URL>`, and bind either `TEAMS_APP_PASSWORD` or `TEAMS_APP_CERTIFICATE` with
-`TEAMS_APP_PRIVATE_KEY`; see
+`service_url` is the Bot Connector URL Teams puts on activities. Bind either
+`TEAMS_APP_PASSWORD` or `TEAMS_APP_CERTIFICATE` with `TEAMS_APP_PRIVATE_KEY`; see
 [Microsoft Teams (`microsoft.teams`)](user/messengers.md#microsoft-teams-microsoftteams).
 
 ### Discord
@@ -204,7 +208,7 @@ aps service test support-bot
 aps serve --addr 127.0.0.1:8080
 curl -X POST http://127.0.0.1:8080/services/support-bot/webhook \
   -H 'content-type: application/json' \
-  -H "x-telegram-bot-api-secret-token: $TELEGRAM_WEBHOOK_SECRET" \
+  -H "x-telegram-bot-api-secret-token: $TELEGRAM_WEBHOOK_SECRET_TOKEN" \
   -d '{
     "update_id": 1000001,
     "message": {
@@ -220,7 +224,7 @@ Provider verification challenges use the same public URL:
 
 | Provider | What to verify |
 | --- | --- |
-| Telegram | `setWebhook` URL and `X-Telegram-Bot-Api-Secret-Token` when configured |
+| Telegram | `setWebhook` URL and the same secret token as `X-Telegram-Bot-Api-Secret-Token` |
 | Slack | Events API URL verification and signed callback raw-body preservation |
 | Twilio SMS/WhatsApp | Exact `--webhook-url` match for `X-Twilio-Signature` |
 | WhatsApp Cloud | `GET` challenge with `hub.verify_token` and `hub.challenge` |

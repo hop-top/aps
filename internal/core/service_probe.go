@@ -3,7 +3,6 @@ package core
 import (
 	"encoding/json"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -25,19 +24,14 @@ type SyntheticProbeIdentity struct {
 // already allows. They mirror the messenger validator's allowlist keys.
 const (
 	probeOptionAllowedNumbers    = "allowed_numbers"
-	probeOptionAllowedChats      = "allowed_chats"
 	probeOptionAllowedChannels   = "allowed_channels"
-	probeOptionAllowedGuilds     = "allowed_guilds"
 	probeOptionFrom              = "from"
 	probeOptionPhoneNumberID     = "phone_number_id"
 	probeOptionProvider          = "provider"
-	probeOptionRequireBotMention = "require_bot_mention"
-	probeOptionBotUserID         = "bot_user_id"
 	probeIdentitySourceSynthetic = "synthetic"
 	probeText                    = "aps service test"
 	probeSenderName              = "APS"
 	probeSenderHandle            = "aps"
-	probeSlackEventMessage       = "message"
 	probeWhatsAppTextType        = "text"
 )
 
@@ -68,23 +62,8 @@ func SyntheticMessageWebhookPayload(adapter string, options map[string]string) (
 	var (
 		identity SyntheticProbeIdentity
 		payload  any
-		err      error
 	)
 	switch adapter {
-	case probeAdapterTelegram:
-		payload, identity, err = syntheticTelegramProbe(options)
-	case probeAdapterSlack:
-		payload, identity = syntheticSlackProbe(options)
-	case probeAdapterTeams:
-		// Teams requests are authenticated by a Microsoft-signed Bot
-		// Framework JWT; no operator-held secret can sign a synthetic
-		// inbound, so a probe would always be rejected with 401.
-		return nil, identity, fmt.Errorf("teams services do not support synthetic probes: inbound auth is a Microsoft-signed Bot Framework JWT; verify with a real Teams message instead")
-	case probeAdapterDiscord:
-		// A gateway service has no webhook, and requests to the interactions
-		// endpoint carry an Ed25519 signature only the application's private
-		// key can make: no operator-held secret can sign a synthetic inbound.
-		return nil, identity, fmt.Errorf("discord services do not support synthetic probes: a gateway service has no webhook and interaction requests are signed by Discord; verify with a real message or command instead")
 	case probeAdapterSMS:
 		payload, identity = syntheticPhoneProbe(options)
 	case probeAdapterEmail:
@@ -98,115 +77,11 @@ func SyntheticMessageWebhookPayload(adapter string, options map[string]string) (
 	default:
 		return nil, identity, fmt.Errorf("no synthetic webhook payload for message adapter %q", adapter)
 	}
-	if err != nil {
-		return nil, identity, err
-	}
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return nil, identity, fmt.Errorf("encoding %s probe payload: %w", adapter, err)
 	}
 	return body, identity, nil
-}
-
-type telegramProbeUpdate struct {
-	UpdateID int64                `json:"update_id"`
-	Message  telegramProbeMessage `json:"message"`
-}
-
-type telegramProbeMessage struct {
-	MessageID int64             `json:"message_id"`
-	From      telegramProbeUser `json:"from"`
-	Chat      telegramProbeChat `json:"chat"`
-	Date      int64             `json:"date"`
-	Text      string            `json:"text"`
-}
-
-type telegramProbeUser struct {
-	ID        int64  `json:"id"`
-	FirstName string `json:"first_name"`
-}
-
-type telegramProbeChat struct {
-	ID   int64  `json:"id"`
-	Type string `json:"type"`
-}
-
-func syntheticTelegramProbe(options map[string]string) (telegramProbeUpdate, SyntheticProbeIdentity, error) {
-	const senderID int64 = 1001
-	chatID := int64(-1001234567890)
-	identity := SyntheticProbeIdentity{
-		Sender: strconv.FormatInt(senderID, 10), SenderSource: probeIdentitySourceSynthetic,
-		Channel: strconv.FormatInt(chatID, 10), ChannelSource: probeIdentitySourceSynthetic,
-	}
-	if allowed := firstCSVOption(options, probeOptionAllowedChats); allowed != "" {
-		parsed, err := strconv.ParseInt(allowed, 10, 64)
-		if err != nil {
-			return telegramProbeUpdate{}, identity, fmt.Errorf("%s entry %q is not a numeric Telegram chat id", probeOptionAllowedChats, allowed)
-		}
-		chatID = parsed
-		identity.Channel, identity.ChannelSource = allowed, probeOptionAllowedChats
-	}
-	chatType := "group"
-	if chatID > 0 {
-		chatType = "private"
-	}
-	return telegramProbeUpdate{
-		UpdateID: 1000001,
-		Message: telegramProbeMessage{
-			MessageID: 1,
-			From:      telegramProbeUser{ID: senderID, FirstName: probeSenderName},
-			Chat:      telegramProbeChat{ID: chatID, Type: chatType},
-			Date:      time.Now().Unix(),
-			Text:      probeText,
-		},
-	}, identity, nil
-}
-
-type slackProbeEnvelope struct {
-	Type   string          `json:"type"`
-	TeamID string          `json:"team_id,omitempty"`
-	Event  slackProbeEvent `json:"event"`
-}
-
-type slackProbeEvent struct {
-	Type        string `json:"type"`
-	ClientMsgID string `json:"client_msg_id"`
-	User        string `json:"user"`
-	Channel     string `json:"channel"`
-	Text        string `json:"text"`
-	TS          string `json:"ts"`
-}
-
-func syntheticSlackProbe(options map[string]string) (slackProbeEnvelope, SyntheticProbeIdentity) {
-	identity := SyntheticProbeIdentity{
-		Sender: "U012TEST", SenderSource: probeIdentitySourceSynthetic,
-		Channel: "C012TEST", ChannelSource: probeIdentitySourceSynthetic,
-	}
-	if allowed := firstCSVOption(options, probeOptionAllowedChannels); allowed != "" {
-		identity.Channel, identity.ChannelSource = allowed, probeOptionAllowedChannels
-	}
-	event := slackProbeEvent{
-		Type:        probeSlackEventMessage,
-		ClientMsgID: "aps-service-test",
-		User:        identity.Sender,
-		Channel:     identity.Channel,
-		Text:        probeText,
-		TS:          fmt.Sprintf("%d.000000", time.Now().Unix()),
-	}
-	if truthyServiceOption(options[probeOptionRequireBotMention]) {
-		// require_bot_mention accepts app_mention events outright and, when
-		// bot_user_id is set, plain messages addressed to that user.
-		event.Type = "app_mention"
-		if botUserID := strings.TrimSpace(options[probeOptionBotUserID]); botUserID != "" {
-			event.Text = "<@" + botUserID + "> " + probeText
-		}
-	}
-	envelope := slackProbeEnvelope{Type: "event_callback", Event: event}
-	if allowed := firstCSVOption(options, probeOptionAllowedGuilds); allowed != "" {
-		identity.Workspace, identity.WorkspaceSource = allowed, probeOptionAllowedGuilds
-		envelope.TeamID = allowed
-	}
-	return envelope, identity
 }
 
 // phoneProbeMessage is the Twilio-shaped inbound shared by sms and

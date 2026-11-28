@@ -174,9 +174,6 @@ var serviceTypeAliases = map[string]string{
 	"a2a":      "a2a jsonrpc",
 	"events":   "events bus",
 	"mobile":   "mobile aps",
-	"slack":    "message slack",
-	"teams":    "message teams", //nolint:goconst // adapter catalogue; literals are the data
-	"telegram": "message telegram",
 	"sms":      "message sms",
 	"whatsapp": "message whatsapp",
 	"uma":      "message uma",
@@ -428,6 +425,13 @@ func ValidateServiceConfig(service *ServiceConfig) ServiceValidationResult {
 		result.Valid = false
 		return result
 	}
+	if issue, retired := RetiredServiceIssue(service); retired {
+		// A retired adapter has no validation of its own: the one thing to
+		// do is migrate the service.
+		result.Issues = []string{issue}
+		result.Valid = false
+		return result
+	}
 	if strings.TrimSpace(service.ID) == "" {
 		result.Issues = append(result.Issues, "service id is required")
 	}
@@ -634,19 +638,6 @@ func validateMessageServiceConfig(service *ServiceConfig, result *ServiceValidat
 	switch adapter {
 	case "email":
 		validateEmailMessageService(options, result)
-	case "telegram":
-		requireEnv(env, result, "TELEGRAM_BOT_TOKEN")
-		validateTelegramWebhookSecret(options, result)
-	case "slack":
-		requireEnv(env, result, "SLACK_BOT_TOKEN", "SLACK_SIGNING_SECRET")
-		if truthyServiceOption(options["require_bot_mention"]) && strings.TrimSpace(options["bot_user_id"]) == "" {
-			result.Warnings = append(result.Warnings, "Slack require_bot_mention without bot_user_id only accepts app_mention events")
-		}
-	case "teams":
-		requireEnv(env, result, "TEAMS_APP_ID", "TEAMS_APP_PASSWORD")
-		if strings.TrimSpace(options["tenant_id"]) == "" {
-			result.Warnings = append(result.Warnings, "teams tenant_id not set; outbound token requests use the legacy multi-tenant endpoint (new bot registrations are single-tenant)")
-		}
 	case "sms":
 		provider := strings.TrimSpace(strings.ToLower(options["provider"]))
 		if provider == "" {
@@ -773,25 +764,7 @@ func hasGenericWebhookAuth(options map[string]string) bool {
 	return false
 }
 
-func validateTelegramWebhookSecret(options map[string]string, result *ServiceValidationResult) {
-	token := strings.TrimSpace(options["webhook_secret_token"])
-	tokenEnv := strings.TrimSpace(options["webhook_secret_token_env"])
-	if token == "" && tokenEnv == "" {
-		result.Warnings = append(result.Warnings, "telegram webhook secret token not set; Telegram requests will not be secret-token validated")
-		return
-	}
-	if len(token) > 256 {
-		result.Issues = append(result.Issues, "telegram webhook secret token must be 256 characters or fewer")
-	}
-	if strings.ContainsAny(token, "\r\n") {
-		result.Issues = append(result.Issues, "telegram webhook secret token must not contain newlines")
-	}
-}
-
 var knownMessageAdapters = map[string]bool{
-	"telegram": true,
-	"slack":    true,
-	"teams":    true,
 	"sms":      true,
 	"whatsapp": true,
 	"email":    true,

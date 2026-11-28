@@ -14,10 +14,7 @@ cog.out(subprocess.check_output(
 | Adapter alias | Channel ID format | Typical token source | Current support |
 | --- | --- | --- | --- |
 | `--type message --adapter email` | Mailbox name or email address (e.g., inbox, work@co.com) | your email bridge (IMAP poller, MTA hook) | JSON relay route through `aps serve` |
-| `slack` | Alphanumeric channel ID (e.g., C01ABC2DEF) | Slack API dashboard | JSON webhook route through `aps serve` |
 | `sms` | Phone number receiving SMS (e.g., +15551234567) | SMS provider such as Twilio | JSON relay route through `aps serve` |
-| `teams` | Bot Framework conversation ID (e.g., 19:abc123@thread.tacv2) | Azure Bot registration (App ID + client secret) | JSON webhook route through `aps serve` |
-| `telegram` | Numeric chat ID (e.g., -1001234567890) | BotFather | JSON webhook route through `aps serve` |
 | `whatsapp` | WhatsApp phone number ID or receiving number (e.g., 123456789012345) | WhatsApp Cloud API or Twilio | JSON webhook/relay route through `aps serve` |
 <!-- [[[end]]] -->
 
@@ -119,12 +116,14 @@ the store recovers, a later outage warns again immediately.
 aps profile create my-agent
 
 aps service add support-bot \
-  --type telegram \
+  --type uma --uma-adapter telegram.messages \
   --profile my-agent \
+  --option bot_username=my_support_bot \
   --allowed-chat "-1001234567890" \
   --default-action handle-telegram \
   --reply text \
-  --env TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN
+  --env TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN \
+  --env TELEGRAM_WEBHOOK_SECRET_TOKEN=secret:TELEGRAM_WEBHOOK_SECRET_TOKEN
 
 aps service show support-bot
 aps service routes support-bot
@@ -132,22 +131,24 @@ aps service status support-bot --base-url https://hooks.example.com
 aps service test support-bot
 ```
 
-`--type telegram` resolves through kit aliasing to:
+`--type uma` resolves through kit aliasing to:
 
 ```text
 type: message
-adapter: telegram
+adapter: uma
 ```
 
-Use the canonical form when you want to be explicit:
+and `--uma-adapter` picks the provider. An alias such as `--type sms` resolves
+the same way; use the canonical form when you want to be explicit:
 
 ```bash
-aps service add support-bot \
+aps service add alerts \
   --type message \
-  --adapter telegram \
+  --adapter sms \
   --profile my-agent \
-  --default-action handle-telegram \
-  --env TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN
+  --provider generic \
+  --from +15550100002 \
+  --default-action handle-sms
 ```
 
 `aps service add` validates the assembled config before anything is written.
@@ -174,8 +175,8 @@ POST /services/support-bot/webhook
 
 Configure the platform, an ingress gateway, or a small relay to POST
 provider-shaped JSON to that URL. `aps service add` records APS service
-configuration; it does not create a Slack app, Telegram
-poller, Twilio webhook, or public tunnel for you.
+configuration; it does not create a chat app or gateway client,
+Twilio webhook, or public tunnel for you.
 
 For provider setup, run status with the public origin:
 
@@ -201,8 +202,10 @@ Twilio, and WhatsApp signature checks continue to match provider input.
 
 ```bash
 aps service add team-chat \
-  --type slack \
+  --type uma --uma-adapter slack.chat \
   --profile assistant \
+  --option team_id=T0123ABCD \
+  --bot-user-id U0BOT0001 \
   --allowed-channel C01ABC2DEF \
   --default-action triage \
   --reply text \
@@ -210,25 +213,28 @@ aps service add team-chat \
   --env SLACK_SIGNING_SECRET=secret:SLACK_SIGNING_SECRET
 ```
 
+See [Slack workspace chat](#slack-workspace-chat-slackchat).
+
 ### Teams
 
 ```bash
 aps service add teams-chat \
-  --type teams \
+  --type uma --uma-adapter microsoft.teams \
   --profile assistant \
   --allowed-channel "19:abc123@thread.tacv2" \
   --default-action triage \
   --reply text \
   --option tenant_id=f8cdef31-a31e-4b4a-93e4-5f571e91255a \
+  --option service_url=https://smba.trafficmanager.net/teams/ \
   --env TEAMS_APP_ID=secret:TEAMS_APP_ID \
   --env TEAMS_APP_PASSWORD=secret:TEAMS_APP_PASSWORD
 ```
 
 Inbound requests are authenticated by the Microsoft-signed Bot Framework JWT
 in the `Authorization` header; there is no signing secret to configure.
-`tenant_id` selects the single-tenant token endpoint for outbound replies.
 `aps service test --probe` cannot mint that JWT, so verify Teams services
-with a real message from the installed app.
+with a real message from the installed app. See
+[Microsoft Teams](#microsoft-teams-microsoftteams).
 
 ### Discord
 
@@ -432,8 +438,7 @@ event, or Meta's `GET` verification with `curl`.
 
 #### Slack workspace chat (`slack.chat`)
 
-`slack.chat` hosts one Slack app install on the Events API. `--type slack`
-stays the default; this is opt-in per service.
+`slack.chat` hosts one Slack app install on the Events API.
 
 ```bash
 aps service add team-chat-uma \
@@ -470,12 +475,11 @@ aps service add team-chat-uma \
   mentions the bot; direct messages always pass. A message and the
   `app_mention` Slack sends for it are one event. A leading `<@bot>` is
   stripped from the text the action sees. The bot's own messages are never
-  reported; a message of another bot is refused and logged, as natively.
+  reported; a message of another bot is refused and logged.
 - **Replies** are `chat.postMessage` calls, sent asynchronously, in the
   thread of the message they answer: a top-level message starts a thread, a
   thread reply stays in its thread. Text only. A reply's attachments are
-  not sent (the native provider dropped them too); a reply with no text is an
-  error.
+  not sent; a reply with no text is an error.
 - **Files.** A message that has files and no text reaches the action with one
   attachment per file (type, MIME type, size; no URL, uma does not fetch
   them). The files of a message that also has text are not reported.
@@ -483,10 +487,16 @@ aps service add team-chat-uma \
   interactions, slash commands, edits, deletions and reactions. Slack still
   gets its `200` for an interaction or slash command, uma records it, and no
   action runs.
-- **Flags that do nothing:** `--dedup-ttl` (uma drops a redelivered event by
-  its event id), `--signing-secret-env` (bind `SLACK_SIGNING_SECRET`),
-  `--from`, `--webhook-url`. `--allowed-channel` and `--allowed-number` (a
-  Slack user ID) apply to the normalized message as on any service.
+- **Flags that do nothing:** `--signing-secret-env` (bind
+  `SLACK_SIGNING_SECRET`), `--from`, `--webhook-url`. uma drops a redelivered
+  event by its event id; there is no retention to set. `--allowed-channel` and
+  `--allowed-number` (a Slack user ID) apply to the normalized message as on
+  any service.
+
+##### Migrating from an earlier configuration
+
+Run `aps migrate services`, then set what it reports. `aps migrate services
+--dry-run` previews it.
 
 #### Generic relays and the email relay
 
@@ -536,9 +546,8 @@ and [Email relay](uma-migration.md#email-relay-httpmail). Design:
 
 #### Microsoft Teams (`microsoft.teams`)
 
-A new service, not a conversion: the aps-native `teams` adapter stays as it is
-and `--type teams` is unchanged. One service is one single-tenant bot
-registration in one Microsoft Entra tenant.
+One service is one single-tenant bot registration in one Microsoft Entra
+tenant. A bot registered as multi-tenant has no `microsoft.teams` equivalent.
 
 ```bash
 aps service add teams-uma \
@@ -554,7 +563,7 @@ aps service add teams-uma \
 ```
 
 - **Messaging endpoint.** Register `POST /services/<service-id>/webhook` as the
-  Azure Bot's messaging endpoint, as for the native adapter.
+  Azure Bot's messaging endpoint.
 - **Inbound authentication** is the Bot Framework token in the `Authorization`
   header, checked by uma before anything runs: signature against the Bot
   Framework's published keys, issuer, audience (`TEAMS_APP_ID`), expiry, the
@@ -585,9 +594,14 @@ aps service add teams-uma \
   message has empty text and no attachment URL. Only text replies are sent.
   Edits, deletions, reactions and card actions are recorded by uma but start no
   action.
-- **Ignored options.** `app_id`, `app_id_env` and `teams_token_url` of the
-  native adapter have no effect: bind `TEAMS_APP_ID`, and the token is
-  requested from the tenant's Entra endpoint (`service add` warns).
+- **Ignored options.** `app_id`, `app_id_env` and `teams_token_url` have no
+  effect: bind `TEAMS_APP_ID`, and the token is requested from the tenant's
+  Entra endpoint (`service add` warns).
+
+##### Migrating from an earlier configuration
+
+Run `aps migrate services`, then set what it reports. `aps migrate services
+--dry-run` previews it.
 
 ### Email
 
@@ -657,7 +671,7 @@ unknown senders always land somewhere (typically triage). Schema and rules:
 
 ## Generic Webhook Auth
 
-Providers with a native signature (Slack, Telegram, Twilio, WhatsApp Cloud)
+Providers with a native signature (Twilio, WhatsApp Cloud)
 are validated by their provider hook. For everything
 else -- the email bridge, an SMS/WhatsApp `--provider generic` relay, or any
 provider you want to wrap behind your own HMAC -- set the generic scheme on
@@ -674,8 +688,8 @@ Secrets never go on the command line: the flags name environment variables
 (on a `uma` service, env bindings).
 The literal `auth_token` / `signature_secret` options remain yaml-only, and a
 `uma` service never reads them.
-`--signing-secret-env` is different: it feeds the Slack and WhatsApp
-provider-native signature checks, not generic auth.
+`--signing-secret-env` is different: it feeds the WhatsApp
+provider-native signature check, not generic auth.
 
 `aps service show <id>` prints the effective result under `auth:` (scheme,
 header, env names, timestamp/replay headers) or `auth: none`.

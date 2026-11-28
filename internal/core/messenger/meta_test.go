@@ -143,9 +143,9 @@ func TestAllPlatformMetaSorted(t *testing.T) {
 }
 
 func TestPlatformMetaFor(t *testing.T) {
-	row, ok := PlatformMetaFor(PlatformTelegram)
-	if !ok || row.Platform != PlatformTelegram {
-		t.Fatalf("PlatformMetaFor(telegram) = %+v, %v", row, ok)
+	row, ok := PlatformMetaFor(PlatformSMS)
+	if !ok || row.Platform != PlatformSMS {
+		t.Fatalf("PlatformMetaFor(sms) = %+v, %v", row, ok)
 	}
 	if _, ok := PlatformMetaFor(MessengerPlatform("nope")); ok {
 		t.Fatal("PlatformMetaFor should miss unknown platforms")

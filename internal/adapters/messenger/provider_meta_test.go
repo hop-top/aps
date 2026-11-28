@@ -71,9 +71,6 @@ func metadataReceiverTypes(t *testing.T) []string {
 // registered below and a metadata row lands for its platform.
 func TestFirstClassProvidersHavePlatformMetaRows(t *testing.T) {
 	providers := map[string]coremessenger.MessageProvider{
-		"TelegramProvider": NewTelegramProvider(TelegramProviderConfig{}),
-		"SlackProvider":    NewSlackProvider(SlackProviderConfig{}),
-		"TeamsProvider":    NewTeamsProvider(TeamsProviderConfig{}),
 	}
 
 	declared := metadataReceiverTypes(t)

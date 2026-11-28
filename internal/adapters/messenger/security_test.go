@@ -16,7 +16,7 @@ func TestHandler_ServiceWebhookRejectsMissingProviderTokenBeforeExecution(t *tes
 	if err := core.SaveService(&core.ServiceConfig{
 		ID:      "support-bot",
 		Type:    "message",
-		Adapter: "slack",
+		Adapter: "email",
 		Profile: "assistant",
 		Options: map[string]string{
 			"default_action": "reply",
@@ -29,11 +29,11 @@ func TestHandler_ServiceWebhookRejectsMissingProviderTokenBeforeExecution(t *tes
 
 	executor := &fakeActionExecutor{}
 	handler := newServiceTestHandler(executor)
-	body := `{"event":{"user":"U12345","channel":"C01ABC2DEF","channel_type":"channel","text":"hello"}}`
+	body := `{"from":"alice@example.test","to":"inbox@example.test","subject":"hi","body":"hello"}`
 	req := httptest.NewRequest(http.MethodPost, "/services/support-bot/webhook", strings.NewReader(body))
 	rec := httptest.NewRecorder()
 
-	handler.ServeServiceWebhook(rec, req, "support-bot", "slack")
+	handler.ServeServiceWebhook(rec, req, "support-bot", "email")
 
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want %d; body: %s", rec.Code, http.StatusUnauthorized, rec.Body.String())
@@ -51,7 +51,7 @@ func TestHandler_ServiceWebhookAcceptsProviderHookAuth(t *testing.T) {
 	if err := core.SaveService(&core.ServiceConfig{
 		ID:      "fixture-bot",
 		Type:    "message",
-		Adapter: "slack",
+		Adapter: "email",
 		Profile: "assistant",
 		Options: map[string]string{
 			"default_action": "reply",
@@ -69,12 +69,12 @@ func TestHandler_ServiceWebhookAcceptsProviderHookAuth(t *testing.T) {
 		Token:  "fixture-secret",
 	}}
 	handler := newServiceTestHandler(executor, WithServiceValidator(validator))
-	body := `{"event":{"user":"U12345","channel":"C01ABC2DEF","channel_type":"channel","text":"hello"}}`
+	body := `{"from":"alice@example.test","to":"inbox@example.test","subject":"hi","body":"hello"}`
 	req := httptest.NewRequest(http.MethodPost, "/services/fixture-bot/webhook", strings.NewReader(body))
 	req.Header.Set("X-Fixture-Token", "fixture-secret")
 	rec := httptest.NewRecorder()
 
-	handler.ServeServiceWebhook(rec, req, "fixture-bot", "slack")
+	handler.ServeServiceWebhook(rec, req, "fixture-bot", "email")
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body: %s", rec.Code, http.StatusOK, rec.Body.String())
@@ -182,9 +182,7 @@ func TestAdapter_RegisterRoutesDoesNotMountLegacyPlatformWebhook(t *testing.T) {
 	}
 
 	payloads := map[string]string{
-		"email":    `{"from":"attacker@example.test","to":"inbox@example.test","subject":"hi","text":"hello"}`,
-		"telegram": `{"message":{"message_id":1,"from":{"id":456,"first_name":"Alice"},"chat":{"id":-1001234567890,"type":"group"},"text":"hello"}}`,
-		"slack":    `{"event":{"user":"U12345","channel":"C01ABC2DEF","channel_type":"channel","text":"hello"}}`,
+		"email": `{"from":"attacker@example.test","to":"inbox@example.test","subject":"hi","text":"hello"}`,
 	}
 	for platform, body := range payloads {
 		req := httptest.NewRequest(http.MethodPost, "/messengers/"+platform+"/webhook", strings.NewReader(body))

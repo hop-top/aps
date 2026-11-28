@@ -34,15 +34,6 @@ func TestSyntheticMessageWebhookPayload_IdentitySources(t *testing.T) {
 			},
 		},
 		{
-			name:    "telegram allowed chat",
-			adapter: "telegram",
-			options: map[string]string{"allowed_chats": "-1009876543210"},
-			want: SyntheticProbeIdentity{
-				Sender: "1001", SenderSource: "synthetic",
-				Channel: "-1009876543210", ChannelSource: "allowed_chats",
-			},
-		},
-		{
 			name:    "whatsapp cloud phone_number_id and allowed number",
 			adapter: "whatsapp",
 			options: map[string]string{"provider": "whatsapp-cloud", "phone_number_id": "999", "allowed_numbers": "15551239999"},
@@ -82,27 +73,6 @@ func TestSyntheticMessageWebhookPayload_TwilioWhatsAppIsPhoneShaped(t *testing.T
 }
 
 func TestSyntheticMessageWebhookPayload_Errors(t *testing.T) {
-	_, _, err := SyntheticMessageWebhookPayload("telegram", map[string]string{"allowed_chats": "not-a-chat-id"})
+	_, _, err := SyntheticMessageWebhookPayload("pager", nil)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "allowed_chats")
-
-	_, _, err = SyntheticMessageWebhookPayload("pager", nil)
-	require.Error(t, err)
-}
-
-// Teams inbound auth is a Microsoft-signed JWT the operator cannot mint, so
-// the probe refuses with guidance instead of emitting a payload that would
-// always be rejected with 401.
-func TestSyntheticMessageWebhookPayload_TeamsUnsupported(t *testing.T) {
-	_, _, err := SyntheticMessageWebhookPayload("teams", nil)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "real Teams message")
-}
-
-// A discord service has no webhook to probe in gateway mode, and its
-// interactions endpoint takes requests only Discord can sign.
-func TestSyntheticMessageWebhookPayload_DiscordUnsupported(t *testing.T) {
-	_, _, err := SyntheticMessageWebhookPayload("discord", map[string]string{"allowed_channels": "120"})
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "real message or command")
 }

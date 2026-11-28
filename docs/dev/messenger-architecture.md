@@ -22,11 +22,8 @@ cog.out(subprocess.check_output(
 ]]] -->
 | Input | Persisted type | Persisted adapter |
 | --- | --- | --- |
-| `--type message --adapter telegram` | `message` | `telegram` |
-| `--type slack` | `message` | `slack` |
+| `--type message --adapter sms` | `message` | `sms` |
 | `--type sms` | `message` | `sms` |
-| `--type teams` | `message` | `teams` |
-| `--type telegram` | `message` | `telegram` |
 | `--type uma` | `message` | `uma` |
 | `--type whatsapp` | `message` | `whatsapp` |
 <!-- [[[end]]] -->
@@ -317,11 +314,15 @@ is the default profile context:
 
 ```bash
 aps service add support-bot \
-  --type slack \
+  --type uma --uma-adapter slack.chat \
   --profile assistant \
+  --option team_id=T0123ABCD \
+  --bot-user-id U012BOT \
   --allowed-channel C01ABC2DEF \
   --default-action triage \
-  --reply text
+  --reply text \
+  --env SLACK_BOT_TOKEN=secret:SLACK_BOT_TOKEN \
+  --env SLACK_SIGNING_SECRET=secret:SLACK_SIGNING_SECRET
 ```
 
 If `default_action` has no profile separator, APS expands it to
@@ -411,10 +412,7 @@ cog.out(subprocess.check_output(
 ]]] -->
 | Adapter | Normalize support | Denormalize support | Service maturity |
 | --- | --- | --- | --- |
-| Slack | Events API event envelope JSON | text response JSON | Ready when mounted with `aps serve`; app verification is external |
 | SMS | Twilio-style or generic phone fields in JSON/form | text response metadata | Ready for Twilio or JSON relays |
-| Teams | Bot Framework `message` activity JSON | message activity JSON | Ready when mounted with `aps serve`; Azure Bot registration is external |
-| Telegram | Bot API `message` and `edited_message` JSON | `sendMessage` JSON | Ready when mounted with `aps serve` |
 | WhatsApp | Cloud API JSON or Twilio-style WhatsApp JSON/form | text/template response metadata | Ready for Cloud API and Twilio-compatible relays |
 <!-- [[[end]]] -->
 
@@ -433,10 +431,7 @@ cog.out(subprocess.check_output(
 | Platform | Ingress modes | Delivery modes | Threads | Attachments | Reactions |
 | --- | --- | --- | --- | --- | --- |
 | Email | JSON relay route through `aps serve` | — | — | — | — |
-| Slack | `webhook` | `text` | Yes | Yes | No |
 | SMS | `webhook` | `text` | No | No | No |
-| Teams | `webhook` | `text` | Yes | Yes | No |
-| Telegram | `webhook` | `text` | Yes | Yes | No |
 | WhatsApp | `webhook` | `text`, `file` | Yes | Yes | No |
 <!-- [[[end]]] -->
 

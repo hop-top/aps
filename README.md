@@ -70,7 +70,7 @@ that feed work into them: messengers, webhooks, ticket queues, agent protocols, 
 - Data lives under `~/.local/share/aps`, `~/.config/aps`, `~/.local/state/aps`, and
   `~/.cache/aps` on every OS, including macOS and Windows. There is no OS-native layout.
 - `aps service add` records a message service on the aps side only. It does not create the
-  Slack app, Discord gateway client, Telegram poller, Twilio webhook, or public tunnel that
+  Slack app, Discord gateway client, Twilio webhook, or public tunnel that
   delivers messages to it.
 
 ## Quick start
@@ -458,7 +458,7 @@ pages linked below.
 - Messaging and tickets: [overview](docs/MESSENGERS_OVERVIEW.md),
   [quick reference](docs/MESSENGER_SETUP_QUICK_REF.md),
   [message services](docs/user/messengers.md), [conversations](docs/user/conversations.md),
-  [tickets](docs/user/tickets.md), [Telegram](docs/TELEGRAM_SETUP.md),
+  [tickets](docs/user/tickets.md), [Telegram](docs/user/uma-telegram.md),
   [Discord](docs/DISCORD_SETUP.md).
 - Protocols and remote access: [A2A quickstart](docs/user/a2a-quickstart.md),
   [A2A examples](docs/user/a2a-examples.md), [ACP quickstart](docs/user/acp-quickstart.md),

@@ -358,14 +358,6 @@ func probeServiceWebhook(cmd *cobra.Command, service *core.ServiceConfig, webhoo
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	if service.Adapter == "telegram" {
-		if token := telegramWebhookSecret(service); token != "" {
-			req.Header.Set("X-Telegram-Bot-Api-Secret-Token", token)
-		}
-	}
-	if service.Adapter == "slack" {
-		signSlackProbe(req, service, payload)
-	}
 	signProviderProbe(req, service, payload)
 	if service.Type == core.ServiceTypeTicket {
 		signGenericProbe(req, service, payload)
@@ -398,32 +390,6 @@ func renderProbeIdentity(cmd *cobra.Command, identity core.SyntheticProbeIdentit
 	if identity.Workspace != "" {
 		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "probe_workspace: %s (%s)\n", identity.Workspace, identity.WorkspaceSource)
 	}
-}
-
-func telegramWebhookSecret(service *core.ServiceConfig) string {
-	if service == nil || service.Options == nil {
-		return ""
-	}
-	if token := strings.TrimSpace(service.Options["webhook_secret_token"]); token != "" {
-		return token
-	}
-	if envName := strings.TrimSpace(service.Options["webhook_secret_token_env"]); envName != "" {
-		return os.Getenv(envName)
-	}
-	return ""
-}
-
-func signSlackProbe(req *http.Request, service *core.ServiceConfig, payload []byte) {
-	secret := serviceEnvSecret(service, "SLACK_SIGNING_SECRET")
-	if secret == "" {
-		return
-	}
-	ts := strconv.FormatInt(time.Now().UTC().Unix(), 10)
-	mac := hmac.New(sha256.New, []byte(secret))
-	_, _ = mac.Write([]byte("v0:" + ts + ":"))
-	_, _ = mac.Write(payload)
-	req.Header.Set("X-Slack-Request-Timestamp", ts)
-	req.Header.Set("X-Slack-Signature", "v0="+hex.EncodeToString(mac.Sum(nil)))
 }
 
 func signProviderProbe(req *http.Request, service *core.ServiceConfig, payload []byte) {

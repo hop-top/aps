@@ -131,40 +131,6 @@ func capabilityProbes() map[string]capabilityProbe {
 	form := "application/x-www-form-urlencoded"
 
 	return map[string]capabilityProbe{
-		"SlackProvider": {
-			provider: func() (coremessenger.MessageProvider, func() deliveryObservation) {
-				transport := &fakeSlackTransport{}
-				provider := NewSlackProvider(SlackProviderConfig{BotToken: "probe-token", Transport: transport})
-				return provider, func() deliveryObservation {
-					return deliveryObservation{calls: transport.calls, body: probeJSON(transport.last)}
-				}
-			},
-			ingress: webhook(`{"type":"event_callback","event_id":"Ev1","event_time":1710000000,"event":{"type":"app_mention","user":"U1","channel":"C1","channel_type":"channel","text":"<@U0BOT> `+probeText+`","ts":"1710000000.000001"}}`, ""),
-		},
-		"TelegramProvider": {
-			provider: func() (coremessenger.MessageProvider, func() deliveryObservation) {
-				transport := &captureTelegramTransport{}
-				provider := NewTelegramProvider(TelegramProviderConfig{BotToken: "probe-token", Transport: transport})
-				return provider, func() deliveryObservation {
-					calls := 0
-					if transport.token != "" {
-						calls = 1
-					}
-					return deliveryObservation{calls: calls, body: probeJSON(transport.request)}
-				}
-			},
-			ingress: webhook(`{"update_id":1,"message":{"message_id":1,"date":1773230400,"from":{"id":42,"first_name":"Ada"},"chat":{"id":7,"type":"private"},"text":"`+probeText+`"}}`, ""),
-		},
-		"TeamsProvider": {
-			provider: func() (coremessenger.MessageProvider, func() deliveryObservation) {
-				transport := &fakeTeamsTransport{}
-				provider := newTestTeamsProvider(transport)
-				return provider, func() deliveryObservation {
-					return deliveryObservation{calls: transport.calls, body: probeJSON(transport.gotActivity)}
-				}
-			},
-			ingress: webhook(`{"type":"message","id":"1","serviceUrl":"https://smba.example.test/","from":{"id":"29:1","name":"Megan"},"conversation":{"conversationType":"personal","id":"a:1"},"recipient":{"id":"28:bot"},"text":"`+probeText+`"}`, ""),
-		},
 		"SMSProvider": {
 			external: true,
 			provider: func() (coremessenger.MessageProvider, func() deliveryObservation) {
@@ -259,8 +225,7 @@ func TestProviderDeclaredCapabilitiesAreImplemented(t *testing.T) {
 					ChannelID: "C1",
 					Text:      probeText,
 					Metadata: map[string]any{
-						"teams_service_url": "https://smba.example.test",
-						"to":                "+15550000002",
+						"to": "+15550000002",
 					},
 				}
 				switch mode {

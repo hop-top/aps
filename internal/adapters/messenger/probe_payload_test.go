@@ -5,9 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,36 +26,6 @@ func TestSyntheticProbePayload_PassesAllowlistsThroughHandler(t *testing.T) {
 		wantChannel   string
 		wantWorkspace string
 	}{
-		{
-			name: "telegram allowed_chats",
-			service: messageService("telegram-support", "telegram", map[string]string{
-				"default_action": "assistant=handle_telegram",
-				"allowed_chats":  "-1009876543210",
-				"reply":          "none",
-			}, map[string]string{"TELEGRAM_BOT_TOKEN": "bot-token"}),
-			wantChannel: "-1009876543210",
-		},
-		{
-			name: "slack allowed_channels with bot mention",
-			service: messageService("slack-support", "slack", map[string]string{
-				"default_action":      "assistant=handle_slack",
-				"allowed_channels":    "C0PROBE",
-				"require_bot_mention": "true",
-				"bot_user_id":         "U0BOT",
-				"reply":               "none",
-			}, map[string]string{
-				"SLACK_BOT_TOKEN":      "xoxb-test",
-				"SLACK_SIGNING_SECRET": "test-secret",
-			}),
-			headers: func(body []byte) http.Header {
-				ts := strconv.FormatInt(time.Now().UTC().Unix(), 10)
-				return http.Header{
-					"X-Slack-Request-Timestamp": {ts},
-					"X-Slack-Signature":         {"v0=" + signSlack("test-secret", ts, body)},
-				}
-			},
-			wantChannel: "C0PROBE",
-		},
 		{
 			name: "sms generic allowed_numbers",
 			service: messageService("sms-alerts", "sms", map[string]string{
