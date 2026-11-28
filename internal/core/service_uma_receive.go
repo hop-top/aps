@@ -32,8 +32,7 @@ type UmaReceiveMode struct {
 // webhookReceiveModes is what an adapter that declares no modes supports.
 var webhookReceiveModes = []UmaReceiveMode{{Name: receiveModeWebhook}}
 
-// ReceiveModes lists the modes the adapter supports; the default, webhook,
-// is always first.
+// ReceiveModes lists the modes the adapter supports.
 func (s UmaAdapterSpec) ReceiveModes() []UmaReceiveMode {
 	if len(s.receiveModes) == 0 {
 		return webhookReceiveModes
@@ -51,13 +50,22 @@ func (s UmaAdapterSpec) ReceiveModeNames() []string {
 	return names
 }
 
+// defaultReceiveMode is the mode a service takes when option "receive" is
+// unset: the adapter's own default, else webhook.
+func (s UmaAdapterSpec) defaultReceiveMode() string {
+	if s.defaultReceive != "" {
+		return s.defaultReceive
+	}
+	return receiveModeWebhook
+}
+
 // ReceiveModeFor resolves the receive mode a service's options select: the
-// default (webhook) when unset. False when the adapter does not support the
-// value.
+// adapter's default (webhook unless it names another) when unset. False when
+// the adapter does not support the value.
 func (s UmaAdapterSpec) ReceiveModeFor(options map[string]string) (UmaReceiveMode, bool) {
 	want := strings.ToLower(strings.TrimSpace(options[optionReceive]))
 	if want == "" {
-		want = receiveModeWebhook
+		want = s.defaultReceiveMode()
 	}
 	for _, m := range s.ReceiveModes() {
 		if m.Name == want {
@@ -108,12 +116,24 @@ func UmaReceiverService(service *ServiceConfig) bool {
 	return spec.ReceivesWithoutWebhook(service.Options)
 }
 
+// UmaReceiveModeOf names the receive mode a uma service takes: the one its
+// options select, else its adapter's default; empty for a service that is not
+// uma-hosted.
+func UmaReceiveModeOf(service *ServiceConfig) string {
+	spec, ok := UmaAdapterSpecForService(service)
+	if !ok {
+		return ""
+	}
+	mode, _ := spec.ReceiveModeFor(service.Options)
+	return mode.Name
+}
+
 // validateUmaReceiveMode checks option "receive" of a uma service against the
 // modes its adapter supports. It replaces the generic message check for an
 // adapter that declares modes of its own.
 func validateUmaReceiveMode(spec UmaAdapterSpec, value string, result *ServiceValidationResult) {
 	if strings.TrimSpace(value) == "" {
-		result.Warnings = append(result.Warnings, "message receive mode not set; assuming webhook")
+		result.Warnings = append(result.Warnings, "message receive mode not set; assuming "+spec.defaultReceiveMode())
 		return
 	}
 	if _, ok := spec.ReceiveModeFor(map[string]string{optionReceive: value}); !ok {

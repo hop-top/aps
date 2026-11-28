@@ -16,7 +16,7 @@ import (
 )
 
 // ServiceTypeMessage is the canonical type of chat-like message services
-// (telegram, slack, discord, sms, whatsapp, email adapters).
+// (telegram, slack, sms, whatsapp, email adapters).
 const ServiceTypeMessage = "message"
 
 // ServiceTypeTicket is the canonical type of ticket/work-item services
@@ -177,7 +177,6 @@ var serviceTypeAliases = map[string]string{
 	"slack":    "message slack",
 	"teams":    "message teams", //nolint:goconst // adapter catalogue; literals are the data
 	"telegram": "message telegram",
-	"discord":  "message discord",
 	"sms":      "message sms",
 	"whatsapp": "message whatsapp",
 	"uma":      "message uma",
@@ -648,11 +647,6 @@ func validateMessageServiceConfig(service *ServiceConfig, result *ServiceValidat
 		if strings.TrimSpace(options["tenant_id"]) == "" {
 			result.Warnings = append(result.Warnings, "teams tenant_id not set; outbound token requests use the legacy multi-tenant endpoint (new bot registrations are single-tenant)")
 		}
-	case "discord":
-		requireEnv(env, result, "DISCORD_BOT_TOKEN")
-		if strings.EqualFold(strings.TrimSpace(options["receive"]), "interaction") {
-			requireEnv(env, result, "DISCORD_PUBLIC_KEY")
-		}
 	case "sms":
 		provider := strings.TrimSpace(strings.ToLower(options["provider"]))
 		if provider == "" {
@@ -798,7 +792,6 @@ var knownMessageAdapters = map[string]bool{
 	"telegram": true,
 	"slack":    true,
 	"teams":    true,
-	"discord":  true,
 	"sms":      true,
 	"whatsapp": true,
 	"email":    true,

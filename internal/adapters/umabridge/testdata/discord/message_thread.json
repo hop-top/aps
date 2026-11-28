@@ -1,0 +1,20 @@
+{
+  "id": "1500000000000000004",
+  "channel_id": "1250000000000000005",
+  "guild_id": "1300000000000000003",
+  "author": {"id": "1400000000000000004", "username": "alice", "discriminator": "0", "global_name": "Alice", "avatar": null, "bot": false},
+  "member": {"roles": [], "joined_at": "2025-01-01T00:00:00.000000+00:00", "deaf": false, "mute": false, "flags": 0},
+  "content": "<@!1100000000000000001> follow up in the thread",
+  "timestamp": "2026-11-20T12:03:00.000000+00:00",
+  "edited_timestamp": null,
+  "tts": false,
+  "mention_everyone": false,
+  "mentions": [{"id": "1100000000000000001", "username": "aps-bot", "discriminator": "0", "avatar": null, "bot": true}],
+  "mention_roles": [],
+  "attachments": [],
+  "embeds": [],
+  "pinned": false,
+  "type": 0,
+  "flags": 0,
+  "components": []
+}

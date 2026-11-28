@@ -59,17 +59,6 @@ func TestSyntheticProbePayload_PassesAllowlistsThroughHandler(t *testing.T) {
 			wantChannel: "C0PROBE",
 		},
 		{
-			name: "discord allowed_channels and allowed_guilds",
-			service: messageService("discord-support", "discord", map[string]string{
-				"default_action":   "assistant=handle_discord",
-				"allowed_channels": "1200000000000000099",
-				"allowed_guilds":   "1300000000000000099",
-				"reply":            "none",
-			}, nil),
-			wantChannel:   "1200000000000000099",
-			wantWorkspace: "1300000000000000099",
-		},
-		{
 			name: "sms generic allowed_numbers",
 			service: messageService("sms-alerts", "sms", map[string]string{
 				"default_action":  "assistant=handle_sms",

@@ -74,7 +74,7 @@ table below.
 
 | Phrase | Means | Field / key |
 | --- | --- | --- |
-| platform thread | Provider reply/thread/topic reference: Slack `thread_ts`, Telegram `reply_to_message.message_id`, Discord `thread_id` (`topic`) or message reference (`reply`), WhatsApp Cloud `context.id`; none for SMS. | `thread.id`, `thread.type` |
+| platform thread | Provider reply/thread/topic reference: Slack `thread_ts`, Telegram `reply_to_message.message_id`, Discord thread channel (`topic`) or message reference (`reply`), WhatsApp Cloud `context.id`; none for SMS. | `thread.id`, `thread.type` |
 | thread scope | Session scope chosen when `thread.id` exists; the session continues in that platform thread. | `conversation.scope: thread` |
 | APS multi-turn thread | The message session itself ("multi-turn APS thread key"). | `SessionID` |
 | ticket `thread_id` | Field of a ticket service's status JSON; the ticket adapter's thread, not a message thread. | ticket response `thread_id` |

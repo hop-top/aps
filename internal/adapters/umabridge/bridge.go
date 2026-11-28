@@ -102,6 +102,9 @@ func New(ctx context.Context, cfg Config) (*Bridge, error) {
 	if err != nil {
 		return nil, fmt.Errorf("uma bridge: %w", err)
 	}
+	if ent.bind != nil {
+		ent = ent.bind(ent, svc.Options)
+	}
 	spec, _ := core.UmaAdapterSpecFor(key)
 
 	store := cfg.Store
@@ -138,12 +141,7 @@ func New(ctx context.Context, cfg Config) (*Bridge, error) {
 	}
 	httpClient := cfg.HTTP
 	if httpClient == nil {
-		client := &http.Client{Timeout: 30 * time.Second}
-		if ent.noRedirect {
-			// The credential goes to the configured URL and nowhere else.
-			client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-		}
-		httpClient = client
+		httpClient = newHTTPClient(ent)
 	}
 	blobs := cfg.Blobs
 	if blobs == nil && cfg.MediaDir != "" {
@@ -200,6 +198,25 @@ func New(ctx context.Context, cfg Config) (*Bridge, error) {
 		return nil, errors.Join(err, engine.Close(context.WithoutCancel(ctx)))
 	}
 	return b, nil
+}
+
+// newHTTPClient is the client of provider REST calls: 30 seconds for each,
+// and never a redirect for an adapter that sends a credential. An adapter that
+// opens a WebSocket through it gets no overall timeout (the connection would
+// end with it, and the upgraded body the dial needs is hidden by it) and the
+// same bound on every phase before the response instead.
+func newHTTPClient(ent entry) *http.Client {
+	client := &http.Client{Timeout: 30 * time.Second}
+	if ent.socket {
+		transport := http.DefaultTransport.(*http.Transport).Clone() //nolint:forcetypeassert // the standard library's transport is one
+		transport.ResponseHeaderTimeout = 30 * time.Second
+		client = &http.Client{Transport: transport}
+	}
+	if ent.noRedirect {
+		// The credential goes to the configured URL and nowhere else.
+		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	}
+	return client
 }
 
 var (

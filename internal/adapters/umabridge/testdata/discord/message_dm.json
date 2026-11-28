@@ -1,0 +1,18 @@
+{
+  "id": "1500000000000000003",
+  "channel_id": "1600000000000000006",
+  "author": {"id": "1400000000000000004", "username": "alice", "discriminator": "0", "global_name": "Alice", "avatar": null, "bot": false},
+  "content": "hello in private",
+  "timestamp": "2026-11-20T12:02:00.000000+00:00",
+  "edited_timestamp": null,
+  "tts": false,
+  "mention_everyone": false,
+  "mentions": [],
+  "mention_roles": [],
+  "attachments": [],
+  "embeds": [],
+  "pinned": false,
+  "type": 0,
+  "flags": 0,
+  "components": []
+}

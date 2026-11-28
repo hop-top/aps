@@ -13,7 +13,6 @@ cog.out(subprocess.check_output(
 ]]] -->
 | Adapter alias | Channel ID format | Typical token source | Current support |
 | --- | --- | --- | --- |
-| `discord` | Numeric channel ID (e.g., 1234567890123456789) | Discord Developer Portal | JSON webhook route through `aps serve` |
 | `--type message --adapter email` | Mailbox name or email address (e.g., inbox, work@co.com) | your email bridge (IMAP poller, MTA hook) | JSON relay route through `aps serve` |
 | `slack` | Alphanumeric channel ID (e.g., C01ABC2DEF) | Slack API dashboard | JSON webhook route through `aps serve` |
 | `sms` | Phone number receiving SMS (e.g., +15551234567) | SMS provider such as Twilio | JSON relay route through `aps serve` |
@@ -175,7 +174,7 @@ POST /services/support-bot/webhook
 
 Configure the platform, an ingress gateway, or a small relay to POST
 provider-shaped JSON to that URL. `aps service add` records APS service
-configuration; it does not create a Slack app, Discord Gateway client, Telegram
+configuration; it does not create a Slack app, Telegram
 poller, Twilio webhook, or public tunnel for you.
 
 For provider setup, run status with the public origin:
@@ -233,15 +232,8 @@ with a real message from the installed app.
 
 ### Discord
 
-```bash
-aps service add community-bot \
-  --type discord \
-  --profile assistant \
-  --allowed-channel 1234567890123456789 \
-  --default-action handle-discord \
-  --reply text \
-  --env DISCORD_BOT_TOKEN=secret:DISCORD_BOT_TOKEN
-```
+Discord is hosted through uma: `--type uma --uma-adapter discord.chat`. See
+[Discord setup](../DISCORD_SETUP.md).
 
 ### SMS
 
@@ -303,6 +295,7 @@ work as for any message service. `--uma-adapter` picks the uma adapter:
 | `relay.messages` | Your own SMS or WhatsApp gateway | `--option medium=sms` or `whatsapp`, `--from`, `--option callback_url` (unless `--reply none`), webhook auth | The webhook secret's binding, `RELAY_CALLBACK_TOKEN` |
 | `http.mail` | Your own email relay, receive only | `--option recipients`, webhook auth | The webhook secret's binding |
 | `slack.chat` | Slack workspace chat, Events API | `--option team_id`, `--bot-user-id` | `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET` |
+| `discord.chat` | Discord bot, Gateway or Interactions Endpoint ([guide](../DISCORD_SETUP.md)) | `--option application_id`, `--option bot_user_id` | `DISCORD_BOT_TOKEN`; `DISCORD_PUBLIC_KEY` for `receive=interactions` |
 
 ```bash
 aps service add sms-uma \
@@ -664,8 +657,8 @@ unknown senders always land somewhere (typically triage). Schema and rules:
 
 ## Generic Webhook Auth
 
-Providers with a native signature (Slack, Telegram, Twilio, WhatsApp Cloud,
-Discord interactions) are validated by their provider hook. For everything
+Providers with a native signature (Slack, Telegram, Twilio, WhatsApp Cloud)
+are validated by their provider hook. For everything
 else -- the email bridge, an SMS/WhatsApp `--provider generic` relay, or any
 provider you want to wrap behind your own HMAC -- set the generic scheme on
 `service add`:
@@ -716,7 +709,7 @@ aps adapter messenger test my-telegram --profile my-agent --channel "-1001234567
 ```
 
 That command exercises the adapter-device mapping pipeline; it does not prove
-that `aps serve` is reachable from Telegram, Slack, Discord, SMS, or WhatsApp.
+that `aps serve` is reachable from Telegram, Slack, SMS, or WhatsApp.
 
 ## Conversation History
 

@@ -10,6 +10,7 @@ require (
 	github.com/a2aproject/a2a-go v0.3.15
 	github.com/charmbracelet/colorprofile v0.4.3
 	github.com/charmbracelet/huh v1.0.0
+	github.com/coder/websocket v1.8.15
 	github.com/creack/pty v1.1.24
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/google/uuid v1.6.0
@@ -37,6 +38,7 @@ require (
 	hop.top/cxr v0.1.0-alpha.0
 	hop.top/kit v0.5.0-beta.16
 	hop.top/uma v0.1.0-alpha.0
+	hop.top/uma/adapter/chat/discord v0.1.0-alpha.0
 	hop.top/uma/adapter/chat/slack v0.1.0-alpha.0
 	hop.top/uma/adapter/chat/teams v0.1.0-alpha.0
 	hop.top/uma/adapter/chat/telegram v0.1.0-alpha.0
@@ -76,7 +78,6 @@ require (
 	github.com/charmbracelet/x/windows v0.2.2 // indirect
 	github.com/clipperhouse/displaywidth v0.11.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
-	github.com/coder/websocket v1.8.15 // indirect
 	github.com/cpuguy83/go-md2man/v2 v2.0.6 // indirect
 	github.com/danielgtaylor/huma/v2 v2.40.0 // indirect
 	github.com/danieljoos/wincred v1.2.3 // indirect

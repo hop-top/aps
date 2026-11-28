@@ -110,7 +110,7 @@ conversations go through message services (next section).
 ### Message services + conversation store (`internal/adapters/messenger/`)
 
 The stateful pipeline. `aps service add --type
-telegram|slack|discord|sms|whatsapp|teams` (email: `--type message
+telegram|slack|sms|whatsapp|teams` (Discord: `--type uma --uma-adapter discord.chat`; email: `--type message
 --adapter email`) persists a service route; `aps serve` mounts it via
 `adapter.go`. Per inbound event:
 

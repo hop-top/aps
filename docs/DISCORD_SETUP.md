@@ -1,211 +1,220 @@
 # Discord Message Service Guide
 
-This guide shows how to receive Discord message payloads through an APS message
-service.
+> Availability: unreleased. Requires a build newer than aps/v0.6.0-alpha.0.
 
-## What You Need
+`--type uma --uma-adapter discord.chat` hosts a Discord bot application in an
+in-process uma engine. This page configures it and lists what it does and does
+not do. Discord is hosted by uma only.
 
-1. A Discord bot token from the [Discord Developer Portal](https://discord.com/developers/applications).
-2. An APS profile with the action you want to run.
-3. Discord guild and channel IDs.
-4. A Discord Gateway client, bot process, or relay that can POST message-create
-   JSON to `aps serve`.
-5. For Discord Interactions, the application public key from the Developer
-   Portal.
+Everything runs from `aps serve`. By default the bot reads Discord's Gateway
+(messages, slash commands and component presses all arrive there), so the
+service needs no public URL. With `receive=interactions` the service's webhook
+is the application's Interactions Endpoint URL instead.
 
-`aps service add` records APS routing configuration. It does not create or run a
-Discord Gateway client.
+## Prerequisites
 
-## Create The Service
+1. A Discord application with a bot, from the
+   [Discord Developer Portal](https://discord.com/developers/applications).
+2. The bot token (Bot page), the application ID and, for
+   `receive=interactions`, the public key (General Information page).
+3. The bot user's ID: with Developer Mode on, right-click the bot in a server's
+   member list and copy its ID. It is usually the application ID, but the two
+   are separate settings.
+4. The bot added to your server (OAuth2 URL generator, scope `bot`, with the
+   permissions to view and send messages in the channels it serves).
 
-> `secret:NAME` resolves `NAME` from the profile secret store, then the
-> environment. See [Credential Bindings](user/messengers.md#credential-bindings).
+## Configure
 
 ```bash
-aps profile create my-agent
-
 aps service add discord-support \
-  --type discord \
-  --profile my-agent \
-  --allowed-guild 9876543210 \
-  --allowed-channel 1234567890123456789 \
-  --default-action handle-discord \
-  --reply text \
+  --type uma --uma-adapter discord.chat --profile my-agent \
+  --option application_id=1000000000000000001 \
+  --option bot_user_id=1100000000000000001 \
+  --allowed-guild 1300000000000000003 \
+  --allowed-channel 1200000000000000002 \
+  --default-action handle-discord --reply text \
   --env DISCORD_BOT_TOKEN=secret:DISCORD_BOT_TOKEN
 
-aps service show discord-support
-aps service routes discord-support
+aps serve
 ```
 
-`--type discord` resolves through kit aliasing to:
-
-```text
-type: message
-adapter: discord
-```
-
-## Run The Endpoint
-
-```bash
-aps serve --addr 127.0.0.1:8080 --auth-token "$APS_SERVICE_TOKEN"
-```
-
-The service route is:
-
-```text
-POST /services/discord-support/webhook
-```
-
-Configure your Discord bot process or relay to POST Discord message-create
-payloads to that route.
-
-## Get Channel IDs
-
-1. Enable Developer Mode in Discord.
-2. Right-click a channel.
-3. Select "Copy Channel ID".
-
-Discord channel IDs are numeric strings, for example
-`1234567890123456789`.
-
-## Smoke Test
-
-Use `aps service test` for static validation:
-
-```bash
-aps service test discord-support
-```
-
-To exercise the route manually, run `aps serve` and POST a Discord-shaped JSON
-payload:
-
-```bash
-curl -X POST http://127.0.0.1:8080/services/discord-support/webhook \
-  -H 'content-type: application/json' \
-  -H "authorization: Bearer $APS_SERVICE_TOKEN" \
-  -d '{"id":"111","channel_id":"1234567890123456789","guild_id":"9876543210","content":"hello","author":{"id":"456","username":"alice"}}'
-```
-
-The service normalizes the message, routes it to `my-agent=handle-discord`, and
-returns Discord response JSON when the action succeeds.
-
-Gateway relays can also post Discord gateway envelopes. APS unwraps
-`t: "MESSAGE_CREATE"` and normalizes the nested `d` payload.
-
-## Interaction Signatures
-
-Discord Interactions use Ed25519 signatures. Configure the service for signed
-interaction requests with a public key:
-
-```bash
-aps service add discord-interactions \
-  --type discord \
-  --profile my-agent \
-  --receive interaction \
-  --default-action handle-discord \
-  --env DISCORD_BOT_TOKEN=secret:DISCORD_BOT_TOKEN \
-  --env DISCORD_PUBLIC_KEY=env:DISCORD_PUBLIC_KEY
-```
-
-The validator expects `X-Signature-Ed25519` and `X-Signature-Timestamp` headers.
-If you set `discord_public_key` or `discord_public_key_env` in service options,
-or bind `DISCORD_PUBLIC_KEY=env:<name>`, APS verifies `timestamp + body` using
-that public key before normalizing.
-
-## Normalized Message
-
-Your action receives a JSON payload like:
-
-```json
-{
-  "id": "111",
-  "platform": "discord",
-  "workspace_id": "9876543210",
-  "profile_id": "my-agent",
-  "sender": {
-    "id": "456",
-    "name": "alice",
-    "platform_handle": "alice",
-    "platform_id": "456"
-  },
-  "channel": {
-    "id": "1234567890123456789",
-    "type": "group",
-    "platform_id": "1234567890123456789"
-  },
-  "text": "hello",
-  "platform_metadata": {}
-}
-```
-
-## Threads And Replies
-
-The normalizer preserves Discord `thread_id`, `message_reference.message_id`,
-or `referenced_message.id` as normalized thread context. Your profile action can
-use that context when deciding how to reply.
-
-Outbound delivery uses the Discord channel messages API. Reply threads are sent
-with `message_reference`; topic-style threads are sent to the thread channel.
-Attachment URLs are carried as embeds, with image attachments rendered as image
-embeds. Direct file upload is not attempted from normalized URL-only
-attachments.
-
-## Multiple Servers Or Channels
-
-Use separate services for simple service-level routing:
-
-```bash
-aps service add discord-alerts \
-  --type discord \
-  --profile alerts \
-  --allowed-channel 1111111111111111111 \
-  --default-action process-alert
-
-aps service add discord-commands \
-  --type discord \
-  --profile commands \
-  --allowed-channel 2222222222222222222 \
-  --default-action process-command
-```
-
-Use legacy adapter-device links only when you need one subprocess device with a
-channel mapping table:
-
-```bash
-aps adapter messenger create discord-bot --type messenger --strategy subprocess
-aps adapter messenger link add discord-bot \
-  --profile alerts \
-  --mapping "1111111111111111111=alerts=process-alert" \
-  --mapping "2222222222222222222=alerts=process-command" \
-  --default-action "alerts=process-unknown"
-aps adapter messenger start discord-bot
-```
-
-## Comparing Discord And Slack
-
-| Feature | Discord | Slack |
+| Setting | Required | Meaning |
 | --- | --- | --- |
-| Message service alias | `discord` | `slack` |
-| Channel ID format | numeric string | `C...`/Slack channel ID |
-| Native thread context | yes | yes, via `thread_ts` |
-| External runtime | Gateway bot or relay | Slack Events app or relay |
-| APS route | `/services/<id>/webhook` | `/services/<id>/webhook` |
+| `--env DISCORD_BOT_TOKEN` | yes | Bot token |
+| `--option application_id` | yes | Application ID, a snowflake |
+| `--option bot_user_id` | yes | Bot user ID, a snowflake; what the bot wrote is never run, and a mention of it addresses the bot |
+| `--env DISCORD_PUBLIC_KEY` | `receive=interactions` only | Application public key, 64 hex characters; uma verifies every request to the endpoint against it |
+| `--option receive` | no | `gateway` (default) or `interactions`; one mode per service |
+| `--allowed-channel`, `--allowed-guild`, `--allowed-number` | no | aps allowlists on the normalized message; `--allowed-number` takes Discord user IDs |
+
+The bot token never appears in logs or errors.
+
+## Receive modes
+
+### Gateway (default)
+
+`aps serve` starts one receiver per gateway service when it starts and stops
+it on shutdown. No other command starts one: `aps service start` reports that
+the service receives by gateway under `aps serve`, and prints no webhook URL.
+
+- The receiver identifies at the Gateway with the bot token, heartbeats, and
+  resumes a dropped session by itself. Messages, slash commands and component
+  presses run the action; edits, deletions and reactions are not run.
+- The service's webhook route (`/services/<id>/webhook`) answers `404` to every
+  request, whatever it carries; nothing posted there reaches an action.
+- A receiver that fails to start or stops is logged and started again after
+  1s, 2s, 4s and so on up to 60s between attempts; other services are not
+  affected. A log line names the service, the failure class and uma's safe
+  reason, never the token or a message. A token Discord refuses, or a token of
+  another bot than `application_id` and `bot_user_id` name, keeps failing on
+  that backoff until the service is fixed.
+- Run one serving process per service. There is no lock between processes, and
+  two of them would both run each message.
+- The receiver reads its service when `aps serve` starts. A changed service
+  takes effect at the next start.
+- The bot is limited to mentions (see below), so uma does not ask Discord for
+  the privileged message-content intent: the Developer Portal needs no intent
+  switched on.
+
+### Interactions endpoint
+
+```bash
+aps service add discord-commands \
+  --type uma --uma-adapter discord.chat --profile my-agent \
+  --option application_id=1000000000000000001 \
+  --option bot_user_id=1100000000000000001 \
+  --option receive=interactions \
+  --default-action handle-discord --reply text \
+  --env DISCORD_BOT_TOKEN=secret:DISCORD_BOT_TOKEN \
+  --env DISCORD_PUBLIC_KEY=secret:DISCORD_PUBLIC_KEY
+```
+
+Set the application's Interactions Endpoint URL to
+`https://<host>/services/<service-id>/webhook`. uma checks the
+`X-Signature-Ed25519` signature over `X-Signature-Timestamp` and the raw body
+on every request, before it reads anything else. A missing, wrong or stale
+(more than five minutes) signature is answered `401` and reaches nothing; uma
+answers Discord's `PING` itself. This mode carries interactions only: plain
+messages never arrive there. A gateway service takes interactions too, as long
+as no Interactions Endpoint URL is set at Discord; once one is, Discord sends
+commands and presses to it.
+
+## What runs
+
+| Event | The action runs for | Channel and thread |
+| --- | --- | --- |
+| Message in a server channel | The text, with a leading mention of the bot removed. Only when the message mentions the bot | The channel; a message in a thread is a thread (`topic`) of the channel the thread hangs off |
+| Direct message | The text. No mention needed | The direct message channel, type `direct` |
+| Reply to a message | The text; the quoted message is the thread (`reply`) unless the message is in a thread | The channel |
+| Slash command | `/name arguments`, where a subcommand is part of the name (`/ticket close`) and the arguments are a JSON object of option name to value, or a context menu command's target ID | The channel, and the thread it came from |
+| Button or select | The component's custom id; selected values are in the `discord_values` metadata | The channel, and the thread it came from |
+| Modal submission, autocomplete | Not run | n/a |
+| Message of a bot or webhook | Not run | n/a |
+
+Metadata keys: `discord_channel_id`, `discord_parent_channel_id` (in a thread),
+`discord_guild_id`, `discord_message_id`, `discord_bot_mentioned`; for
+interactions `discord_update_kind` (`command` or `component`) and
+`discord_command`. The sender is the user ID. A message's guild is the
+workspace.
+
+Guild messages that do not mention the bot are not run: Discord withholds
+their content from bots without the privileged message-content intent. A
+service cannot lift this today.
+
+A message is run once. Discord redelivers events after a reconnect and a
+restart empties the engine's memory, so a message already answered is looked up
+in the conversation history and not run again.
+
+### Allowlists
+
+`--allowed-channel` matches the channel (for a thread, the channel it hangs
+off), `--allowed-guild` the server and `--allowed-number` the sender's user ID.
+uma reports no server for an interaction, so a service with `--allowed-guild`
+refuses its slash commands and button presses; use `--allowed-channel` or
+`--allowed-number` to restrict those. A refused message or interaction is not
+run and is not answered.
+
+## Replies
+
+The action's text reply is sent as a message in the channel the message was
+written in, quoting it, with every mention suppressed (a reply never pings
+anyone). A slash command is answered by editing the "thinking" message Discord
+shows once the command is acknowledged; a button or select is answered with a
+follow-up message. uma acknowledges every interaction inside Discord's three
+seconds and the answer may follow for fifteen minutes.
+
+- Text only, at most 2000 characters; a longer reply is refused before
+  sending, never cut. Attachments and embeds are not sent.
+- Delivery status is `accepted` once the reply is queued; a later failure is not
+  reported to the action.
+- uma waits out Discord's rate limits and retries.
+- A reply to a message written in a thread is posted in the channel the thread
+  hangs off, as a plain message; the answer to a slash command or button
+  pressed in a thread lands in that thread.
+
+## Differences to know about
+
+| Behaviour | uma-hosted service |
+| --- | --- |
+| Names | Sender and channel names are the IDs; uma carries IDs only |
+| Attachments | Described (type, size) for a message that has no text; the files are not downloaded and carry no URL |
+| Message ID | The message's snowflake; an interaction's is `discord:interaction:<id>` |
+| Interaction channel type | `group`: uma reports no server or channel type for an interaction, so a direct message interaction is not marked `direct` |
+| `aps service test --probe` | Not supported: a gateway service has no webhook, and requests to the endpoint are signed by Discord |
+| Edits, deletions, reactions | Recorded by uma, not run |
+
+## Move a service from the previous provider
+
+Services created with `--type discord` use a provider that is gone. Move each
+one:
+
+```bash
+aps migrate services
+```
+
+The command rewrites each such service into a `discord.chat` service: the bot
+token binding stays as it is, the application public key moves to the
+`DISCORD_PUBLIC_KEY` binding wherever the service held it, the allowlists,
+default action, routing and reply mode carry over, and the receive mode becomes
+`gateway` (or `interactions` for a service set to receive interactions). It
+removes the options only the old provider read: the public key options and the
+generic webhook authentication.
+
+It never invents a value. It reports what the service still needs; set each
+with `aps service add <id> --force`, repeating the service's other settings:
+
+| Reported | Set it with |
+| --- | --- |
+| `application_id` | `--option application_id=<snowflake>` |
+| `bot_user_id` | `--option bot_user_id=<snowflake>` |
+| `DISCORD_PUBLIC_KEY` | `--env DISCORD_PUBLIC_KEY=secret:DISCORD_PUBLIC_KEY`, for `receive=interactions` only |
+| `DISCORD_BOT_TOKEN` | `--env DISCORD_BOT_TOKEN=secret:DISCORD_BOT_TOKEN`, if the service had no token binding |
+
+The service keeps its id, so its route is unchanged.
+
+A relay that POSTs Discord message JSON to `/services/<id>/webhook` is no
+longer accepted. The Gateway replaces it: remove the relay or bot process and
+let `aps serve` read the Gateway. A service that only ever took signed
+interactions keeps its endpoint URL and uses `receive=interactions`.
 
 ## Troubleshooting
 
 | Problem | Check |
 | --- | --- |
-| Route missing | `aps service routes discord-support` and `aps serve` |
-| Bot cannot read channel | Discord bot permissions and channel ID |
-| Guild rejected | Confirm the incoming `guild_id` matches `--allowed-guild` |
-| Message not routed | Confirm `--default-action` exists on the service profile |
-| Gateway events not arriving | Check your bot/relay process; APS does not run one for service config |
-| Need route simulation | Use `aps adapter messenger test <device>` for legacy device links only |
+| Nothing runs in a server channel | The message must mention the bot; the bot must be in the server and see the channel |
+| `service start` prints no webhook URL | Expected for a gateway service; the receiver runs under `aps serve` |
+| Receiver keeps failing | The `uma receiver failed` log line's class and reason; the token, `application_id` and `bot_user_id` must belong to the same bot |
+| Interactions Endpoint URL rejected by Discord | `receive=interactions`, `DISCORD_PUBLIC_KEY` bound and the route reachable from Discord |
+| Slash commands do nothing on a gateway service | No Interactions Endpoint URL may be set at Discord for the application |
+| Commands refused with `--allowed-guild` set | Restrict commands with `--allowed-channel` or `--allowed-number` instead |
+| Reply refused | Over 2000 characters, or not text |
+| Route missing | `aps service routes discord-support`; for a gateway service there is none by design |
 
 ## Security
 
-- Grant the bot minimum channel permissions.
+- Grant the bot the minimum channel permissions.
 - Use `aps serve --auth-token` for exposed routes.
-- Keep the bot token in a secret-backed environment variable.
-- Verify Discord Interaction signatures before exposing interaction routes.
+- Keep the bot token in a secret-backed binding.
+- The endpoint is verified by Discord's signature only; nothing unsigned
+  reaches an action.
 - Validate all message content in profile actions.

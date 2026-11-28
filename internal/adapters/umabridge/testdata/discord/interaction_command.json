@@ -1,0 +1,14 @@
+{
+  "id": "1700000000000000001",
+  "application_id": "1000000000000000001",
+  "type": 2,
+  "token": "aW50ZXJhY3Rpb24tdG9rZW4tb25l",
+  "version": 1,
+  "guild_id": "1300000000000000003",
+  "channel_id": "1200000000000000002",
+  "channel": {"id": "1200000000000000002", "type": 0},
+  "member": {"user": {"id": "1400000000000000004", "username": "alice", "discriminator": "0", "global_name": "Alice", "avatar": null}, "roles": [], "permissions": "0"},
+  "data": {"id": "1710000000000000001", "name": "status", "type": 1, "options": [{"name": "item", "type": 3, "value": "order-42"}]},
+  "locale": "en-US",
+  "app_permissions": "0"
+}

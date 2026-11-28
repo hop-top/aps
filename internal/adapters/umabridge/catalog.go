@@ -30,6 +30,10 @@ type Options struct {
 	// metadata that names the keys inbound tokens are checked against.
 	TeamsAuthority   string
 	TeamsMetadataURL string
+	// DiscordAPIURL and DiscordGatewayURL override the Discord REST and
+	// Gateway origins (https and wss).
+	DiscordAPIURL     string
+	DiscordGatewayURL string
 	// RESTTimeout bounds one provider REST call (one relay callback); zero
 	// takes the adapter's.
 	RESTTimeout time.Duration
@@ -91,6 +95,13 @@ type entry struct {
 	// noRedirect marks an adapter that sends a credential to a URL the
 	// operator configured: its HTTP client must never follow a redirect.
 	noRedirect bool
+	// socket marks an adapter that opens a WebSocket through the HTTP
+	// client: the client must set no overall timeout, which would cap the
+	// connection and hide its upgraded body from the dial.
+	socket bool
+	// bind, when set, returns the entry for one service, for hooks that need
+	// its options (the bot user whose mention addresses it).
+	bind func(e entry, options map[string]string) entry
 	// selection is the conversation selection mode of the inbox, which also
 	// decides where a reply goes; empty is per contact.
 	selection string
@@ -202,6 +213,7 @@ var catalogue = map[string]entry{
 	core.UmaAdapterTeams:    teamsEntry,
 	core.UmaAdapterTelegram: telegramEntry,
 	"slack.chat":            slackEntry,
+	core.UmaAdapterDiscord:  discordEntry,
 }
 
 func requireBinding(binding func(string) (string, bool), name string) (string, error) {

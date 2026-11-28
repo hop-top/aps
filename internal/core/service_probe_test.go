@@ -43,16 +43,6 @@ func TestSyntheticMessageWebhookPayload_IdentitySources(t *testing.T) {
 			},
 		},
 		{
-			name:    "discord channel and guild",
-			adapter: "discord",
-			options: map[string]string{"allowed_channels": "120", "allowed_guilds": "130"},
-			want: SyntheticProbeIdentity{
-				Sender: "987654321098765432", SenderSource: "synthetic",
-				Channel: "120", ChannelSource: "allowed_channels",
-				Workspace: "130", WorkspaceSource: "allowed_guilds",
-			},
-		},
-		{
 			name:    "whatsapp cloud phone_number_id and allowed number",
 			adapter: "whatsapp",
 			options: map[string]string{"provider": "whatsapp-cloud", "phone_number_id": "999", "allowed_numbers": "15551239999"},
@@ -107,4 +97,12 @@ func TestSyntheticMessageWebhookPayload_TeamsUnsupported(t *testing.T) {
 	_, _, err := SyntheticMessageWebhookPayload("teams", nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "real Teams message")
+}
+
+// A discord service has no webhook to probe in gateway mode, and its
+// interactions endpoint takes requests only Discord can sign.
+func TestSyntheticMessageWebhookPayload_DiscordUnsupported(t *testing.T) {
+	_, _, err := SyntheticMessageWebhookPayload("discord", map[string]string{"allowed_channels": "120"})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "real message or command")
 }

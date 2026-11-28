@@ -23,7 +23,6 @@ cog.out(subprocess.check_output(
 | Input | Persisted type | Persisted adapter |
 | --- | --- | --- |
 | `--type message --adapter telegram` | `message` | `telegram` |
-| `--type discord` | `message` | `discord` |
 | `--type slack` | `message` | `slack` |
 | `--type sms` | `message` | `sms` |
 | `--type teams` | `message` | `teams` |
@@ -412,7 +411,6 @@ cog.out(subprocess.check_output(
 ]]] -->
 | Adapter | Normalize support | Denormalize support | Service maturity |
 | --- | --- | --- | --- |
-| Discord | message-create style JSON | content response JSON | Ready when mounted with `aps serve`; Gateway client is external |
 | Slack | Events API event envelope JSON | text response JSON | Ready when mounted with `aps serve`; app verification is external |
 | SMS | Twilio-style or generic phone fields in JSON/form | text response metadata | Ready for Twilio or JSON relays |
 | Teams | Bot Framework `message` activity JSON | message activity JSON | Ready when mounted with `aps serve`; Azure Bot registration is external |
@@ -434,7 +432,6 @@ cog.out(subprocess.check_output(
 ]]] -->
 | Platform | Ingress modes | Delivery modes | Threads | Attachments | Reactions |
 | --- | --- | --- | --- | --- | --- |
-| Discord | `webhook` | `text` | Yes | Yes | No |
 | Email | JSON relay route through `aps serve` | — | — | — | — |
 | Slack | `webhook` | `text` | Yes | Yes | No |
 | SMS | `webhook` | `text` | No | No | No |

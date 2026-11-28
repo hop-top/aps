@@ -132,18 +132,6 @@ func TestFirstClassMessageProviders_SelfGeneratedRoundTrip_ReceiveAuthAllowListA
 			},
 		},
 		{
-			name:        "discord",
-			adapter:     "discord",
-			fixture:     "discord_message_create.json",
-			contentType: "application/json",
-			service: messageService("discord-support", "discord", map[string]string{
-				"default_action":   "assistant=handle_discord",
-				"allowed_channels": "1200000000000000002",
-				"allowed_guilds":   "1300000000000000003",
-			}, nil),
-			wantRoute: "",
-		},
-		{
 			name:        "sms",
 			adapter:     "sms",
 			fixture:     "sms_twilio.form",
@@ -280,21 +268,6 @@ func TestFirstClassMessageProviders_SelfGeneratedRoundTrip_AuthFailureAndAllowLi
 					WithTeamsTransport(&fakeTeamsTransport{}),
 				}
 			},
-		},
-		{
-			name:        "discord",
-			adapter:     "discord",
-			fixture:     "discord_message_create.json",
-			contentType: "application/json",
-			service: messageService("discord-support", "discord", map[string]string{
-				"default_action":   "assistant=handle_discord",
-				"allowed_channels": "1200000000000000002",
-				"allowed_guilds":   "1300000000000000003",
-				"auth_scheme":      "bearer",
-				"auth_token":       "discord-token",
-			}, nil),
-			authHeaders: http.Header{"Authorization": {"Bearer discord-token"}},
-			badHeaders:  http.Header{"Authorization": {"Bearer wrong-token"}},
 		},
 		{
 			name:        "sms",
@@ -460,27 +433,6 @@ func TestFirstClassProviderDelivery_SelfGeneratedRoundTrip(t *testing.T) {
 			assertions: func(t *testing.T, receipt *msgtypes.DeliveryReceipt) {
 				assert.Equal(t, "success", receipt.Status)
 				assert.Equal(t, "19:channel@thread.tacv2;messageid=msg-teams-0", receipt.ProviderData["conversation"])
-			},
-		},
-		{
-			name: "discord",
-			deliver: func(t *testing.T, mode xrr.Mode, roundTripDir string) (*msgtypes.DeliveryReceipt, error) {
-				provider := NewDiscordProvider(DiscordProviderConfig{
-					BotToken:   "test-token",
-					APIBaseURL: "https://discord.test/api/v10",
-					Client:     newSelfRoundTripHTTPDoerWithDir(t, roundTripDir, syntheticDiscordMessageResponder(t, http.StatusOK, `{"id":"2200000000000000001","channel_id":"1200000000000000002"}`), mode),
-				})
-				return provider.DeliverMessage(context.Background(), msgtypes.DeliveryRequest{
-					Provider:  "discord",
-					ServiceID: "discord-support",
-					ChannelID: "1200000000000000002",
-					ThreadID:  "1100000000000000001",
-					Text:      "ack",
-				})
-			},
-			assertions: func(t *testing.T, receipt *msgtypes.DeliveryReceipt) {
-				assert.Equal(t, "2200000000000000001", receipt.DeliveryID)
-				assert.Equal(t, "success", receipt.Status)
 			},
 		},
 		{
@@ -867,16 +819,6 @@ func teamsSelfRoundTripSDKTransport(t *testing.T, roundTripDir string, mode xrr.
 	})
 	require.NoError(t, err)
 	return transport
-}
-
-func syntheticDiscordMessageResponder(t *testing.T, status int, body string) func(*xhttp.Request) (*xhttp.Response, error) {
-	return func(req *xhttp.Request) (*xhttp.Response, error) {
-		require.Equal(t, http.MethodPost, req.Method)
-		assert.Equal(t, "https://discord.test/api/v10/channels/1200000000000000002/messages", req.URL)
-		assert.Equal(t, "Bot test-token", req.Headers["Authorization"])
-		assert.Contains(t, req.Body, `"content":"ack"`)
-		return &xhttp.Response{Status: status, Body: body}, nil
-	}
 }
 
 func syntheticTwilioMessageResponder(t *testing.T, status int, body string) func(*xhttp.Request) (*xhttp.Response, error) {
