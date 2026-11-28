@@ -139,6 +139,7 @@ var umaAdapterSpecs = map[string]UmaAdapterSpec{
 		validate:       validateUmaHTTPMail,
 	},
 	UmaAdapterTeams: umaTeamsSpec,
+	umaKeySlack:     umaSlackSpec,
 }
 
 // UmaAdapterCatalogue returns the supported uma adapter keys, sorted.
@@ -358,6 +359,17 @@ func genericWebhookAdapter(adapterKey string) bool {
 // that verify a provider signature instead.
 func notGenericWebhook(adapterKey, _ string) bool { return !genericWebhookAdapter(adapterKey) }
 
+// notSlackChat narrows a Slack option to the adapters that do not read it.
+func notSlackChat(adapterKey, _ string) bool { return adapterKey != umaKeySlack }
+
+// adviceDedupTTL: uma de-duplicates Slack events by their event ID itself.
+func adviceDedupTTL(adapterKey string) string {
+	if adapterKey == umaKeySlack {
+		return "uma drops a redelivered Slack event by its event id; there is no TTL to set"
+	}
+	return adviceSlack
+}
+
 func adviceVerifyToken(adapterKey string) string {
 	if adapterKey == umaKeyMetaWhatsApp {
 		return "bind the token with --env " + EnvWhatsAppVerify + "=secret:NAME"
@@ -369,6 +381,8 @@ func adviceSigningSecret(adapterKey string) string {
 	switch {
 	case adapterKey == umaKeyMetaWhatsApp:
 		return "bind the app secret with --env " + EnvWhatsAppSecret + "=secret:NAME"
+	case adapterKey == umaKeySlack:
+		return "bind the signing secret with --env " + EnvSlackSigningSecret + "=secret:NAME"
 	case genericWebhookAdapter(adapterKey):
 		return "set --signature-secret-env NAME and bind it with --env NAME=secret:NAME"
 	}
@@ -457,9 +471,9 @@ var umaIgnoredRules = []umaIgnoredRule{
 	onlyFor(OptionAuthResultsField, UmaAdapterHTTPMail, adviceMail),
 	{option: "webhook_secret_token", flag: "webhook-secret-token", advice: adviceTelegramSecret},
 	{option: "webhook_secret_token_env", flag: "webhook-secret-token-env", advice: adviceTelegramSecret},
-	{option: "bot_user_id", flag: "bot-user-id", advice: fixedAdvice(adviceSlack)},
-	{option: "require_bot_mention", flag: "require-bot-mention", boolean: true, advice: fixedAdvice(adviceSlack)},
-	{option: "dedup_ttl", flag: "dedup-ttl", advice: fixedAdvice(adviceSlack)},
+	{option: OptionSlackBotUserID, flag: "bot-user-id", applies: notSlackChat, advice: fixedAdvice(adviceSlack)},
+	{option: OptionSlackRequireMention, flag: "require-bot-mention", boolean: true, applies: notSlackChat, advice: fixedAdvice(adviceSlack)},
+	{option: "dedup_ttl", flag: "dedup-ttl", advice: adviceDedupTTL},
 	{option: "site", flag: "site", advice: fixedAdvice(adviceTicket)},
 	{option: "project", flag: "project", advice: fixedAdvice(adviceTicket)},
 	{option: "jql", flag: "jql", advice: fixedAdvice(adviceTicket)},
@@ -485,20 +499,30 @@ var umaIgnoredRules = []umaIgnoredRule{
 	},
 	{
 		option: "from", flag: "from",
-		applies: func(key, _ string) bool { return key == umaKeyMetaWhatsApp || key == UmaAdapterHTTPMail },
+		applies: func(key, _ string) bool {
+			return key == umaKeyMetaWhatsApp || key == UmaAdapterHTTPMail || key == umaKeySlack
+		},
 		advice: func(key string) string {
-			if key == UmaAdapterHTTPMail {
+			switch key {
+			case UmaAdapterHTTPMail:
 				return "http.mail accepts mail for --option recipients"
+			case umaKeySlack:
+				return "slack.chat replies in the conversation a message arrived in"
 			}
 			return "meta.whatsapp sends from --phone-number-id"
 		},
 	},
 	{
 		option: "webhook_url", flag: "webhook-url",
-		applies: func(key, _ string) bool { return key == umaKeyMetaWhatsApp || genericWebhookAdapter(key) },
+		applies: func(key, _ string) bool {
+			return key == umaKeyMetaWhatsApp || key == umaKeySlack || genericWebhookAdapter(key)
+		},
 		advice: func(key string) string {
-			if key == umaKeyMetaWhatsApp {
+			switch key {
+			case umaKeyMetaWhatsApp:
 				return "meta.whatsapp does not use it; the callback URL is set at Meta"
+			case umaKeySlack:
+				return "slack.chat does not use it; the request URL is set in the Slack app"
 			}
 			return key + " checks webhook auth, not a signed URL"
 		},

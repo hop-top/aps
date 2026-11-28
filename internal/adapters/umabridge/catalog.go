@@ -74,6 +74,9 @@ type entry struct {
 	// metadata and the attachments it describes without staging bytes. It
 	// does no I/O.
 	normalize func(*model.Message, *msgtypes.NormalizedMessage)
+	// refuse, when set, names the reason a received message is not handled
+	// at all (an automated sender); it runs before the service policy.
+	refuse func(*model.Message) string
 	// noRedirect marks an adapter that sends a credential to a URL the
 	// operator configured: its HTTP client must never follow a redirect.
 	noRedirect bool
@@ -187,6 +190,7 @@ var catalogue = map[string]entry{
 	core.UmaAdapterHTTPMail: httpMailEntry,
 	core.UmaAdapterTeams:    teamsEntry,
 	core.UmaAdapterTelegram: telegramEntry,
+	"slack.chat":            slackEntry,
 }
 
 func requireBinding(binding func(string) (string, bool), name string) (string, error) {

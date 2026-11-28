@@ -109,6 +109,11 @@ func (p *provider) NormalizeIngress(ctx context.Context, _ msgtypes.NativeIngres
 	if p.entry.normalize != nil {
 		p.entry.normalize(m, msg)
 	}
+	if p.entry.refuse != nil {
+		if reason := p.entry.refuse(m); reason != "" {
+			return nil, msgtypes.ErrSenderNotAllowed(p.service, reason) //nolint:wrapcheck // typed refusal the runtime classifies
+		}
+	}
 	// Policy first: a refused sender's media is never copied out of the
 	// engine.
 	if p.validate != nil {
