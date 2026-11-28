@@ -705,6 +705,8 @@ hop.top/uma/adapter/chat/teams v0.1.0-alpha.0 h1:nMvi1AElfYAcggcVJ1OoviZ+HR1fY1q
 hop.top/uma/adapter/chat/teams v0.1.0-alpha.0/go.mod h1:1ku7N5bm+sLclYTwNaMP+Ukva2R2BwAtwWNoMV+fEAY=
 hop.top/uma/adapter/chat/telegram v0.1.0-alpha.0 h1:fZgyQxM108ujWPrsUjb/6Il+X5DYzUG+81cmFQ5YUZc=
 hop.top/uma/adapter/chat/telegram v0.1.0-alpha.0/go.mod h1:U42yeLMKyvm2tZyfIPD+GoEbSBsGfhOsE/okMUj66bo=
+hop.top/uma/adapter/chat/slack v0.1.0-alpha.0 h1:RnBDEvg8gQ7rvu/nS2D8LPtl9bHpMEK32jvgh8SN0Jc=
+hop.top/uma/adapter/chat/slack v0.1.0-alpha.0/go.mod h1:8mqdHb5Thgj79QxDOWREu0ahlXuvVs6Ox2wA5xyEHqs=
 hop.top/uma/adapter/mail v0.1.0-alpha.0 h1:/kZBkO914IIgvlDUmbHR/kc4oFYZU7pO0dtt3cVKA7E=
 hop.top/uma/adapter/mail v0.1.0-alpha.0/go.mod h1:tbJ7w3jpRYV72ae+NI4ego2OstNMEtUbrVD6gfkIMT4=
 hop.top/uma/adapter/messaging/meta v0.1.0-alpha.0 h1:M19hEH24G1xzutQHwS+tFgV9EY9EdH7/a6dygy+eTAA=

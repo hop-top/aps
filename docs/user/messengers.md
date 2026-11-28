@@ -302,6 +302,7 @@ work as for any message service. `--uma-adapter` picks the uma adapter:
 | `microsoft.teams` | Microsoft Teams bot | `--option tenant_id`, `--option service_url` | `TEAMS_APP_ID`; `TEAMS_APP_PASSWORD`, or `TEAMS_APP_CERTIFICATE` with `TEAMS_APP_PRIVATE_KEY` |
 | `relay.messages` | Your own SMS or WhatsApp gateway | `--option medium=sms` or `whatsapp`, `--from`, `--option callback_url` (unless `--reply none`), webhook auth | The webhook secret's binding, `RELAY_CALLBACK_TOKEN` |
 | `http.mail` | Your own email relay, receive only | `--option recipients`, webhook auth | The webhook secret's binding |
+| `slack.chat` | Slack workspace chat, Events API | `--option team_id`, `--bot-user-id` | `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET` |
 
 ```bash
 aps service add sms-uma \
@@ -435,6 +436,64 @@ at `/services/<service-id>/webhook`, with the provider webhook received by the
 uma engine. `aps service test --probe` does not apply: it has no synthetic
 payload for a uma service and says so. Check the route with a real signed
 event, or Meta's `GET` verification with `curl`.
+
+#### Slack workspace chat (`slack.chat`)
+
+`slack.chat` hosts one Slack app install on the Events API. `--type slack`
+stays the default; this is opt-in per service.
+
+```bash
+aps service add team-chat-uma \
+  --type uma \
+  --uma-adapter slack.chat \
+  --profile assistant \
+  --option team_id=T0123ABCD \
+  --bot-user-id U0BOT0001 \
+  --require-bot-mention \
+  --allowed-channel C01ABC2DEF \
+  --default-action triage \
+  --reply text \
+  --env SLACK_BOT_TOKEN=secret:SLACK_BOT_TOKEN \
+  --env SLACK_SIGNING_SECRET=secret:SLACK_SIGNING_SECRET
+```
+
+- **Request URL.** Set the app's Events API request URL to
+  `https://<host>/services/<service-id>/webhook`. Subscribe the bot to
+  `message.channels`, `message.groups`, `message.im`, `message.mpim` and
+  `app_mention`, with the matching `*:history` scopes; `chat:write` sends the
+  reply.
+- **Verification.** uma verifies `X-Slack-Signature` (v0 HMAC-SHA256 of the
+  version, `X-Slack-Request-Timestamp` and the raw body) with
+  `SLACK_SIGNING_SECRET`, in constant time, before it reads anything else. A
+  missing, wrong or stale signature (more than five minutes from now, either
+  way) answers `401` and never reaches routing, the action or the URL
+  verification: an unsigned `url_verification` gets no challenge back. A
+  signed one is answered with the challenge as plain text.
+- **Workspace and bot user.** `--option team_id` and `--bot-user-id` are
+  required (`T...` and `U...` IDs; `auth.test` shows both). Events of another
+  workspace are acknowledged and dropped. `--option app_id` (`A...`)
+  optionally restricts events to one app.
+- **Mentions.** `--require-bot-mention` reports a channel message only when it
+  mentions the bot; direct messages always pass. A message and the
+  `app_mention` Slack sends for it are one event. A leading `<@bot>` is
+  stripped from the text the action sees. The bot's own messages are never
+  reported; a message of another bot is refused and logged, as natively.
+- **Replies** are `chat.postMessage` calls, sent asynchronously, in the
+  thread of the message they answer: a top-level message starts a thread, a
+  thread reply stays in its thread. Text only. A reply's attachments are
+  not sent (the native provider dropped them too); a reply with no text is an
+  error.
+- **Files.** A message that has files and no text reaches the action with one
+  attachment per file (type, MIME type, size; no URL, uma does not fetch
+  them). The files of a message that also has text are not reported.
+- **Not hosted.** Socket Mode (`--receive` must be `webhook`), modals,
+  interactions, slash commands, edits, deletions and reactions. Slack still
+  gets its `200` for an interaction or slash command, uma records it, and no
+  action runs.
+- **Flags that do nothing:** `--dedup-ttl` (uma drops a redelivered event by
+  its event id), `--signing-secret-env` (bind `SLACK_SIGNING_SECRET`),
+  `--from`, `--webhook-url`. `--allowed-channel` and `--allowed-number` (a
+  Slack user ID) apply to the normalized message as on any service.
 
 #### Generic relays and the email relay
 
