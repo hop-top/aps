@@ -348,3 +348,23 @@ func TestMicrosoftChannelMailboxAndDestination(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "support@example.com", dest)
 }
+
+// An out-of-office reply read from Graph runs no action, as on every mail
+// adapter: answering one starts a mail loop. A person's mail still runs.
+func TestMicrosoftAutomatedMailRunsNoAction(t *testing.T) {
+	graph, token := newFakeOutlook(t), microsoftToken(t)
+	h := newMicrosoftHarness(t, graph, token, microsoftService())
+	stop := h.receive(t)
+	defer func() { _ = stop() }()
+	waitFor(t, "first delta round", func() bool {
+		paths, _ := graph.requests()
+		return contains(paths, "GET /me/mailFolders/inbox/messages/delta")
+	})
+	graph.add("AAMk-auto", rfc822{from: mailPeer, to: mailBox, subject: "Out of office", body: "away", messageID: "<auto@example.com>", autoSubmitted: "auto-replied"})
+	graph.add("AAMk-person", rfc822{from: mailPeer, to: mailBox, subject: "Real", body: "a person", messageID: "<person@example.com>"})
+
+	waitFor(t, "the person's mail", func() bool { return len(h.exec.calls()) == 1 })
+	assert.Equal(t, "a person", h.exec.calls()[0].Message.Text)
+	time.Sleep(200 * time.Millisecond)
+	assert.Len(t, h.exec.calls(), 1, "the auto-reply runs nothing")
+}

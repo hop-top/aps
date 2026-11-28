@@ -46,7 +46,7 @@ require (
 	hop.top/uma/adapter/chat/telegram v0.1.0-alpha.0
 	hop.top/uma/adapter/mail v0.1.0-alpha.0
 	hop.top/uma/adapter/mail/google v0.1.0-alpha.0
-	hop.top/uma/adapter/mail/microsoft v0.1.0-alpha.0
+	hop.top/uma/adapter/mail/microsoft v0.1.0-alpha.1
 	hop.top/uma/adapter/messaging/meta v0.1.0-alpha.0
 	hop.top/uma/adapter/messaging/twilio v0.1.0-alpha.0
 	hop.top/xrr v0.1.0-alpha.5
