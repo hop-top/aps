@@ -678,8 +678,8 @@ hop.top/uma/adapter/mail v0.1.0-alpha.0 h1:/kZBkO914IIgvlDUmbHR/kc4oFYZU7pO0dtt3
 hop.top/uma/adapter/mail v0.1.0-alpha.0/go.mod h1:tbJ7w3jpRYV72ae+NI4ego2OstNMEtUbrVD6gfkIMT4=
 hop.top/uma/adapter/mail/google v0.1.0-alpha.0 h1:YffiVC5kmaRcH7//aIkRHhSjpfWBdqyprt8Mf7GLS4s=
 hop.top/uma/adapter/mail/google v0.1.0-alpha.0/go.mod h1:Ya86hOsb9eTpFsBu+mJ/tSIno5OjXG+3ydrd9grloOw=
-hop.top/uma/adapter/mail/microsoft v0.1.0-alpha.0 h1:f4Az9rAGRFZAO2BczB7fDJQuZbN0tEu1bDzqwHI5Y4s=
-hop.top/uma/adapter/mail/microsoft v0.1.0-alpha.0/go.mod h1:oxOjasxql02mG6rSWcW0SALqknPDLUKT9C8HhvuKTp4=
+hop.top/uma/adapter/mail/microsoft v0.1.0-alpha.1 h1:bA/ObBrAd/gHtrzvhZDusse5lPNF6oZqETVLPooNqq4=
+hop.top/uma/adapter/mail/microsoft v0.1.0-alpha.1/go.mod h1:T+gYMb/sChATIAQAkqCVNP7ApjRJWa4olhAxQybbFY4=
 hop.top/uma/adapter/messaging/meta v0.1.0-alpha.0 h1:M19hEH24G1xzutQHwS+tFgV9EY9EdH7/a6dygy+eTAA=
 hop.top/uma/adapter/messaging/meta v0.1.0-alpha.0/go.mod h1:coNJ8UmySBpZlJFSG4wVVXSoeUCEW90XNecsIMjvIGc=
 hop.top/uma/adapter/messaging/twilio v0.1.0-alpha.0 h1:m0kLZcY/PnL0QwNlIu7V+NxXqYqm6XWCO0e95MNykRU=
