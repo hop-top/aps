@@ -52,6 +52,10 @@ type umaMounts struct {
 	bridges map[string]*umaInstance
 	// receivers are the services `aps serve` runs a receiver for.
 	receivers map[string]struct{}
+	// pushHooks are the webhooks of the receiving services that take the
+	// provider's push notifications, one per service: the handler of the bridge
+	// the receiver runs, so a notification wakes that receiver.
+	pushHooks map[string]http.Handler
 }
 
 // umaInstance is one running bridge.
@@ -72,6 +76,7 @@ func newUmaMounts(router *MessageRouter, options umabridge.Options) *umaMounts {
 		cancel:    cancel,
 		bridges:   map[string]*umaInstance{},
 		receivers: map[string]struct{}{},
+		pushHooks: map[string]http.Handler{},
 	}
 }
 
@@ -81,6 +86,17 @@ func newUmaMounts(router *MessageRouter, options umabridge.Options) *umaMounts {
 // aps's own policy (allowlists, routing, reply policy) applies to the
 // message the bridge normalizes.
 func (m *umaMounts) serve(w http.ResponseWriter, r *http.Request, service *core.ServiceConfig) {
+	if core.UmaServesWebhook(service) {
+		// The provider pushes to the receiver's own bridge, which verifies the
+		// push; until that receiver runs, the provider retries.
+		hook := m.pushHook(service.ID)
+		if hook == nil {
+			writeError(w, http.StatusServiceUnavailable, fmt.Sprintf("uma service %q is not available", service.ID))
+			return
+		}
+		hook.ServeHTTP(w, r)
+		return
+	}
 	if core.UmaReceiverService(service) {
 		// The provider is read by a receiver, never called: whatever posts
 		// here is not the provider, and nothing authenticates it.
@@ -94,6 +110,26 @@ func (m *umaMounts) serve(w http.ResponseWriter, r *http.Request, service *core.
 		return
 	}
 	webhook.ServeHTTP(w, r)
+}
+
+// pushHook is the push webhook of the service's running receiver, nil when
+// none runs.
+func (m *umaMounts) pushHook(serviceID string) http.Handler {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.pushHooks[serviceID]
+}
+
+// setPushHook records the push webhook of a service's receiver bridge; a nil
+// handler clears it.
+func (m *umaMounts) setPushHook(serviceID string, hook http.Handler) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if hook == nil {
+		delete(m.pushHooks, serviceID)
+		return
+	}
+	m.pushHooks[serviceID] = hook
 }
 
 // webhook returns the provider webhook of the service's bridge, building or

@@ -156,7 +156,14 @@ func (m *umaMounts) superviseReceiver(ctx context.Context, service *core.Service
 			}
 			continue
 		}
-		if !m.runReceiver(ctx, service, bridge, &bo, fail) {
+		if core.UmaServesWebhook(service) {
+			// The webhook route answers through this bridge's engine, whose
+			// receiver a push notification wakes.
+			m.setPushHook(service.ID, bridge.Webhook())
+		}
+		again := m.runReceiver(ctx, service, bridge, &bo, fail)
+		m.setPushHook(service.ID, nil)
+		if !again {
 			return
 		}
 	}

@@ -117,6 +117,22 @@ func UmaReceiverService(service *ServiceConfig) bool {
 	return spec.ReceivesWithoutWebhook(service.Options)
 }
 
+// PushWebhook reports whether the options turn on the provider's push
+// notifications for an adapter that receives without a webhook.
+func (s UmaAdapterSpec) PushWebhook(options map[string]string) bool {
+	return s.ReceivesWithoutWebhook(options) && s.pushWebhook != nil && s.pushWebhook(options)
+}
+
+// UmaServesWebhook reports whether a uma service that runs a receiver also
+// takes its provider's push notifications at its webhook route.
+func UmaServesWebhook(service *ServiceConfig) bool {
+	if !UmaReceiverService(service) {
+		return false
+	}
+	spec, ok := UmaAdapterSpecForService(service)
+	return ok && spec.PushWebhook(service.Options)
+}
+
 // UmaReceiveModeOf names the receive mode a uma service takes: the one its
 // options select, else its adapter's default; empty for a service that is not
 // uma-hosted.

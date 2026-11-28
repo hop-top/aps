@@ -78,6 +78,11 @@ type UmaAdapterSpec struct {
 	// defaultReceive names the mode taken when option "receive" is unset;
 	// empty is webhook.
 	defaultReceive string
+	// pushWebhook, when set, reports whether the service's options turn on
+	// provider push for a receiving adapter: its receiver still runs, and the
+	// service's webhook route is mounted for the provider's notifications
+	// next to it.
+	pushWebhook func(options map[string]string) bool
 	// platform derives Platform from the options, when the adapter serves
 	// more than one.
 	platform func(options map[string]string) string
@@ -294,6 +299,11 @@ func describeUmaServiceRuntime(service *ServiceConfig) ServiceRuntimeInfo {
 		info.Routes = nil
 		info.Metadata.Ingress = "uma engine receiver"
 		info.Metadata.ReceiveMode = mode.Name
+		if UmaServesWebhook(service) {
+			info.Receives = "receiver started by `aps serve` (" + mode.Name + ") and push at HTTP POST " + route +
+				" (uma verifies the provider's push authentication)"
+			info.Routes = []string{route}
+		}
 	} else if len(spec.receiveModes) > 0 {
 		mode, _ := spec.ReceiveModeFor(service.Options)
 		info.Metadata.ReceiveMode = mode.Name

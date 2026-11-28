@@ -85,6 +85,19 @@ func (f *fakeGmail) requests() ([]string, []string) {
 	return append([]string(nil), f.paths...), append([]string(nil), f.bearer...)
 }
 
+// count is how many requests were made with the method and path.
+func (f *fakeGmail) count(request string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, p := range f.paths {
+		if p == request {
+			n++
+		}
+	}
+	return n
+}
+
 func (f *fakeGmail) sentMessages() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()

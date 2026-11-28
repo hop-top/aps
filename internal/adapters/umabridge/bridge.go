@@ -78,6 +78,9 @@ type Bridge struct {
 	webhook http.Handler
 	// receives marks a service with no webhook: Receive runs its receiver.
 	receives bool
+	// push marks a receiving service whose provider also posts notifications
+	// to its webhook, which is mounted next to the receiver.
+	push bool
 }
 
 // New builds the engine, provisions the service's channel and inbox, opens
@@ -177,7 +180,7 @@ func New(ctx context.Context, cfg Config) (*Bridge, error) {
 	if err != nil {
 		return nil, fmt.Errorf("uma bridge: compose engine: %w", err)
 	}
-	b := &Bridge{cfg: cfg, entry: ent, engine: engine, receives: spec.ReceivesWithoutWebhook(svc.Options)}
+	b := &Bridge{cfg: cfg, entry: ent, engine: engine, receives: spec.ReceivesWithoutWebhook(svc.Options), push: spec.PushWebhook(svc.Options)}
 	if err := b.provision(ctx, svc.ID, ent, extension, destination); err != nil {
 		return nil, errors.Join(err, engine.Close(context.WithoutCancel(ctx)))
 	}
@@ -336,7 +339,7 @@ func (b *Bridge) compose(ctx context.Context) error {
 		return fmt.Errorf("uma bridge: compose bot host: %w", err)
 	}
 	b.host = h
-	if b.receives {
+	if b.receives && !b.push {
 		// A receiving service has no webhook: the provider never calls it,
 		// and nothing that does is let in.
 		b.webhook = refusedWebhook()

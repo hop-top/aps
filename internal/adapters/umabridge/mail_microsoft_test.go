@@ -38,6 +38,7 @@ type fakeOutlook struct {
 	drafts  int
 	parents []string
 	sentIDs []string
+	subs    []map[string]any
 }
 
 type graphMessage struct {
@@ -75,6 +76,26 @@ func (f *fakeOutlook) update(i int) map[string]any {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.updates[i]
+}
+
+// subscriptions are the bodies of the subscriptions the receiver created.
+func (f *fakeOutlook) subscriptions() []map[string]any {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]map[string]any(nil), f.subs...)
+}
+
+// count is how many requests were made with the method and path.
+func (f *fakeOutlook) count(request string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, p := range f.paths {
+		if p == request {
+			n++
+		}
+	}
+	return n
 }
 
 func recipient(addr string) map[string]any {
@@ -134,6 +155,13 @@ func (f *fakeOutlook) serve(w http.ResponseWriter, r *http.Request) {
 			next = f.srv.URL + "/me/mailFolders/" + folder + "/messages/delta?%24deltatoken=0"
 		}
 		reply(http.StatusOK, map[string]any{"value": items, "@odata.deltaLink": next})
+	case path == "/subscriptions" && r.Method == http.MethodPost:
+		body, _ := io.ReadAll(r.Body)
+		var sub map[string]any
+		_ = json.Unmarshal(body, &sub)
+		f.subs = append(f.subs, sub)
+		sub["id"] = "sub-" + strconv.Itoa(len(f.subs))
+		reply(http.StatusCreated, sub)
 	case strings.HasPrefix(path, "/mailFolders/"):
 		switch name := strings.TrimPrefix(path, "/mailFolders/"); name {
 		case "inbox", "archive", "deleteditems":
