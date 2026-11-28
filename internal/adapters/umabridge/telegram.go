@@ -27,9 +27,10 @@ var telegramEntry = entry{
 	address: same,
 	// A reply goes to the chat the message came from, a group included; the
 	// per-contact default would answer in the sender's private chat.
-	selection:  model.ModePerRoom,
-	normalize:  telegramMessage,
-	noRedirect: true,
+	selection:   model.ModePerRoom,
+	normalize:   telegramMessage,
+	interaction: telegramInteraction,
+	noRedirect:  true,
 }
 
 // telegramChannel builds the channel configuration. The service receives by

@@ -30,6 +30,7 @@ var (
 		model.ActionConversationRead, model.ActionInboxRead,
 		model.ActionOperationRead,
 		model.ActionAttachmentRead,
+		model.ActionInteractionRead, model.ActionInteractionRespond,
 	)
 )
 
