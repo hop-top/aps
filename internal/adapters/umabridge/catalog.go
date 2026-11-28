@@ -33,6 +33,8 @@ type Options struct {
 	// RESTTimeout bounds one provider REST call (one relay callback); zero
 	// takes the adapter's.
 	RESTTimeout time.Duration
+	// OAuth are the settings of the OAuth2 refresh of the credentials.
+	OAuth OAuthOptions
 }
 
 // factoryDeps is what a factory is built from: the test seams, the uma host
@@ -58,6 +60,9 @@ type entry struct {
 	// purposes maps a uma credential purpose to an env binding name, for a
 	// service with these options.
 	purposes func(options map[string]string) map[string]string
+	// credentialSpecs, when set, gives purposes the credential kinds beyond a
+	// static secret: a password, a client certificate, OAuth2 with refresh.
+	credentialSpecs func(options map[string]string) (map[string]credSpec, error)
 	// channel builds the channel configuration and the inbox destination
 	// (the address inbound messages arrive at) from the service options and
 	// resolved bindings.
