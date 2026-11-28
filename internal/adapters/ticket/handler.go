@@ -65,6 +65,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("service %q has type %q, not ticket", serviceID, service.Type))
 		return
 	}
+	if _, retired := core.ServiceMigrationFor(service); retired {
+		// Not served: the one answer is how to move the service. It names the
+		// command and nothing of the configuration.
+		writeError(w, http.StatusGone, core.RetiredServiceNotice())
+		return
+	}
 	if strings.ToLower(strings.TrimSpace(service.Adapter)) != adapter {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("service %q has adapter %q, not %q", serviceID, service.Adapter, adapter))
 		return

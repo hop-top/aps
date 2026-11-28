@@ -229,6 +229,35 @@ func TestAdapter_RejectsTypeAndAdapterMismatch(t *testing.T) {
 	}
 }
 
+// A ticket service of a retired adapter is answered with 410 and the command
+// that moves it, naming nothing of its configuration; no action runs.
+func TestAdapter_RetiredServiceIs410(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	saveTicketService(t, &core.ServiceConfig{
+		ID: "inbox", Type: "ticket", Adapter: "email", Profile: "support-profile",
+		Options: map[string]string{core.OptionDefaultAction: "triage"},
+	})
+	apsCore := &fakeCore{}
+	mux := newTestMux(t, apsCore)
+
+	rec := postJSON(mux, "/services/inbox/ticket/email", `{"from":"a@example.com"}`, nil)
+	if rec.Code != http.StatusGone {
+		t.Fatalf("status = %d, want 410; body=%s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "aps migrate services") {
+		t.Errorf("body lacks the command: %s", body)
+	}
+	for _, leak := range []string{"support-profile", "triage"} {
+		if strings.Contains(body, leak) {
+			t.Errorf("body carries configuration %q: %s", leak, body)
+		}
+	}
+	if len(apsCore.inputs) != 0 {
+		t.Fatalf("no action may run for a retired service; ran %d", len(apsCore.inputs))
+	}
+}
+
 func TestAdapter_GetIsMethodNotAllowed(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	mux := newTestMux(t, &fakeCore{})

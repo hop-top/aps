@@ -110,3 +110,30 @@ func TestRetiredServiceNoticeNamesNoConfiguration(t *testing.T) {
 		}
 	}
 }
+
+// Every provider retired for uma is covered by the generic handling: one
+// validation issue naming the command, and an add refusal.
+func TestRetiredServiceAdapters_AllRealPairsAreHandled(t *testing.T) {
+	want := []string{"message/discord", "message/slack", "message/teams", "message/telegram", "ticket/email"}
+	for _, pair := range want {
+		typ, adapter, _ := strings.Cut(pair, "/")
+		svc := &ServiceConfig{ID: "s", Type: typ, Adapter: adapter, Profile: "p"}
+		result := ValidateServiceConfig(svc)
+		if result.Valid || len(result.Issues) != 1 || !strings.Contains(result.Issues[0], pair+" was retired") {
+			t.Errorf("%s: validation = %+v", pair, result)
+		}
+		if refusal, ok := RetiredServiceAddRefusal(svc); !ok || !strings.Contains(refusal, MigrateServicesCommand) {
+			t.Errorf("%s: add refusal = %q, %v", pair, refusal, ok)
+		}
+	}
+	got := RetiredServiceAdapters()
+	for _, pair := range want {
+		found := false
+		for _, g := range got {
+			found = found || g == pair
+		}
+		if !found {
+			t.Errorf("RetiredServiceAdapters() = %v, lacks %s", got, pair)
+		}
+	}
+}
