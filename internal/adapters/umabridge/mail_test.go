@@ -227,3 +227,29 @@ func TestMail_ReplyIsRefusedNotSent(t *testing.T) {
 func noReply(msgtypes.ExecutionHandoff) (*msgtypes.ExecutionResult, error) {
 	return &msgtypes.ExecutionResult{Status: "success"}, nil
 }
+
+// An auto-reply posted to http.mail is accepted and recorded by uma but runs
+// no action: answering one starts a mail loop. A person's mail still runs.
+func TestMail_AutomatedMailRunsNoAction(t *testing.T) {
+	h := newBridgeHarness(t, mailService(), mailSecrets, noReply, nil)
+	message := func(id, autoSubmitted, body string) []byte {
+		lines := []string{
+			"From: Bob <bob@example.org>",
+			"To: help@example.com",
+			"Subject: Re: Invoice",
+			"Message-ID: <" + id + "@example.org>",
+		}
+		if autoSubmitted != "" {
+			lines = append(lines, "Auto-Submitted: "+autoSubmitted)
+		}
+		lines = append(lines, "Content-Type: text/plain; charset=utf-8", "", body, "")
+		return []byte(strings.Join(lines, "\r\n"))
+	}
+	require.Equal(t, http.StatusOK, h.mailStatus(t, "message/rfc822", mailToken, message("auto", "auto-replied", "I am away")))
+	require.Equal(t, http.StatusOK, h.mailStatus(t, "message/rfc822", mailToken, message("person", "no", "a person")))
+
+	waitFor(t, "the person's mail", func() bool { return len(h.exec.calls()) == 1 })
+	assert.Equal(t, "a person", h.exec.calls()[0].Message.Text)
+	time.Sleep(200 * time.Millisecond)
+	assert.Len(t, h.exec.calls(), 1, "the auto-reply runs nothing")
+}

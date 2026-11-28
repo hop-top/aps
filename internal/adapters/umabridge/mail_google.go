@@ -25,6 +25,8 @@ import (
 // is no webhook to mount. Replies are sent through users.messages.send.
 var googleEntry = entry{
 	typeKey: model.TypeGoogleMail,
+	// Auto-replies and bounces never run the action (mail loops).
+	refuse: refuseAutomatedMail,
 	factory: func(d factoryDeps) adapter.Factory {
 		return google.NewFactory(google.Options{Endpoint: d.opts.Mail.GmailEndpoint, CertsURL: d.opts.Mail.GoogleCertsURL})
 	},
