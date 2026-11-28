@@ -95,7 +95,8 @@ func defaultBackoff(failures int) time.Duration {
 	return min(d, 5*time.Minute)
 }
 
-// oauthRuntime holds the in-memory OAuth2 state of one service, per purpose.
+// oauthRuntime holds the in-memory OAuth2 state of one service, per refresh
+// token binding.
 type oauthRuntime struct {
 	clock ports.Clock
 	opts  OAuthOptions
@@ -219,7 +220,9 @@ type tokenInputs struct {
 // token returns a usable access token, refreshing it when the cache is empty,
 // near expiry or invalidated, one refresh at a time.
 func (rt *oauthRuntime) token(ctx context.Context, c *credentials, req ports.CredentialRequest, spec *oauthSpec, in tokenInputs) (string, time.Time, error) {
-	st := rt.state(req.Purpose)
+	// Purposes that share a refresh token binding (IMAP retrieval and SMTP
+	// submission of one account) share its state: one token, refreshed once.
+	st := rt.state(spec.RefreshToken)
 	seen := st.gen.Load()
 	st.mu.Lock()
 	defer st.mu.Unlock()

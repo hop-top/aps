@@ -24,16 +24,15 @@ cog.out(subprocess.check_output(
 | WhatsApp | `whatsapp` | `--allowed-number`, `--phone-number-id` | Cloud API JSON or Twilio-style form/JSON | Cloud `X-Hub-Signature-256`; Twilio signature when provider is `twilio` |
 <!-- [[[end]]] -->
 
-The `email` alias resolves to the ticket adapter; the email *message* adapter
-has no alias and is always addressed in canonical form (see
-[Email](#email)). Ticket and work-item platforms use ticket services instead.
+The email *message* adapter has no alias and is always addressed in canonical
+form (see [Email](#email)). Ticket and work-item platforms use ticket services
+instead.
 They mount at `/services/<id>/ticket/<adapter>`, reuse the generic service
 request auth (`auth_token_env`, `signature_secret_env`, ...), and gate senders
 with `allowed_senders`; see [Ticket services](user/tickets.md).
 
 | Alias | Canonical service | Inbound payload |
 | --- | --- | --- |
-| `email` | `type: ticket`, `adapter: email` | flat email JSON from a relay or poller |
 | `github` | `type: ticket`, `adapter: github` | route mounted; payloads not normalized yet |
 | `gitlab` | `type: ticket`, `adapter: gitlab` | GitLab issue/MR/note webhook JSON |
 | `jira` | `type: ticket`, `adapter: jira` | Jira issue/comment webhook JSON |
@@ -453,9 +452,13 @@ Controls and limits:
 
 ### Email
 
-APS does not poll a mailbox itself. An email bridge (IMAP poller, MTA hook,
-or inbound-parse webhook) POSTs one JSON object per message to the service
-URL:
+The email message adapter does not poll a mailbox itself. An email bridge (IMAP
+poller, MTA hook, or inbound-parse webhook) POSTs one JSON object per message
+to the service URL. To have `aps serve` read an IMAP, Gmail or Microsoft 365
+mailbox, or accept mail on an SMTP listener, host it through uma:
+[Mail through uma](user/uma-mail.md).
+
+The bridge's JSON:
 
 ```json
 {"from": "alice@example.com", "to": "inbox@example.com", "subject": "Quote", "body": "..."}

@@ -18,7 +18,8 @@ Quick navigation to all APS documentation.
 - [**Telegram Setup**](user/uma-telegram.md) — Host a Telegram bot through uma, webhook or polling
 - [**Discord Setup**](DISCORD_SETUP.md) — 5 min setup, rich features, community use
 - [**Messenger Quick Reference**](MESSENGER_SETUP_QUICK_REF.md) — One-liners and troubleshooting for all platforms
-- [**Ticket Services**](user/tickets.md) — Email, Jira, Linear, GitLab inbound routes: auth, payloads, sender routing
+- [**Ticket Services**](user/tickets.md) — Jira, Linear, GitLab inbound routes: auth, payloads, sender routing
+- [**Mail Through uma**](user/uma-mail.md) — IMAP, SMTP listener, Gmail and Microsoft 365 mailboxes under `aps serve`
 - [**Message Services**](user/messengers.md) — Service setup, routes, testing, conversation history
 - [**Move SMS and WhatsApp to uma**](user/uma-migration.md) — Opt-in migration of native services, verify, rollback
 

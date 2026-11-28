@@ -23,7 +23,8 @@ Welcome to the APS (Adaptive Platform System) User Documentation. This section c
 *   **Profile Schema**: Reference for `profile.yaml`.
 *   **[Messenger Integration](messengers.md)**: Setup guides for Telegram, Discord, Slack, SMS, and WhatsApp message services.
 *   **[Move SMS and WhatsApp to uma](uma-migration.md)**: Per-transport before/after, behaviour changes, verify and rollback.
-*   **[Ticket Services](tickets.md)**: Email, Jira, Linear, and GitLab ticket services: route, auth, payloads, sender routing.
+*   **[Mail Through uma](uma-mail.md)**: IMAP, SMTP listener, Gmail and Microsoft 365 mailboxes under `aps serve`: options, credentials, threading.
+*   **[Ticket Services](tickets.md)**: Jira, Linear, and GitLab ticket services: route, auth, payloads, sender routing.
 
 ---
 

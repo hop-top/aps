@@ -184,7 +184,7 @@ func TestBuildServerHandler_TicketServiceWebhookMounted(t *testing.T) {
 	service := &core.ServiceConfig{
 		ID:      "support-inbox",
 		Type:    "ticket",
-		Adapter: "email",
+		Adapter: "jira",
 		Profile: "inbox",
 		Options: map[string]string{
 			"default_action": "triage",
@@ -196,15 +196,17 @@ func TestBuildServerHandler_TicketServiceWebhookMounted(t *testing.T) {
 	handler := newTestHandler(t, "")
 
 	path := core.ServiceWebhookPath(service)
-	if path != "/services/support-inbox/ticket/email" {
+	if path != "/services/support-inbox/ticket/jira" {
 		t.Fatalf("ServiceWebhookPath = %q", path)
 	}
 	body := `{
-		"message_id": "<abc@example.com>",
-		"from": "alice@example.com",
-		"to": "support@example.com",
-		"subject": "Cannot log in",
-		"body": "Password reset link never arrives."
+		"webhookEvent": "jira:issue_created",
+		"issue": {"key": "SUP-1", "fields": {
+			"summary": "Cannot log in",
+			"description": "Password reset link never arrives.",
+			"project": {"key": "SUP"}
+		}},
+		"user": {"accountId": "a1", "displayName": "Alice", "emailAddress": "alice@example.com"}
 	}`
 	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")

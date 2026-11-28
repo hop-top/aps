@@ -49,7 +49,7 @@ var platformMeta = []PlatformMeta{
 		Ingress:        "Bridge-posted `{from,to,subject,body}` JSON",
 		Signature:      "Generic webhook auth (`auth_scheme` bearer/token/hmac-sha256/ed25519)",
 		Support:        "JSON relay route through `aps serve`",
-		Notes:          "The `email` alias resolves to the ticket adapter; the email message adapter has no alias and is addressed as `--type message --adapter email`.",
+		Notes:          "The email message adapter has no alias and is addressed as `--type message --adapter email`.",
 	},
 	{
 		Platform:       PlatformSMS,

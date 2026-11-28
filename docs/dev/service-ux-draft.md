@@ -76,7 +76,7 @@ The service identifier is not the service type or adapter name. Users choose ide
 | Another agent sends a task | `a2a` | A2A JSON-RPC | A2A server |
 | Editor or client controls a profile session | `client` | `acp` | ACP |
 | Chat-like platform messages a profile | `message` | `telegram`, `slack`, `discord`, `sms`, `whatsapp` | Messenger adapters |
-| Work-item or inbox item reaches a profile | `ticket` | `email`, `github`, `gitlab`, `jira`, `linear` | Ticket/message adapters |
+| Work-item or inbox item reaches a profile | `ticket` | `github`, `gitlab`, `jira`, `linear` | Ticket/message adapters |
 | Internal tool event is observed | `events` | bus topics | `aps listen` |
 | Mobile app pairs to a profile | `mobile` | APS mobile | Mobile adapter pairing server |
 | Voice channel reaches a profile | `voice` | `web`, `tui`, `telegram`, `twilio` | Voice adapters |
@@ -96,7 +96,6 @@ Examples:
 | `--type sms` | `type: message`, `adapter: sms` |
 | `--type whatsapp` | `type: message`, `adapter: whatsapp` |
 | `--type ticket --adapter github` | `type: ticket`, `adapter: github` |
-| `--type email` | `type: ticket`, `adapter: email` |
 | `--type github` | `type: ticket`, `adapter: github` |
 | `--type gitlab` | `type: ticket`, `adapter: gitlab` |
 | `--type jira` | `type: ticket`, `adapter: jira` |
@@ -508,7 +507,7 @@ Adapter aliases resolve through kit aliasing:
 
 ```text
 telegram, slack, discord, sms, whatsapp -> type: message
-email, github, gitlab, jira, linear -> type: ticket
+github, gitlab, jira, linear -> type: ticket
 ```
 
 Route/test expectations:

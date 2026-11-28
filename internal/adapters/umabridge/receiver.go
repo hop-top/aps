@@ -23,6 +23,9 @@ func (b *Bridge) Receives() bool { return b.receives }
 // ingressMode is how the service's events reach the bridge.
 func (b *Bridge) ingressMode() msgtypes.IngressMode {
 	if b.receives {
+		if b.entry.ingress != "" {
+			return b.entry.ingress
+		}
 		return msgtypes.IngressModePolling
 	}
 	return msgtypes.IngressModeWebhook

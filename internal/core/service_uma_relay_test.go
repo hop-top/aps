@@ -73,7 +73,7 @@ func issuesOf(svc *ServiceConfig) string {
 }
 
 func TestUmaAdapterCatalogue_HostsRelayAndMail(t *testing.T) {
-	assert.Equal(t, []string{"discord.chat", "http.mail", "meta.whatsapp", "microsoft.teams", "relay.messages", "slack.chat", "telegram.messages", "twilio.sms", "twilio.whatsapp"}, UmaAdapterCatalogue())
+	assert.Equal(t, []string{"discord.chat", "google.mail", "http.mail", "imap.mail", "meta.whatsapp", "microsoft.mail", "microsoft.teams", "relay.messages", "slack.chat", "smtp.mail", "telegram.messages", "twilio.sms", "twilio.whatsapp"}, UmaAdapterCatalogue())
 	relay, ok := UmaAdapterSpecFor(UmaAdapterRelay)
 	require.True(t, ok)
 	assert.Equal(t, "sms", relay.PlatformFor(map[string]string{OptionMedium: "sms"}))

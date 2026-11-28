@@ -10,14 +10,10 @@ const (
 	AdapterJira   = "jira"
 	AdapterLinear = "linear"
 	AdapterGitLab = "gitlab"
-	AdapterEmail  = "email"
 
 	TicketKindIssue        = "issue"
 	TicketKindComment      = "comment"
 	TicketKindMergeRequest = "merge_request"
-	// TicketKindEmail is the thread type of email tickets: the mailbox is the
-	// channel, the thread root Message-ID is the thread.
-	TicketKindEmail = "email"
 
 	// ServiceType is the persisted service type ticket adapters serve.
 	ServiceType = "ticket"
@@ -50,7 +46,7 @@ type AdapterDefinition struct {
 }
 
 // NormalizedTicket is the common ticket/work-item shape used by Jira, Linear,
-// GitLab, and email before routing to a profile action. It is also the JSON
+// and GitLab before routing to a profile action. It is also the JSON
 // document a routed action reads on stdin (see ActionPayload).
 type NormalizedTicket struct {
 	ID          string         `json:"id"`
@@ -163,16 +159,6 @@ var replyBehaviors = []string{"comment", "status", "auto", "none"} //nolint:goco
 
 //nolint:goconst // option catalogue; literals are the data
 var adapterDefinitions = map[string]AdapterDefinition{
-	AdapterEmail: {
-		Name:           AdapterEmail,
-		Options:        []string{optionDefaultAction, "reply", "allowed_senders", "auth_token_env", "signature_secret_env"},
-		Receives:       "inbound email events posted by a mail relay or poller",
-		Executes:       "routed profile action with normalized email payload",
-		Replies:        "reply body when reply=comment or auto; status metadata when reply=status",
-		RouteKeys:      []string{"mailbox", "thread"},
-		ReplyBehaviors: replyBehaviors,
-		Maturity:       maturityComponent,
-	},
 	AdapterJira: {
 		Name:           AdapterJira,
 		Options:        []string{"env:JIRA_TOKEN", "site", "project", "jql", optionDefaultAction, "reply"},

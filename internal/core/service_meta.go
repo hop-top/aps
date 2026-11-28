@@ -20,10 +20,6 @@ type TicketAdapterDocMeta struct {
 
 //nolint:goconst // adapter catalogue; literals are the data
 var ticketAdapterDocMeta = map[string]TicketAdapterDocMeta{
-	"email": {
-		Inbound:  "flat email JSON from a relay or poller",
-		Maturity: "ready",
-	},
 	"github": {
 		Inbound:  "route mounted; payloads rejected until a normalizer lands",
 		Maturity: "component",
@@ -45,9 +41,7 @@ var ticketAdapterDocMeta = map[string]TicketAdapterDocMeta{
 // ticketAliasDocNotes holds the note appended to a ticket alias row in the
 // quick-ref alias table. Aliases that deliberately carry no note are listed
 // in ticketAliasNoDocNote.
-var ticketAliasDocNotes = map[string]string{
-	"email": "(mounted at `/services/<id>/ticket/email`; see [tickets](user/tickets.md))",
-}
+var ticketAliasDocNotes = map[string]string{}
 
 // ticketAliasNoDocNote is the explicit allowlist of ticket aliases that
 // deliberately carry no quick-ref note.

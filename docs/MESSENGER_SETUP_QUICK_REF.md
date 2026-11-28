@@ -78,7 +78,6 @@ cog.out(subprocess.check_output(
 ]]] -->
 | Alias | Canonical config |
 | --- | --- |
-| `email` | `type: ticket`, `adapter: email` (mounted at `/services/<id>/ticket/email`; see [tickets](user/tickets.md)) |
 | `github` | `type: ticket`, `adapter: github` |
 | `gitlab` | `type: ticket`, `adapter: gitlab` |
 | `jira` | `type: ticket`, `adapter: jira` |

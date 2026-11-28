@@ -435,7 +435,7 @@ func TestUmaRoute_NativeServicesKeepTheirMethodRefusals(t *testing.T) {
 
 func TestUmaRoute_PostToUnknownOrWrongTypeKeepsItsErrors(t *testing.T) {
 	r := newUmaRoutes(t)
-	require.NoError(t, core.SaveService(&core.ServiceConfig{ID: "a-ticket", Type: "ticket", Adapter: "email", Profile: "assistant"}))
+	require.NoError(t, core.SaveService(&core.ServiceConfig{ID: "a-ticket", Type: "ticket", Adapter: "jira", Profile: "assistant"}))
 
 	for id, want := range map[string]int{"nope": http.StatusNotFound, "a-ticket": http.StatusBadRequest} {
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/services/"+id+"/webhook", strings.NewReader("{}"))
