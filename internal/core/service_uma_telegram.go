@@ -10,7 +10,7 @@ import (
 const UmaAdapterTelegram = "telegram.messages"
 
 // Env bindings of a telegram.messages service. The bot token keeps the name
-// the aps-native Telegram provider reads. uma refuses every webhook request
+// the retired Telegram provider read. uma refuses every webhook request
 // without a secret token, so that secret is a binding too.
 const (
 	EnvTelegramBotToken      = "TELEGRAM_BOT_TOKEN" //nolint:gosec // binding name, not a credential

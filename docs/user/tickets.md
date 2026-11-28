@@ -32,7 +32,8 @@ cog.out(subprocess.check_output(
 
 There is no service-less catch-all: a POST to a ticket route whose service
 does not exist is `404`, a service of another type is `400`, and an adapter
-that does not match the persisted service is `400`.
+that does not match the persisted service is `400`. A service of the retired
+`email` adapter answers `410`; `aps migrate services` moves it to `http.mail`.
 
 ## Create A Ticket Service
 

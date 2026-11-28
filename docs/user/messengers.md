@@ -18,7 +18,7 @@ cog.out(subprocess.check_output(
 | `whatsapp` | WhatsApp phone number ID or receiving number (e.g., 123456789012345) | WhatsApp Cloud API or Twilio | JSON webhook/relay route through `aps serve` |
 <!-- [[[end]]] -->
 
-`github`, `gitlab`, `jira`, `linear`, and `email` are ticket service aliases,
+`github`, `gitlab`, `jira`, and `linear` are ticket service aliases,
 not message aliases; they mount at `/services/<id>/ticket/<adapter>` — see
 [Ticket services](tickets.md). The email message adapter is addressed in
 canonical form.

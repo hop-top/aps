@@ -361,8 +361,8 @@ const (
 		"(set --reply none)"
 )
 
-// adviceTelegramSecret is the advice for the native Telegram webhook secret
-// options: a telegram.messages service reads the secret from a binding.
+// adviceTelegramSecret is the advice for the webhook secret options of the
+// retired Telegram provider: a telegram.messages service reads the secret from a binding.
 func adviceTelegramSecret(adapterKey string) string {
 	if adapterKey == UmaAdapterTelegram {
 		return "bind the webhook secret token with --env " + EnvTelegramWebhookSecret + "=secret:NAME"
@@ -446,7 +446,8 @@ func onlyFor(option, adapterKey, advice string) umaIgnoredRule {
 	}
 }
 
-// adviceTeamsAppID is the advice for the native app id options.
+// adviceTeamsAppID is the advice for the app id options of the retired Teams
+// provider.
 const adviceTeamsAppID = "bind the app id with --env " + EnvTeamsAppID + "=secret:NAME"
 
 // onlyForAny is a rule for an option several adapters read.
@@ -474,8 +475,8 @@ func tenantReader(key string) bool {
 	return false
 }
 
-// teamsRule is a rule for a native Teams option a microsoft.teams service does
-// not read.
+// teamsRule is a rule for an option of the retired Teams provider that a
+// microsoft.teams service does not read.
 func teamsRule(option, advice string) umaIgnoredRule {
 	return umaIgnoredRule{
 		option:  option,

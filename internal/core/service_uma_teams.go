@@ -10,7 +10,7 @@ import (
 const UmaAdapterTeams = "microsoft.teams"
 
 // Env bindings of a microsoft.teams service. The app id and password keep the
-// names the aps-native Teams provider reads; the certificate pair is the
+// names the retired Teams provider read; the certificate pair is the
 // alternative to the password that uma's Bot Connector token source accepts.
 const (
 	EnvTeamsAppID       = "TEAMS_APP_ID"
