@@ -14,6 +14,7 @@ import (
 	twhatsapp "hop.top/uma/adapter/messaging/twilio/whatsapp"
 	"hop.top/uma/adapter/web/webhookauth"
 	"hop.top/uma/model"
+	"hop.top/uma/ports"
 )
 
 // Options are host-side settings of the provider factories. They are test
@@ -24,6 +25,11 @@ type Options struct {
 	TwilioBaseURL string
 	// GraphBaseURL overrides the Graph API origin.
 	GraphBaseURL string
+	// TeamsAuthority overrides the Microsoft Entra origin the Bot Connector
+	// token is requested from, and TeamsMetadataURL the Bot Framework OpenID
+	// metadata that names the keys inbound tokens are checked against.
+	TeamsAuthority   string
+	TeamsMetadataURL string
 	// RESTTimeout bounds one provider REST call (one relay callback); zero
 	// takes the adapter's.
 	RESTTimeout time.Duration
@@ -36,6 +42,10 @@ type factoryDeps struct {
 	opts   Options
 	host   core.UmaHostConfig
 	replay webhookauth.ReplayStore
+	// creds and http are the engine's credentials and HTTP client, for an
+	// adapter whose host mints its own tokens.
+	creds *credentials
+	http  ports.HTTPClient
 }
 
 // entry is one uma adapter the bridge can host: how to build its factory,
@@ -67,6 +77,9 @@ type entry struct {
 	// noRedirect marks an adapter that sends a credential to a URL the
 	// operator configured: its HTTP client must never follow a redirect.
 	noRedirect bool
+	// selection is how the inbox groups conversations; nil is one per
+	// contact.
+	selection func() model.Selection
 	// webhookPurpose is the credential purpose of the generic webhook
 	// authentication the adapter verifies; empty for a provider signature.
 	webhookPurpose string
@@ -172,6 +185,7 @@ var catalogue = map[string]entry{
 	},
 	core.UmaAdapterRelay:    relayEntry,
 	core.UmaAdapterHTTPMail: httpMailEntry,
+	core.UmaAdapterTeams:    teamsEntry,
 }
 
 func requireBinding(binding func(string) (string, bool), name string) (string, error) {

@@ -299,6 +299,7 @@ work as for any message service. `--uma-adapter` picks the uma adapter:
 | `twilio.sms` | Twilio SMS and MMS | `--from`, `--webhook-url` | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` |
 | `twilio.whatsapp` | Twilio WhatsApp | `--from` (no `whatsapp:` prefix), `--webhook-url` | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` |
 | `meta.whatsapp` | WhatsApp Cloud API | `--phone-number-id` | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_APP_SECRET`; `WHATSAPP_VERIFY_TOKEN` for webhook verification |
+| `microsoft.teams` | Microsoft Teams bot | `--option tenant_id`, `--option service_url` | `TEAMS_APP_ID`; `TEAMS_APP_PASSWORD`, or `TEAMS_APP_CERTIFICATE` with `TEAMS_APP_PRIVATE_KEY` |
 | `relay.messages` | Your own SMS or WhatsApp gateway | `--option medium=sms` or `whatsapp`, `--from`, `--option callback_url` (unless `--reply none`), webhook auth | The webhook secret's binding, `RELAY_CALLBACK_TOKEN` |
 | `http.mail` | Your own email relay, receive only | `--option recipients`, webhook auth | The webhook secret's binding |
 
@@ -480,6 +481,61 @@ header names and signed layout, so the sender keeps working. Differences:
 Step-by-step moves: [Generic relay](uma-migration.md#generic-relay-relaymessages)
 and [Email relay](uma-migration.md#email-relay-httpmail). Design:
 [uma-relay-mail-design.md](../dev/uma-relay-mail-design.md).
+
+#### Microsoft Teams (`microsoft.teams`)
+
+A new service, not a conversion: the aps-native `teams` adapter stays as it is
+and `--type teams` is unchanged. One service is one single-tenant bot
+registration in one Microsoft Entra tenant.
+
+```bash
+aps service add teams-uma \
+  --type uma \
+  --uma-adapter microsoft.teams \
+  --profile assistant \
+  --default-action handle-teams \
+  --reply text \
+  --option tenant_id=f8cdef31-a31e-4b4a-93e4-5f571e91255a \
+  --option service_url=https://smba.trafficmanager.net/teams/ \
+  --env TEAMS_APP_ID=secret:TEAMS_APP_ID \
+  --env TEAMS_APP_PASSWORD=secret:TEAMS_APP_PASSWORD
+```
+
+- **Messaging endpoint.** Register `POST /services/<service-id>/webhook` as the
+  Azure Bot's messaging endpoint, as for the native adapter.
+- **Inbound authentication** is the Bot Framework token in the `Authorization`
+  header, checked by uma before anything runs: signature against the Bot
+  Framework's published keys, issuer, audience (`TEAMS_APP_ID`), expiry, the
+  `serviceurl` claim against the activity, and the key's endorsement for
+  Teams. A request that fails any of them is refused with `401` (`403` for the
+  endorsement) and reaches no action. There is no secret to set for it, and
+  `aps service test --probe` cannot impersonate Microsoft.
+- **`tenant_id`** is the tenant ID of the bot's registration (a GUID). Activities
+  that name another tenant are acknowledged and dropped. Multi-tenant
+  registrations are not supported.
+- **`service_url`** is the Bot Connector URL Teams puts on the bot's activities
+  (`serviceUrl`). It is where replies and the connector token go, and nowhere
+  else. It must be `https` without credentials, query or fragment. The public
+  cloud's is the one above; GCC and the other clouds have their own.
+- **Credentials.** `TEAMS_APP_ID` plus either the client secret
+  (`TEAMS_APP_PASSWORD`) or a certificate: `TEAMS_APP_CERTIFICATE` (the PEM
+  certificate registered for the app) with `TEAMS_APP_PRIVATE_KEY` (its PEM RSA
+  key, PKCS#1 or PKCS#8). A certificate signs a client assertion (`PS256`) for
+  the token request. Not both forms. Bindings resolve on every token request,
+  so a rotated secret is used at the next refresh, with no restart.
+- **Messages.** The conversation is the aps channel (`channel.id`), a personal
+  chat is a direct channel, the team of a channel message is `workspace_id`,
+  the bot's `@mention` markup is removed from the text, and a reply to a message
+  is its thread. Sender ids are Teams account ids (`29:...`), so
+  `--allowed-number` and `--allowed-channel` filter on `29:...` and conversation
+  ids. A reply goes to the conversation the message came from, as a reply to it.
+- **Not carried.** Attachments are described, not fetched: an attachment-only
+  message has empty text and no attachment URL. Only text replies are sent.
+  Edits, deletions, reactions and card actions are recorded by uma but start no
+  action.
+- **Ignored options.** `app_id`, `app_id_env` and `teams_token_url` of the
+  native adapter have no effect: bind `TEAMS_APP_ID`, and the token is
+  requested from the tenant's Entra endpoint (`service add` warns).
 
 ### Email
 
