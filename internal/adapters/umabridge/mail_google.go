@@ -36,7 +36,7 @@ var googleEntry = entry{
 		}}}, nil
 	},
 	channel:   googleChannel,
-	tune:      tuneMailPoll("poll_interval_ms"),
+	tune:      tuneMailPoll,
 	address:   same,
 	normalize: stableMailMessage("gmail"),
 }

@@ -269,7 +269,7 @@ func TestMailPollIntervalReachesTheAdapterAndTheHostSeamWins(t *testing.T) {
 			assert.Equal(t, int64(45000), cfg.PollIntervalMS)
 
 			// A test seam on the host overrides the operator's value.
-			ext, err = tuneMailPoll("poll_interval_ms")(ext, Options{Mail: MailOptions{Poll: 25 * time.Millisecond}})
+			ext, err = tuneMailPoll(ext, Options{Mail: MailOptions{Poll: 25 * time.Millisecond}})
 			require.NoError(t, err)
 			require.NoError(t, json.Unmarshal(ext.Data, &cfg))
 			assert.Equal(t, int64(25), cfg.PollIntervalMS)
