@@ -3,9 +3,7 @@ package umabridge
 import (
 	"context"
 	"crypto/rsa"
-	"crypto/sha256"
 	"crypto/x509"
-	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -78,9 +76,9 @@ type teamsTokens struct {
 	creds                    *credentials
 	http                     ports.HTTPClient
 
-	mu  sync.Mutex
-	sum string
-	src *botauth.Source
+	mu    sync.Mutex
+	signs [4]string
+	src   *botauth.Source
 }
 
 var _ teams.TokenSource = (*teamsTokens)(nil)
@@ -118,23 +116,20 @@ func (t *teamsTokens) source() (*botauth.Source, error) {
 		return nil, model.NewError(model.Unauthorized, "credential bindings "+core.EnvTeamsAppPassword+
 			" or "+core.EnvTeamsCertificate+" with "+core.EnvTeamsPrivateKey+" are not available")
 	}
-	h := sha256.New()
-	for _, part := range []string{cfg.Secret, certPEM, keyPEM, t.authority} {
-		h.Write([]byte(part))
-		h.Write([]byte{0})
-	}
-	sum := hex.EncodeToString(h.Sum(nil))
+	// What the source signs with, kept to notice a rotation; compared, never
+	// derived from or written anywhere.
+	signs := [4]string{cfg.Secret, certPEM, keyPEM, t.authority}
 
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.src != nil && t.sum == sum {
+	if t.src != nil && t.signs == signs {
 		return t.src, nil
 	}
 	src, err := botauth.New(cfg)
 	if err != nil {
 		return nil, model.NewError(model.Unauthorized, "Teams credentials are unusable: "+err.Error())
 	}
-	t.src, t.sum = src, sum
+	t.src, t.signs = src, signs
 	return src, nil
 }
 

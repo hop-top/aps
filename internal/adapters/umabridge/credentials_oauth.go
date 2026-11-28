@@ -2,8 +2,6 @@ package umabridge
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
@@ -202,8 +200,9 @@ func (c *credentials) oauthCredential(ctx context.Context, req ports.CredentialR
 		user, _ = c.value(spec.User)
 	}
 
-	sum := sha256.Sum256([]byte(clientID + "\x00" + clientSecret))
-	fp := hex.EncodeToString(sum[:])
+	// The client as resolved now, kept to notice a changed binding; compared,
+	// never derived from or written anywhere.
+	fp := clientID + "\x00" + clientSecret
 	tok, expiry, err := c.oauth.token(ctx, c, req, spec, tokenInputs{
 		fp: fp, clientID: clientID, clientSecret: clientSecret, refresh: refresh,
 	})
