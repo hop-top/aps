@@ -337,3 +337,23 @@ func contains(list []string, s string) bool {
 	}
 	return false
 }
+
+// An out-of-office reply read from Gmail runs no action, as on every mail
+// adapter: answering one starts a mail loop. A person's mail still runs.
+func TestGoogleAutomatedMailRunsNoAction(t *testing.T) {
+	gmail, token := newFakeGmail(t), googleToken(t)
+	h := newGoogleHarness(t, gmail, token, googleService())
+	stop := h.receive(t)
+	defer func() { _ = stop() }()
+	waitFor(t, "first synchronization", func() bool {
+		paths, _ := gmail.requests()
+		return contains(paths, "GET /users/me/profile")
+	})
+	gmail.add("g-auto", "t-auto", rfc822{from: mailPeer, to: mailBox, subject: "Out of office", body: "away", messageID: "<auto@example.com>", autoSubmitted: "auto-replied"}.bytes(), true)
+	gmail.add("g-person", "t-person", rfc822{from: mailPeer, to: mailBox, subject: "Real", body: "a person", messageID: "<person@example.com>"}.bytes(), true)
+
+	waitFor(t, "the person's mail", func() bool { return len(h.exec.calls()) == 1 })
+	assert.Equal(t, "a person", h.exec.calls()[0].Message.Text)
+	time.Sleep(200 * time.Millisecond)
+	assert.Len(t, h.exec.calls(), 1, "the auto-reply runs nothing")
+}
