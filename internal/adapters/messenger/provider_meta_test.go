@@ -16,7 +16,9 @@ import (
 // non-test sources, so first-class providers are enumerated from the code
 // itself rather than from a hand-maintained list. Unexported receivers
 // are skipped: they are internal decorators delegating to a first-class
-// provider, not providers of their own.
+// provider, not providers of their own. The chat providers are hosted through
+// uma, so the list may be empty; the guards below hold for a provider added
+// later.
 func metadataReceiverTypes(t *testing.T) []string {
 	t.Helper()
 
@@ -59,9 +61,6 @@ func metadataReceiverTypes(t *testing.T) []string {
 			receivers = append(receivers, ident.Name)
 		}
 	}
-	if len(receivers) == 0 {
-		t.Fatal("no Metadata() ProviderRuntimeMetadata methods found in package sources")
-	}
 	return receivers
 }
 
@@ -70,8 +69,7 @@ func metadataReceiverTypes(t *testing.T) []string {
 // platform metadata table: a new provider fails here until it is
 // registered below and a metadata row lands for its platform.
 func TestFirstClassProvidersHavePlatformMetaRows(t *testing.T) {
-	providers := map[string]coremessenger.MessageProvider{
-	}
+	providers := map[string]coremessenger.MessageProvider{}
 
 	declared := metadataReceiverTypes(t)
 	seen := map[string]bool{}
