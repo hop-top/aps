@@ -9,8 +9,8 @@ import (
 const umaKeySlack = "slack.chat"
 
 // Env binding names and options read by the uma Slack adapter. The bindings
-// match the aps-native Slack provider's names, so an operator moving a service
-// keeps them.
+// match the names the retired Slack provider read, so an operator moving a
+// service keeps them.
 const (
 	EnvSlackBotToken      = "SLACK_BOT_TOKEN"      //nolint:gosec // binding name, not a credential
 	EnvSlackSigningSecret = "SLACK_SIGNING_SECRET" //nolint:gosec // binding name, not a credential

@@ -17,7 +17,7 @@ const (
 )
 
 // telegramInteraction maps what uma reports as an interaction onto the
-// message the native provider ran the action for: a bot command is the
+// message an action runs for: a bot command is the
 // command text ("/start payload"), a callback query its callback_data. The
 // chat and the forum topic are the interaction's context references, the
 // sender its actor. uma gives no chat type, so the chat id says it: Telegram

@@ -35,8 +35,7 @@ func newCredentials(purposes, env map[string]string, store core.SecretLookup) *c
 var _ ports.Credentials = (*credentials)(nil)
 
 // value resolves a binding. An unbound name falls back to the process
-// environment, as the aps-native providers do; a bound reference that
-// resolves to nothing stays empty.
+// environment; a bound reference that resolves to nothing stays empty.
 func (c *credentials) value(binding string) (string, bool) {
 	bound, ok := c.env[binding]
 	if !ok || bound == "" {

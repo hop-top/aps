@@ -427,8 +427,8 @@ func TestTeamsWithoutCredentialsRefusesToReplyAndNeverLeaksABinding(t *testing.T
 }
 
 // uma reports an attachment of a Teams message by type and name only; it never
-// fetches the file. The native provider listed the attachment's contentUrl, so
-// this is a known difference, pinned here so it is not mistaken for parity.
+// fetches the file. The retired Teams provider listed the attachment's contentUrl,
+// so this is a known difference, pinned here so it is not mistaken for parity.
 func TestTeamsAttachmentOnlyMessageCarriesNoAttachmentURL(t *testing.T) {
 	cloud := newFakeTeamsCloud(t)
 	h := teamsHarness(t, cloud, teamsService(), secretStore())
