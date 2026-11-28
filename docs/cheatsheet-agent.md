@@ -103,9 +103,10 @@ Inbound chat (Telegram, Slack, Teams, Discord, SMS, WhatsApp, email) routed
 to a profile action via `aps serve`. Turns recorded per conversation.
 
 ```bash
-aps service add <id> --type telegram \
-  --profile <profile> --default-action <act> \
-  --env TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN  # bind platform → action
+aps service add <id> --type uma --uma-adapter telegram.messages \
+  --profile <profile> --default-action <act> --option bot_username=<bot> \
+  --env TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN \
+  --env TELEGRAM_WEBHOOK_SECRET_TOKEN=secret:TELEGRAM_WEBHOOK_SECRET_TOKEN  # bind platform → action
 aps service routes <id>                      # webhook path mounted by aps serve
 aps service status <id> --base-url <origin>  # profile, lifecycle, public webhook_url
 aps service conversation list --service <id> # conversations recorded for service

@@ -20,8 +20,6 @@ func TestResolveServiceType_Alias(t *testing.T) {
 		wantTyp     string
 		wantAdapter string
 	}{
-		{input: "slack", wantTyp: "message", wantAdapter: "slack"},
-		{input: "teams", wantTyp: "message", wantAdapter: "teams"},
 		{input: "sms", wantTyp: "message", wantAdapter: "sms"},
 		{input: "whatsapp", wantTyp: "message", wantAdapter: "whatsapp"},
 	}
@@ -219,13 +217,16 @@ func TestValidateServiceConfig_MessageProviderConfig(t *testing.T) {
 	valid := ValidateServiceConfig(&ServiceConfig{
 		ID:      "support-bot",
 		Type:    "message",
-		Adapter: "telegram",
+		Adapter: "sms",
 		Profile: "assistant",
 		Env: map[string]string{
-			"TELEGRAM_BOT_TOKEN": "secret:telegram",
+			"TWILIO_ACCOUNT_SID": "secret:sid",
+			"TWILIO_AUTH_TOKEN":  "secret:token",
 		},
 		Options: map[string]string{
 			"default_action": "reply",
+			"provider":       "twilio",
+			"from":           "+15550100001",
 			"receive":        "webhook",
 			"reply":          "text",
 		},
@@ -236,54 +237,20 @@ func TestValidateServiceConfig_MessageProviderConfig(t *testing.T) {
 	invalid := ValidateServiceConfig(&ServiceConfig{
 		ID:      "support-bot",
 		Type:    "message",
-		Adapter: "telegram",
+		Adapter: "sms",
 		Profile: "assistant",
 		Options: map[string]string{
-			"receive": "invalid",
-			"reply":   "comment",
+			"provider": "twilio",
+			"from":     "+15550100001",
+			"receive":  "invalid",
+			"reply":    "comment",
 		},
 	})
 	assert.False(t, invalid.Valid)
 	assert.Contains(t, invalid.Issues, "message service requires option default_action to dispatch inbound messages")
 	assert.Contains(t, invalid.Issues, "message receive mode must be webhook or polling")
 	assert.Contains(t, invalid.Issues, "reply mode must be text, auto, or none")
-	assert.Contains(t, invalid.Issues, "missing env binding TELEGRAM_BOT_TOKEN")
-}
-
-func TestValidateServiceConfig_TeamsProviderConfig(t *testing.T) {
-	valid := ValidateServiceConfig(&ServiceConfig{
-		ID:      "teams-support",
-		Type:    "message",
-		Adapter: "teams",
-		Profile: "assistant",
-		Env: map[string]string{
-			"TEAMS_APP_ID":       "secret:teams-app-id",
-			"TEAMS_APP_PASSWORD": "secret:teams-app-password",
-		},
-		Options: map[string]string{
-			"default_action": "reply",
-			"receive":        "webhook",
-			"reply":          "text",
-			"tenant_id":      "f8cdef31-a31e-4b4a-93e4-5f571e91255a",
-		},
-	})
-	assert.True(t, valid.Valid)
-	assert.Empty(t, valid.Issues)
-	assert.Empty(t, valid.Warnings)
-
-	invalid := ValidateServiceConfig(&ServiceConfig{
-		ID:      "teams-support",
-		Type:    "message",
-		Adapter: "teams",
-		Profile: "assistant",
-		Options: map[string]string{
-			"default_action": "reply",
-		},
-	})
-	assert.False(t, invalid.Valid)
-	assert.Contains(t, invalid.Issues, "missing env binding TEAMS_APP_ID")
-	assert.Contains(t, invalid.Issues, "missing env binding TEAMS_APP_PASSWORD")
-	assert.Contains(t, invalid.Warnings, "teams tenant_id not set; outbound token requests use the legacy multi-tenant endpoint (new bot registrations are single-tenant)")
+	assert.Contains(t, invalid.Issues, "missing env binding TWILIO_ACCOUNT_SID")
 }
 
 func TestValidateServiceConfig_SMSProviderConfig(t *testing.T) {
@@ -389,7 +356,7 @@ func TestServiceWebhookURL_MessageService(t *testing.T) {
 	got, err := ServiceWebhookURL(&ServiceConfig{
 		ID:      "support-bot",
 		Type:    "message",
-		Adapter: "telegram",
+		Adapter: "sms",
 		Profile: "assistant",
 	}, "https://hooks.example.test/")
 	require.NoError(t, err)
@@ -401,7 +368,7 @@ func TestRecordServiceEvents_UpdateDeliveryMetadata(t *testing.T) {
 	require.NoError(t, SaveService(&ServiceConfig{
 		ID:      "support-bot",
 		Type:    "message",
-		Adapter: "telegram",
+		Adapter: "sms",
 		Profile: "assistant",
 	}))
 	eventTime := time.Date(2026, 5, 11, 13, 0, 0, 0, time.UTC)
@@ -666,12 +633,12 @@ func TestDescribeServiceRuntime_ServiceUXSurfaceMatrix(t *testing.T) {
 			service: &ServiceConfig{
 				ID:      "support-bot",
 				Type:    "message",
-				Adapter: "telegram",
+				Adapter: "sms",
 				Profile: "assistant",
 			},
 			wantReceive: "HTTP POST /services/support-bot/webhook",
 			wantExecute: "normalized message execution handoff",
-			wantReply:   "telegram provider delivery",
+			wantReply:   "sms provider delivery",
 			wantMature:  "ready",
 			wantRoutes:  []string{"/services/support-bot/webhook"},
 		},

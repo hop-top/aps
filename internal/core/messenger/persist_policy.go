@@ -14,10 +14,10 @@ var idKeys = []string{keyMessageID, "sender_id", keyChannelID, "thread_id"}
 // non-personal tokens (workspace/chat/snowflake IDs, org/repo). Their
 // ID fields are stored verbatim so audit and log records stay joinable.
 var verbatimIDPlatforms = map[MessengerPlatform]bool{
-	PlatformSlack:    true,
-	PlatformTelegram: true,
-	PlatformDiscord:  true,
-	PlatformGitHub:   true,
+	"slack":         true, // uma-hosted: it has no MessengerPlatform value
+	"telegram":      true, // uma-hosted: it has no MessengerPlatform value
+	PlatformDiscord: true,
+	PlatformGitHub:  true,
 }
 
 // persistPolicy returns the JSONL redaction policy for records of the

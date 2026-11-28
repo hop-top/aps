@@ -20,10 +20,7 @@ cog.out(subprocess.check_output(
 | Platform | Alias | Channel control | Current ingress | Signature validation |
 | --- | --- | --- | --- | --- |
 | Email | `--type message --adapter email` | `--allowed-sender` | Bridge-posted `{from,to,subject,body}` JSON | Generic webhook auth (`auth_scheme` bearer/token/hmac-sha256/ed25519) |
-| Slack | `slack` | `--allowed-channel` | Events API JSON | Slack signing secret |
 | SMS | `sms` | `--allowed-number` | Twilio/generic phone JSON or form | Twilio signature when provider is `twilio` |
-| Teams | `teams` | `--allowed-channel` | Bot Framework Activity JSON | Microsoft-signed Bot Framework JWT (`Authorization` header) |
-| Telegram | `telegram` | `--allowed-chat` | Bot API update JSON | Telegram secret-token header |
 | WhatsApp | `whatsapp` | `--allowed-number`, `--phone-number-id` | Cloud API JSON or Twilio-style form/JSON | Cloud `X-Hub-Signature-256`; Twilio signature when provider is `twilio` |
 <!-- [[[end]]] -->
 
@@ -124,7 +121,7 @@ Production reverse proxy checklist:
 
 | Provider | Challenge flow | APS expectation |
 | --- | --- | --- |
-| Telegram | Register the HTTPS URL with `setWebhook`; Telegram sends updates with the optional secret-token header. | Configure `--webhook-secret-token-env` when using Telegram's secret token. |
+| Telegram | Register the HTTPS URL with `setWebhook` and a secret token; Telegram sends updates with it in the secret-token header. | Bind the same token as `TELEGRAM_WEBHOOK_SECRET_TOKEN` (at least 16 bytes); a request without it is refused. |
 | Slack | Events API sends a URL verification payload to the request URL. | APS acknowledges the challenge and validates signed event callbacks with the raw body. |
 | Teams | No URL challenge. The Azure Bot registration's messaging endpoint points at the APS URL. | Every request carries a Microsoft-signed Bot Framework JWT; APS validates the signature against the published JWKS, the issuer, the audience (bot App ID), and the `serviceurl` claim. |
 | Twilio SMS/WhatsApp | Twilio signs each request against the exact configured URL and parameters. | Set `--webhook-url` to the same public URL registered in Twilio. |
@@ -173,10 +170,11 @@ Provider app setup:
 
 1. Create a bot with BotFather.
 2. Save the bot token as `TELEGRAM_BOT_TOKEN`.
-3. Generate a webhook secret token and save it as `TELEGRAM_WEBHOOK_SECRET`.
+3. Generate a webhook secret token of at least 16 bytes and save it as
+   `TELEGRAM_WEBHOOK_SECRET_TOKEN`.
 4. Add the bot to the chat, group, supergroup, or channel.
 5. Find the numeric chat ID from `getUpdates` or a relay log.
-6. Register the APS URL with Telegram's `setWebhook`.
+6. Register the APS URL with Telegram's `setWebhook`, with the same secret token.
 
 APS setup:
 
@@ -185,13 +183,14 @@ APS setup:
 
 ```bash
 aps service add telegram-support \
-  --type telegram \
+  --type uma --uma-adapter telegram.messages \
   --profile assistant \
+  --option bot_username=my_support_bot \
   --allowed-chat "-1001234567890" \
   --default-action handle-telegram \
   --reply text \
-  --webhook-secret-token-env TELEGRAM_WEBHOOK_SECRET \
-  --env TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN
+  --env TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN \
+  --env TELEGRAM_WEBHOOK_SECRET_TOKEN=secret:TELEGRAM_WEBHOOK_SECRET_TOKEN
 ```
 
 Webhook URL:
@@ -202,15 +201,16 @@ https://hooks.example.com/services/telegram-support/webhook
 
 Signature validation:
 
-- Header: `X-Telegram-Bot-Api-Secret-Token`.
-- Configure with `--webhook-secret-token` or `--webhook-secret-token-env`.
-- If neither option is set, APS warns and accepts unsigned Telegram requests.
+- Header: `X-Telegram-Bot-Api-Secret-Token`, checked by uma on every request.
+- The secret is the `TELEGRAM_WEBHOOK_SECRET_TOKEN` binding; a webhook service
+  without it, or with one under 16 bytes, is not served.
 
 Controls and limits:
 
 - `--allowed-chat` matches normalized `chat.id`.
 - Replies use Bot API `sendMessage`; bot token required for outbound delivery.
-- APS supports webhook mode. It does not run Telegram polling for services.
+- `--option receive=polling` reads updates with `getUpdates` under `aps serve`
+  instead; see [Host a Telegram Bot Through uma](user/uma-telegram.md).
 
 ### Slack
 
@@ -227,8 +227,9 @@ APS setup:
 
 ```bash
 aps service add slack-support \
-  --type slack \
+  --type uma --uma-adapter slack.chat \
   --profile assistant \
+  --option team_id=T0123ABCD \
   --allowed-channel C01ABC2DEF \
   --default-action handle-slack \
   --reply text \
@@ -247,9 +248,9 @@ https://hooks.example.com/services/slack-support/webhook
 Signature validation:
 
 - Headers: `X-Slack-Signature`, `X-Slack-Request-Timestamp`.
-- APS validates Slack `v0` HMAC over `v0:<timestamp>:<body>`.
-- Default timestamp tolerance is five minutes.
-- URL verification challenges are acknowledged.
+- uma validates Slack `v0` HMAC over `v0:<timestamp>:<body>`.
+- Timestamp tolerance is five minutes.
+- URL verification challenges are answered once the request is signed.
 
 Controls and limits:
 
@@ -257,7 +258,7 @@ Controls and limits:
 - `--require-bot-mention` blocks non-DM messages unless the event is
   `app_mention` or text contains `<@BOT_USER_ID>`.
 - Slack bot messages are ignored and duplicate `event_id` deliveries are
-  deduplicated.
+  dropped by uma.
 - Replies use `chat.postMessage` and are text only; file upload is not
   supported.
 
@@ -278,12 +279,13 @@ APS setup:
 
 ```bash
 aps service add teams-support \
-  --type teams \
+  --type uma --uma-adapter microsoft.teams \
   --profile assistant \
   --allowed-channel "19:abc123@thread.tacv2" \
   --default-action handle-teams \
   --reply text \
   --option tenant_id=f8cdef31-a31e-4b4a-93e4-5f571e91255a \
+  --option service_url=https://smba.trafficmanager.net/teams/ \
   --env TEAMS_APP_ID=secret:TEAMS_APP_ID \
   --env TEAMS_APP_PASSWORD=secret:TEAMS_APP_PASSWORD
 ```
@@ -297,7 +299,7 @@ https://hooks.example.com/services/teams-support/webhook
 Request validation:
 
 - Header: `Authorization: Bearer <Bot Framework JWT>`.
-- APS validates the token signature against the Bot Framework OpenID JWKS,
+- uma validates the token signature against the Bot Framework OpenID JWKS,
   the issuer, the audience (the bot App ID), token expiry, and the
   `serviceurl` claim against the activity's `serviceUrl`. Unsigned or
   mismatched requests get HTTP 401.
@@ -494,7 +496,7 @@ aps service add mail-inbox \
 ### Generic Webhook Auth
 
 Every message service route runs the messenger request validator. Provider
-hooks (Telegram secret token, Slack signing secret, Twilio signature,
+hooks (Twilio signature,
 WhatsApp Cloud `X-Hub-Signature-256`) apply automatically
 from the adapter/provider. The generic scheme covers the rest and can be set
 from `service add` without editing yaml:
@@ -590,12 +592,12 @@ when one subprocess device needs many channel-to-action mappings.
 
 | Problem | Check |
 | --- | --- |
-| Alias resolved to ticket | Use `telegram`, `slack`, `sms`, or `whatsapp` for message services (Discord: `--type uma --uma-adapter discord.chat`); for email messages use `--type message --adapter email`. |
+| Alias resolved to ticket | Use `sms` or `whatsapp` for message services (Telegram, Slack, Teams, Discord: `--type uma --uma-adapter <key>`); for email messages use `--type message --adapter email`. |
 | Service invalid | Run `aps service test <id>` and fix `config_issue` output. |
 | Route unknown | Run `aps service routes <id>` and `aps service status <id> --base-url <url>`. |
 | Platform cannot connect | Check public HTTPS, DNS, tunnel, proxy, firewall, and APS bind address. |
 | Slack request rejected | Check timestamp skew, signing secret, and raw-body preservation through proxy. |
-| Telegram request rejected | Check `X-Telegram-Bot-Api-Secret-Token` and secret env value. |
+| Telegram request rejected | Check `X-Telegram-Bot-Api-Secret-Token` and the `TELEGRAM_WEBHOOK_SECRET_TOKEN` binding (at least 16 bytes). |
 | Twilio request rejected | Check exact `--webhook-url`, request params, auth token, and body hash. |
 | Message blocked | Check allowed channel/chat/guild/number options and normalized IDs. |
 | Action did not run | Check service `--default-action` and profile action name. |

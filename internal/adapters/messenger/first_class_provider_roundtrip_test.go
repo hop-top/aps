@@ -21,7 +21,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -48,89 +47,6 @@ func TestFirstClassMessageProviders_SelfGeneratedRoundTrip_ReceiveAuthAllowListA
 		wantBody              string
 		selfRoundTripDelivery func(t *testing.T) []func(*Handler)
 	}{
-		{
-			name:        "telegram",
-			adapter:     "telegram",
-			fixture:     "telegram_message.json",
-			contentType: "application/json",
-			service: messageService("telegram-support", "telegram", map[string]string{
-				"default_action":       "assistant=handle_telegram",
-				"allowed_chats":        "-1001234567890",
-				"webhook_secret_token": "telegram-secret",
-				"reply":                "text",
-			}, map[string]string{"TELEGRAM_BOT_TOKEN": "secret:TELEGRAM_BOT_TOKEN"}),
-			headers: func(_ []byte) http.Header {
-				return http.Header{msgtypes.TelegramSecretTokenHeader: {"telegram-secret"}}
-			},
-			wantMessageID: "telegram:update:555",
-			wantRoute:     "assistant=handle_telegram",
-			selfRoundTripDelivery: func(t *testing.T) []func(*Handler) {
-				t.Setenv("TELEGRAM_BOT_TOKEN", "bot-token")
-				return []func(*Handler){WithTelegramTransport(&TelegramHTTPTransport{
-					BaseURL:    "https://telegram.test",
-					HTTPClient: newSelfRoundTripHTTPDoer(t, "telegram-delivery", syntheticTelegramSendMessageResponder(t), xrr.ModeRecord),
-				})}
-			},
-		},
-		{
-			name:        "slack",
-			adapter:     "slack",
-			fixture:     "slack_event_callback.json",
-			contentType: "application/json",
-			service: messageService("slack-support", "slack", map[string]string{
-				"default_action":      "assistant=handle_slack",
-				"allowed_channels":    "C012CHAN",
-				"require_bot_mention": "true",
-				"bot_user_id":         "U012BOT",
-				"dedup_ttl":           "24h",
-				"reply":               "text",
-			}, map[string]string{
-				"SLACK_BOT_TOKEN":      "secret:SLACK_BOT_TOKEN",
-				"SLACK_SIGNING_SECRET": "test-secret",
-			}),
-			headers: func(body []byte) http.Header {
-				ts := strconv.FormatInt(time.Now().UTC().Unix(), 10)
-				return http.Header{
-					"X-Slack-Request-Timestamp": {ts},
-					"X-Slack-Signature":         {"v0=" + signSlack("test-secret", ts, body)},
-				}
-			},
-			wantMessageID: "msg-slack-1",
-			wantRoute:     "assistant=handle_slack",
-			selfRoundTripDelivery: func(t *testing.T) []func(*Handler) {
-				t.Setenv("SLACK_BOT_TOKEN", "xoxb-test")
-				return []func(*Handler){WithSlackTransport(&SlackHTTPTransport{
-					BaseURL:    "https://slack.test/api",
-					HTTPClient: newSelfRoundTripHTTPDoer(t, "slack-delivery", syntheticSlackPostMessageResponder(t, http.StatusOK, `{"ok":true,"channel":"C012CHAN","ts":"1710000000.000099"}`), xrr.ModeRecord),
-				})}
-			},
-		},
-		{
-			name:        "teams",
-			adapter:     "teams",
-			fixture:     "teams_message.json",
-			contentType: "application/json",
-			service: messageService("teams-support", "teams", map[string]string{
-				"default_action":   "assistant=handle_teams",
-				"allowed_channels": "19:channel@thread.tacv2",
-				"reply":            "text",
-				"teams_token_url":  "https://login.teams.test/token",
-			}, map[string]string{
-				"TEAMS_APP_ID":       "bot-app-id",
-				"TEAMS_APP_PASSWORD": "bot-secret",
-			}),
-			headers: func(_ []byte) http.Header {
-				return http.Header{"Authorization": {"Bearer bot-framework-jwt"}}
-			},
-			wantMessageID: "msg-teams-1",
-			wantRoute:     "assistant=handle_teams",
-			selfRoundTripDelivery: func(t *testing.T) []func(*Handler) {
-				return []func(*Handler){
-					WithServiceValidator(teamsTestValidator(nil)),
-					WithTeamsTransport(teamsSelfRoundTripSDKTransport(t, filepath.Join(t.TempDir(), "teams-delivery"), xrr.ModeRecord, "reply from action")),
-				}
-			},
-		},
 		{
 			name:        "sms",
 			adapter:     "sms",
@@ -219,57 +135,6 @@ func TestFirstClassMessageProviders_SelfGeneratedRoundTrip_AuthFailureAndAllowLi
 		opts        func(*testing.T) []func(*Handler)
 	}{
 		{
-			name:        "telegram",
-			adapter:     "telegram",
-			fixture:     "telegram_message.json",
-			contentType: "application/json",
-			service: messageService("telegram-support", "telegram", map[string]string{
-				"default_action":       "assistant=handle_telegram",
-				"allowed_chats":        "-1001234567890",
-				"webhook_secret_token": "telegram-secret",
-			}, map[string]string{"TELEGRAM_BOT_TOKEN": "bot-token"}),
-			authHeaders: http.Header{msgtypes.TelegramSecretTokenHeader: {"telegram-secret"}},
-			badHeaders:  http.Header{msgtypes.TelegramSecretTokenHeader: {"wrong-secret"}},
-		},
-		{
-			name:        "slack",
-			adapter:     "slack",
-			fixture:     "slack_event_callback.json",
-			contentType: "application/json",
-			service: messageService("slack-support", "slack", map[string]string{
-				"default_action":   "assistant=handle_slack",
-				"allowed_channels": "C012CHAN",
-			}, map[string]string{
-				"SLACK_BOT_TOKEN":      "xoxb-test",
-				"SLACK_SIGNING_SECRET": "test-secret",
-			}),
-			badHeaders: http.Header{
-				"X-Slack-Request-Timestamp": {strconv.FormatInt(time.Now().UTC().Unix(), 10)},
-				"X-Slack-Signature":         {"v0=bad"},
-			},
-		},
-		{
-			name:        "teams",
-			adapter:     "teams",
-			fixture:     "teams_message.json",
-			contentType: "application/json",
-			service: messageService("teams-support", "teams", map[string]string{
-				"default_action":   "assistant=handle_teams",
-				"allowed_channels": "19:channel@thread.tacv2",
-			}, map[string]string{
-				"TEAMS_APP_ID":       "bot-app-id",
-				"TEAMS_APP_PASSWORD": "bot-secret",
-			}),
-			authHeaders: http.Header{"Authorization": {"Bearer bot-framework-jwt"}},
-			badHeaders:  http.Header{},
-			opts: func(*testing.T) []func(*Handler) {
-				return []func(*Handler){
-					WithServiceValidator(teamsTestValidator(nil)),
-					WithTeamsTransport(&fakeTeamsTransport{}),
-				}
-			},
-		},
-		{
 			name:        "sms",
 			adapter:     "sms",
 			fixture:     "sms_twilio.form",
@@ -329,13 +194,6 @@ func TestFirstClassMessageProviders_SelfGeneratedRoundTrip_AuthFailureAndAllowLi
 			executor := &fakeActionExecutor{}
 			handler := newServiceTestHandler(executor, appendHandlerOptions(t, tt.opts)...)
 			headers := providerHeaders(tt.contentType, body, func(body []byte) http.Header {
-				if tt.adapter == "slack" {
-					ts := strconv.FormatInt(time.Now().UTC().Unix(), 10)
-					return http.Header{
-						"X-Slack-Request-Timestamp": {ts},
-						"X-Slack-Signature":         {"v0=" + signSlack("test-secret", ts, body)},
-					}
-				}
 				if tt.adapter == "sms" {
 					form, err := url.ParseQuery(string(body))
 					require.NoError(t, err)
@@ -358,83 +216,6 @@ func TestFirstClassProviderDelivery_SelfGeneratedRoundTrip(t *testing.T) {
 		deliver    func(t *testing.T, mode xrr.Mode, roundTripDir string) (*msgtypes.DeliveryReceipt, error)
 		assertions func(t *testing.T, receipt *msgtypes.DeliveryReceipt)
 	}{
-		{
-			name: "telegram",
-			deliver: func(t *testing.T, mode xrr.Mode, roundTripDir string) (*msgtypes.DeliveryReceipt, error) {
-				provider := NewTelegramProvider(TelegramProviderConfig{
-					BotToken: "bot-token",
-					Transport: &TelegramHTTPTransport{
-						BaseURL:    "https://telegram.test",
-						HTTPClient: newSelfRoundTripHTTPDoerWithDir(t, roundTripDir, syntheticTelegramSendMessageResponder(t), mode),
-					},
-					Now: fixedProviderNow,
-				})
-				return provider.DeliverMessage(context.Background(), msgtypes.DeliveryRequest{
-					Provider:  "telegram",
-					ServiceID: "telegram-support",
-					ChannelID: "-1001234567890",
-					Text:      "ack",
-					Metadata: map[string]any{
-						"reply_to_message_id": "77",
-						"message_thread_id":   "12",
-					},
-				})
-			},
-			assertions: func(t *testing.T, receipt *msgtypes.DeliveryReceipt) {
-				assert.Equal(t, "9001", receipt.DeliveryID)
-				assert.Equal(t, "success", receipt.Status)
-			},
-		},
-		{
-			name: "slack",
-			deliver: func(t *testing.T, mode xrr.Mode, roundTripDir string) (*msgtypes.DeliveryReceipt, error) {
-				provider := NewSlackProvider(SlackProviderConfig{
-					BotToken: "xoxb-test",
-					Transport: &SlackHTTPTransport{
-						BaseURL:    "https://slack.test/api",
-						HTTPClient: newSelfRoundTripHTTPDoerWithDir(t, roundTripDir, syntheticSlackPostMessageResponder(t, http.StatusOK, `{"ok":true,"channel":"C012CHAN","ts":"1710000000.000099"}`), mode),
-					},
-					Now: fixedProviderNow,
-				})
-				return provider.DeliverMessage(context.Background(), msgtypes.DeliveryRequest{
-					Provider:  "slack",
-					ServiceID: "slack-support",
-					ChannelID: "C012CHAN",
-					ThreadID:  "1710000000.000001",
-					Text:      "ack",
-				})
-			},
-			assertions: func(t *testing.T, receipt *msgtypes.DeliveryReceipt) {
-				assert.Equal(t, "1710000000.000099", receipt.DeliveryID)
-				assert.Equal(t, "success", receipt.Status)
-			},
-		},
-		{
-			name: "teams",
-			deliver: func(t *testing.T, mode xrr.Mode, roundTripDir string) (*msgtypes.DeliveryReceipt, error) {
-				provider := NewTeamsProvider(TeamsProviderConfig{
-					AppID:       "bot-app-id",
-					AppPassword: "bot-secret",
-					Transport:   teamsSelfRoundTripSDKTransport(t, roundTripDir, mode, "ack"),
-					Now:         fixedProviderNow,
-				})
-				return provider.DeliverMessage(context.Background(), msgtypes.DeliveryRequest{
-					Provider:  "teams",
-					ServiceID: "teams-support",
-					ChannelID: "19:channel@thread.tacv2;messageid=msg-teams-0",
-					Text:      "ack",
-					Metadata: map[string]any{
-						"teams_service_url":  "https://smba.teams.test/emea",
-						"teams_activity_id":  "msg-teams-1",
-						"teams_recipient_id": "28:bot-app-id",
-					},
-				})
-			},
-			assertions: func(t *testing.T, receipt *msgtypes.DeliveryReceipt) {
-				assert.Equal(t, "success", receipt.Status)
-				assert.Equal(t, "19:channel@thread.tacv2;messageid=msg-teams-0", receipt.ProviderData["conversation"])
-			},
-		},
 		{
 			name: "sms",
 			deliver: func(t *testing.T, mode xrr.Mode, roundTripDir string) (*msgtypes.DeliveryReceipt, error) {
@@ -506,68 +287,6 @@ func TestFirstClassProviderDelivery_SelfGeneratedRoundTrip(t *testing.T) {
 			tt.assertions(t, replayed)
 		})
 	}
-}
-
-func TestFirstClassProviderRuntime_SelfGeneratedRoundTrip_RetryAndErrorHooksOnDeliveryFailure(t *testing.T) {
-	body := syntheticPayload(t, "slack_event_callback.json")
-	roundTripDir := t.TempDir()
-	provider := NewSlackProvider(SlackProviderConfig{
-		BotToken: "xoxb-test",
-		Transport: &SlackHTTPTransport{
-			BaseURL:    "https://slack.test/api",
-			HTTPClient: newSelfRoundTripHTTPDoerWithDir(t, roundTripDir, syntheticSlackPostMessageResponder(t, http.StatusTooManyRequests, `{"ok":false,"error":"rate_limited"}`), xrr.ModeRecord),
-		},
-		Now: fixedProviderNow,
-	})
-	router := &runtimeRouter{route: msgtypes.ExecutionRoute{ProfileID: "assistant", ActionName: "handle_slack"}}
-	executor := &runtimeExecutor{reply: "ack"}
-	var reported *msgtypes.RuntimeError
-	var retry msgtypes.RetryDecision
-	var attempts []msgtypes.DeliveryAttempt
-	runtime, err := msgtypes.NewRuntime(provider, router, executor, msgtypes.RuntimeOptions{
-		ServiceID: "slack-support",
-		Now:       fixedProviderNow,
-		Sleep:     func(context.Context, time.Duration) error { return nil },
-		RetryPolicy: msgtypes.RetryPolicy{
-			MaxAttempts: 1,
-			BaseDelay:   time.Second,
-			MaxDelay:    time.Second,
-			Stages:      []msgtypes.RuntimeStage{msgtypes.RuntimeStageDeliver},
-		},
-		Hooks: msgtypes.RuntimeHooks{
-			OnError: func(_ context.Context, err *msgtypes.RuntimeError) error {
-				reported = err
-				return nil
-			},
-			OnRetry: func(_ context.Context, decision msgtypes.RetryDecision) error {
-				retry = decision
-				return nil
-			},
-			OnDeliveryAttempt: func(_ context.Context, attempt msgtypes.DeliveryAttempt) error {
-				attempts = append(attempts, attempt)
-				return nil
-			},
-		},
-	})
-	require.NoError(t, err)
-
-	_, err = runtime.HandleIngress(context.Background(), msgtypes.NativeIngress{
-		ServiceID: "slack-support",
-		Provider:  "slack",
-		Mode:      msgtypes.IngressModeWebhook,
-		Body:      body,
-	})
-
-	require.Error(t, err)
-	require.NotNil(t, reported)
-	assert.Equal(t, msgtypes.RuntimeStageDeliver, reported.Stage)
-	assert.Equal(t, "slack-support", reported.Service)
-	assert.Equal(t, "slack", reported.Provider)
-	assert.False(t, reported.Decision.Retry)
-	assert.False(t, retry.Retry)
-	require.Len(t, attempts, 1)
-	assert.Equal(t, "dead_letter", attempts[0].Status)
-	assert.Contains(t, attempts[0].RedactedError, "rate_limited")
 }
 
 func TestWhatsAppSupport_CurrentFixtureNormalizeAndDenormalize(t *testing.T) {
@@ -760,65 +479,6 @@ func intFromAny(t *testing.T, value any) int {
 		t.Fatalf("unexpected numeric type %T", value)
 		return 0
 	}
-}
-
-func syntheticTelegramSendMessageResponder(t *testing.T) func(*xhttp.Request) (*xhttp.Response, error) {
-	return func(req *xhttp.Request) (*xhttp.Response, error) {
-		require.Equal(t, http.MethodPost, req.Method)
-		assert.Equal(t, "https://telegram.test/botbot-token/sendMessage", req.URL)
-		assert.Contains(t, req.Body, `"text":"`)
-		assert.Contains(t, req.Body, `"chat_id":-1001234567890`)
-		return &xhttp.Response{Status: http.StatusOK, Body: `{"ok":true,"result":{"message_id":9001}}`}, nil
-	}
-}
-
-func syntheticSlackPostMessageResponder(t *testing.T, status int, body string) func(*xhttp.Request) (*xhttp.Response, error) {
-	return func(req *xhttp.Request) (*xhttp.Response, error) {
-		require.Equal(t, http.MethodPost, req.Method)
-		assert.Equal(t, "https://slack.test/api/chat.postMessage", req.URL)
-		assert.Equal(t, "Bearer xoxb-test", req.Headers["Authorization"])
-		assert.Contains(t, req.Body, `"channel":"C012CHAN"`)
-		return &xhttp.Response{Status: status, Body: body}, nil
-	}
-}
-
-// syntheticTeamsResponder answers both connector calls the SDK transport makes:
-// the client-credentials token request, then the activity post.
-func syntheticTeamsResponder(t *testing.T, wantText string) func(*xhttp.Request) (*xhttp.Response, error) {
-	return func(req *xhttp.Request) (*xhttp.Response, error) {
-		require.Equal(t, http.MethodPost, req.Method)
-		if strings.HasPrefix(req.URL, "https://login.teams.test/") {
-			assert.Contains(t, req.Body, "grant_type=client_credentials")
-			assert.Contains(t, req.Body, "client_id=bot-app-id")
-			return &xhttp.Response{
-				Status:  http.StatusOK,
-				Headers: map[string]string{"Content-Type": "application/json"},
-				Body:    `{"access_token":"teams-token","expires_in":3600,"token_type":"Bearer"}`,
-			}, nil
-		}
-		assert.Contains(t, req.URL, "https://smba.teams.test/")
-		assert.Contains(t, req.URL, "/v3/conversations/")
-		assert.Equal(t, "Bearer teams-token", req.Headers["Authorization"])
-		assert.Contains(t, req.Body, `"text":"`+wantText+`"`)
-		return &xhttp.Response{Status: http.StatusCreated, Body: `{"id":"reply-activity-1"}`}, nil
-	}
-}
-
-// teamsSelfRoundTripSDKTransport builds the real SDK connector transport with its HTTP
-// clients routed through a self-generated round trip.
-func teamsSelfRoundTripSDKTransport(t *testing.T, roundTripDir string, mode xrr.Mode, wantText string) *TeamsSDKTransport {
-	t.Helper()
-	doer := newSelfRoundTripHTTPDoerWithDir(t, roundTripDir, syntheticTeamsResponder(t, wantText), mode)
-	httpClient := &http.Client{Transport: roundTripFunc(doer.Do)}
-	transport, err := NewTeamsSDKTransportWithConfig(TeamsSDKTransportConfig{
-		AppID:       "bot-app-id",
-		AppPassword: "bot-secret",
-		TokenURL:    "https://login.teams.test/token",
-		AuthClient:  httpClient,
-		ReplyClient: httpClient,
-	})
-	require.NoError(t, err)
-	return transport
 }
 
 func syntheticTwilioMessageResponder(t *testing.T, status int, body string) func(*xhttp.Request) (*xhttp.Response, error) {

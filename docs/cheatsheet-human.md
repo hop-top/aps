@@ -158,10 +158,12 @@ aps workspace archive <ws>              # archive workspace
 ## Message Services
 
 ```bash
-aps service add <id> --type telegram \
+aps service add <id> --type uma --uma-adapter telegram.messages \
   --profile <profile> \
   --default-action <action> \
-  --env TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN  # bind platform to profile action
+  --option bot_username=<bot> \
+  --env TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN \
+  --env TELEGRAM_WEBHOOK_SECRET_TOKEN=secret:TELEGRAM_WEBHOOK_SECRET_TOKEN  # bind platform to profile action
 aps service show <id>                # stored config
 aps service routes <id>              # webhook route mounted by aps serve
 aps service status <id> --base-url <origin>  # public webhook_url for provider setup

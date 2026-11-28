@@ -5274,6 +5274,7 @@ Migrate legacy configurations to new formats
 
 * [aps](#aps)	 - Agent Profile System CLI
 * [aps migrate messengers](#aps-migrate-messengers)	 - Migrate messengers to adapter framework
+* [aps migrate services](#aps-migrate-services)	 - Move services of retired adapters to their uma-hosted form
 
 ## aps migrate messengers
 
@@ -5302,6 +5303,61 @@ aps migrate messengers [flags]
       --backup[=true|false]   Create backup before migration
   -h, --help[=true|false]     help for messengers
       --only string           Migrate only specified messengers (comma-separated)
+```
+
+### Options inherited from parent commands
+
+```
+      --format string            Output format (csv, human, json, table, text, yaml) (default "table")
+      --instance string          backend instance to target (defaults to config)
+      --no-color[=true|false]    Disable ANSI color
+      --no-hints[=true|false]    Suppress next-step hints after command output
+      --no-redact[=true|false]   disable redaction of secrets/PII in logs and output (DEBUG ONLY)
+      --offline[=true|false]     Disable network access
+  -p, --profile string           profile id (no default; workspace commands and the policy principal id fall back to $APS_PROFILE)
+      --quiet[=true|false]       Suppress non-essential output
+  -V, --verbose count            Increase log verbosity (-V=debug, -VV=trace)
+      --workspace string         workspace id (defaults to active workspace)
+```
+
+### SEE ALSO
+
+* [aps migrate](#aps-migrate)	 - Migrate legacy configurations to new formats
+
+## aps migrate services
+
+Move services of retired adapters to their uma-hosted form
+
+### Synopsis
+
+Rewrite every service whose adapter was retired into the uma-hosted adapter that
+replaces it.
+
+Finds each service whose type and adapter have a registered migration, maps the
+options and env bindings that have a uma equivalent, and saves the result under
+the same service id. A service the old configuration cannot fully supply is saved
+anyway and reported with the options or bindings still to set: each is named with
+the "aps service add" flag that sets it. Nothing is invented and no secret value
+is printed.
+
+--only takes a comma-separated list of service ids; --backup copies each
+service file under $APS_DATA_PATH/backups/services-<YYYYMMDD>/ before it is
+rewritten; --dry-run previews the plan without touching disk. --format json
+and --format yaml print the report as data. Idempotent: a migrated service no
+longer matches, so a second run finds nothing.
+
+Dry-run support: this command honors --dry-run.
+
+```
+aps migrate services [flags]
+```
+
+### Options
+
+```
+      --backup[=true|false]   Copy each service file before it is rewritten
+  -h, --help[=true|false]     help for services
+      --only string           Migrate only these service ids (comma-separated)
 ```
 
 ### Options inherited from parent commands
@@ -6902,7 +6958,7 @@ aps service add <service-id> --type <type-or-adapter-alias> --profile <profile-i
 ```
       --adapter string                     Concrete adapter when --type is canonical
       --allowed-channel stringArray        Allowed message channel ID, repeatable
-      --allowed-chat stringArray           Allowed Telegram chat ID, repeatable
+      --allowed-chat stringArray           Allowed chat ID, repeatable
       --allowed-guild stringArray          Allowed Discord guild ID, repeatable
       --allowed-number stringArray         Allowed phone number, repeatable
       --allowed-sender stringArray         Allowed email sender: exact address or *@domain glob (case-insensitive), repeatable
@@ -6910,7 +6966,6 @@ aps service add <service-id> --type <type-or-adapter-alias> --profile <profile-i
       --auth-token-env string              Environment variable holding the generic webhook bearer/token secret
       --bot-user-id string                 Slack bot user ID used for mention-only routing
       --contacts string                    Contacts snapshot YAML consulted by --route-table (org:/contact: selectors)
-      --dedup-ttl string                   Slack Events API duplicate event retention duration
       --default-action string              Default profile action for routed messages or tickets
       --description string                 Human-readable description
       --env stringArray                    Environment binding KEY=VALUE, repeatable; VALUE may be a literal or secret:NAME to resolve NAME from the profile secret store, then the environment
@@ -6933,7 +6988,7 @@ aps service add <service-id> --type <type-or-adapter-alias> --profile <profile-i
       --require-bot-mention[=true|false]   Require Slack channel messages to mention the bot
       --route-table string                 Sender route table YAML for message services (replaces --default-action; relative paths resolve against the services directory)
       --signature-secret-env string        Environment variable holding the generic webhook HMAC secret or Ed25519 public key
-      --signing-secret-env string          Slack/WhatsApp provider signing secret environment variable (provider-native signature; for generic webhook auth use --signature-secret-env)
+      --signing-secret-env string          WhatsApp provider signing secret environment variable (provider-native signature; for generic webhook auth use --signature-secret-env)
       --site string                        Ticket adapter site or base URL
       --team string                        Linear team key or ID
       --template-name string               WhatsApp template name for business-initiated replies
@@ -6942,8 +6997,6 @@ aps service add <service-id> --type <type-or-adapter-alias> --profile <profile-i
       --uma-adapter string                 uma service adapter: discord.chat, http.mail, meta.whatsapp, microsoft.teams, relay.messages, slack.chat, telegram.messages, twilio.sms, twilio.whatsapp
       --verify-token string                WhatsApp Cloud webhook verification token
       --verify-token-env string            Environment variable holding WhatsApp Cloud verification token
-      --webhook-secret-token string        Telegram webhook secret token
-      --webhook-secret-token-env string    Environment variable holding Telegram webhook secret token
       --webhook-url string                 Public provider webhook URL used for signature validation
 ```
 

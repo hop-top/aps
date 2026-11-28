@@ -17,7 +17,7 @@ func auditEntries(t *testing.T, dir string) []map[string]any {
 }
 
 func TestAuditLogger_VerbatimIDsRoundTrip(t *testing.T) {
-	for _, p := range []MessengerPlatform{PlatformSlack, PlatformTelegram, PlatformDiscord} {
+	for _, p := range []MessengerPlatform{"slack", "telegram", PlatformDiscord} {
 		t.Run(string(p), func(t *testing.T) {
 			dir := t.TempDir()
 			a := NewAuditLogger(dir).WithPlatform(p)
@@ -40,7 +40,7 @@ func TestAuditLogger_VerbatimIDsRoundTrip(t *testing.T) {
 }
 
 func TestWorkspaceMessageLogger_VerbatimIDsRoundTrip(t *testing.T) {
-	for _, p := range []MessengerPlatform{PlatformSlack, PlatformTelegram, PlatformDiscord} {
+	for _, p := range []MessengerPlatform{"slack", "telegram", PlatformDiscord} {
 		t.Run(string(p), func(t *testing.T) {
 			dir := t.TempDir()
 			l := NewWorkspaceMessageLogger(dir, "m").WithPlatform(p)

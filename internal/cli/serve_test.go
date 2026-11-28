@@ -121,10 +121,12 @@ func TestBuildServerHandler_MessageServiceWebhookMounted(t *testing.T) {
 	if err := core.SaveService(&core.ServiceConfig{
 		ID:      "support-bot",
 		Type:    "message",
-		Adapter: "telegram",
+		Adapter: "sms",
 		Profile: "assistant",
 		Options: map[string]string{
 			"default_action": "reply",
+			"provider":       "generic",
+			"from":           "+15550100002",
 			"reply":          "none",
 		},
 	}); err != nil {
@@ -132,14 +134,11 @@ func TestBuildServerHandler_MessageServiceWebhookMounted(t *testing.T) {
 	}
 	handler := newTestHandler(t, "")
 
-	body := `{
-		"message": {
-			"message_id": 1,
-			"from": {"id": 456, "first_name": "Alice"},
-			"chat": {"id": -1001234567890, "type": "group"},
-			"text": "hello"
-		}
-	}`
+	payload, _, err := core.SyntheticMessageWebhookPayload("sms", map[string]string{"provider": "generic", "from": "+15550100002"})
+	if err != nil {
+		t.Fatalf("SyntheticMessageWebhookPayload: %v", err)
+	}
+	body := string(payload)
 	req := httptest.NewRequest(http.MethodPost, "/services/support-bot/webhook", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()

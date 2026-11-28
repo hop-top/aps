@@ -7,8 +7,8 @@ from that memory. Reference (key grammar, platform mapping, full stdin example):
 [Message conversation and thread policy](../dev/message-conversation-policy.md).
 
 Scope: message services under `aps serve`, added with
-`aps service add --type telegram|slack|sms|whatsapp|teams` (Discord: `--type uma
---uma-adapter discord.chat`) or, for email, `--type message --adapter email`. Adapter devices (`aps adapter exec`)
+`aps service add --type uma|sms|whatsapp` or, for
+email, `--type message --adapter email`. Adapter devices (`aps adapter exec`)
 are a separate stateless pipeline and record nothing.
 
 ## What a turn is

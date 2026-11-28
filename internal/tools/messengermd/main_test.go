@@ -1,13 +1,11 @@
 package main
 
 import (
-	"fmt"
 	"reflect"
 	"strconv"
 	"strings"
 	"testing"
 
-	adapters "hop.top/aps/internal/adapters/messenger"
 	messenger "hop.top/aps/internal/core/messenger"
 )
 
@@ -114,41 +112,6 @@ func TestFragmentOutputStable(t *testing.T) {
 	}
 }
 
-// TestPatternsTableIncludesTeams pins the drift fix: the patterns doc table
-// historically lacked the teams row; the fragment must carry it.
-func TestPatternsTableIncludesTeams(t *testing.T) {
-	meta, ok := messenger.PlatformMetaFor(messenger.PlatformTeams)
-	if !ok {
-		t.Fatal("no platform meta for teams")
-	}
-	var teamsRow string
-	for _, row := range bodyRows(t, fragmentPatternsTable) {
-		if strings.HasPrefix(row, "| `"+meta.Alias+"` |") {
-			teamsRow = row
-			break
-		}
-	}
-	if teamsRow == "" {
-		t.Fatal("patterns-table has no teams row")
-	}
-	got := cells(t, teamsRow)
-	want := []string{
-		"`" + meta.Alias + "`",
-		fmt.Sprintf("`type: message`, `adapter: %s`", meta.Platform),
-		meta.Normalize,
-		meta.Reply,
-		emptyCell, // teams has no Notes in the platform meta
-	}
-	if len(got) != len(want) {
-		t.Fatalf("teams row has %d cells, want %d: %q", len(got), len(want), teamsRow)
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Errorf("teams row cell %d = %q, want %q", i, got[i], want[i])
-		}
-	}
-}
-
 // TestCapabilityMatrixMatchesProviderMetadata checks every capability row
 // against the live Metadata() of the platform's first-class provider, and
 // that provider-less platforms only carry the documented Support string.
@@ -201,59 +164,6 @@ func TestCapabilityMatrixMatchesProviderMetadata(t *testing.T) {
 			if !strings.Contains(values[2], "`"+string(mode)+"`") {
 				t.Errorf("%s delivery cell %q missing mode %q", meta.Display, values[2], mode)
 			}
-		}
-	}
-}
-
-// TestCapabilityMatrixTeamsRowLive asserts the teams row cell by cell
-// against a freshly constructed TeamsProvider's Metadata().
-func TestCapabilityMatrixTeamsRowLive(t *testing.T) {
-	md := adapters.NewTeamsProvider(adapters.TeamsProviderConfig{}).Metadata()
-	meta, ok := messenger.PlatformMetaFor(messenger.PlatformTeams)
-	if !ok {
-		t.Fatal("no platform meta for teams")
-	}
-
-	toCells := func(booleans ...bool) []string {
-		out := make([]string, len(booleans))
-		for i, value := range booleans {
-			if value {
-				out[i] = "Yes"
-			} else {
-				out[i] = "No"
-			}
-		}
-		return out
-	}
-	capabilityCells := toCells(md.SupportsThreads, md.SupportsAttachments, md.SupportsReactions)
-
-	var teamsRow string
-	for _, row := range bodyRows(t, fragmentCapabilityMatrix) {
-		if strings.HasPrefix(row, "| "+meta.Display+" |") {
-			teamsRow = row
-			break
-		}
-	}
-	if teamsRow == "" {
-		t.Fatal("capability-matrix has no Teams row")
-	}
-	values := cells(t, teamsRow)
-	if len(values) != 6 {
-		t.Fatalf("Teams row has %d cells, want 6: %q", len(values), teamsRow)
-	}
-	for i, want := range capabilityCells {
-		if got := values[3+i]; got != want {
-			t.Errorf("Teams capability cell %d = %q, want %q from TeamsProvider.Metadata()", 3+i, got, want)
-		}
-	}
-	for _, mode := range md.IngressModes {
-		if !strings.Contains(values[1], "`"+string(mode)+"`") {
-			t.Errorf("Teams ingress cell %q missing mode %q", values[1], mode)
-		}
-	}
-	for _, mode := range md.DeliveryModes {
-		if !strings.Contains(values[2], "`"+string(mode)+"`") {
-			t.Errorf("Teams delivery cell %q missing mode %q", values[2], mode)
 		}
 	}
 }

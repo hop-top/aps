@@ -151,7 +151,7 @@ func TestNormalizedMessage_ConversationState(t *testing.T) {
 		{
 			name: "group channel without platform thread uses channel session",
 			msg: NormalizedMessage{
-				Platform:    string(PlatformSlack),
+				Platform:    "slack",
 				WorkspaceID: "T123",
 				Sender:      Sender{ID: "U123"},
 				Channel:     Channel{ID: "C01ABC2DEF", Type: ChannelTypeGroup},
@@ -174,7 +174,7 @@ func TestNormalizedMessage_ConversationState(t *testing.T) {
 		{
 			name: "platform thread narrows session identity",
 			msg: NormalizedMessage{
-				Platform:    string(PlatformSlack),
+				Platform:    "slack",
 				WorkspaceID: "T123",
 				Sender:      Sender{ID: "U123"},
 				Channel:     Channel{ID: "C01ABC2DEF", Type: ChannelTypeGroup},
@@ -199,7 +199,7 @@ func TestNormalizedMessage_ConversationState(t *testing.T) {
 		{
 			name: "direct messages include sender in identity",
 			msg: NormalizedMessage{
-				Platform: string(PlatformTelegram),
+				Platform: "telegram",
 				Sender:   Sender{ID: "456"},
 				Channel:  Channel{ID: "456", Type: ChannelTypeDirect},
 			},
@@ -272,9 +272,6 @@ func TestNormalizedMessage_ConversationState_DirectSendersDoNotShareSession(t *t
 
 func TestChannelIDFormat_MessagePlatforms(t *testing.T) {
 	tests := []MessengerPlatform{
-		PlatformTelegram,
-		PlatformSlack,
-		PlatformTeams,
 		PlatformDiscord,
 		PlatformSMS,
 		PlatformWhatsApp,

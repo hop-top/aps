@@ -88,13 +88,10 @@ func TestUmaFlagWarning_EachIgnoredFlagWarns(t *testing.T) {
 		{"verify-token-env", umaMetaArgs, []string{"--verify-token-env", "FAKE_VERIFY"}, "--verify-token-env"},
 		{"signing-secret-env", umaMetaArgs, []string{"--signing-secret-env", "FAKE_SECRET"}, "--signing-secret-env"},
 		{"signing-secret-env twilio", umaTwilioArgs, []string{"--signing-secret-env", "FAKE_SECRET"}, "--signing-secret-env"},
-		{"webhook-secret-token", umaTwilioArgs, []string{"--webhook-secret-token", "not-a-real-token"}, "--webhook-secret-token"},
-		{"webhook-secret-token-env", umaTwilioArgs, []string{"--webhook-secret-token-env", "FAKE"}, "--webhook-secret-token-env"},
 		{"auth-token-env", umaTwilioArgs, []string{"--auth-token-env", "FAKE_AUTH"}, "--auth-token-env"},
 		{"signature-secret-env", umaTwilioArgs, []string{"--signature-secret-env", "FAKE_SIG"}, "--signature-secret-env"},
 		{"bot-user-id", umaTwilioArgs, []string{"--bot-user-id", "U0123"}, "--bot-user-id"},
 		{"require-bot-mention", umaTwilioArgs, []string{"--require-bot-mention"}, "--require-bot-mention"},
-		{"dedup-ttl", umaTwilioArgs, []string{"--dedup-ttl", "5m"}, "--dedup-ttl"},
 		{"site", umaTwilioArgs, []string{"--site", "https://jira.example.com"}, "--site"},
 		{"project", umaTwilioArgs, []string{"--project", "OPS"}, "--project"},
 		{"jql", umaTwilioArgs, []string{"--jql", "assignee = me"}, "--jql"},
@@ -139,7 +136,7 @@ func TestUmaFlagWarning_AdviceNamesWhatToUse(t *testing.T) {
 func TestUmaFlagWarning_NeverEchoesAValue(t *testing.T) {
 	umaWarnEnv(t)
 	_, stderr, err := runAddSplit(t, "svc-uma", with(umaTwilioArgs,
-		"--verify-token", "hunter2-verify", "--webhook-secret-token", "hunter2-hook",
+		"--verify-token", "hunter2-verify", "--option", "webhook_secret_token=hunter2-hook",
 		"--option", "auth_token=hunter2-auth")...)
 	require.NoError(t, err, stderr)
 	assert.Len(t, warningLines(stderr), 3)
@@ -236,12 +233,6 @@ func TestUmaFlagWarning_NativeServicesAreUnchanged(t *testing.T) {
 			"--template-name", "hello", "--language-code", "en", "--template-required",
 			"--verify-token-env", "FAKE_VERIFY", "--signing-secret-env", "FAKE_SECRET",
 			"--env", "WHATSAPP_ACCESS_TOKEN=secret:WHATSAPP_ACCESS_TOKEN",
-		},
-		"slack": {
-			"--type", "slack", "--profile", "assistant", "--default-action", "triage",
-			"--bot-user-id", "U1", "--require-bot-mention", "--dedup-ttl", "5m",
-			"--env", "SLACK_BOT_TOKEN=secret:SLACK_BOT_TOKEN",
-			"--env", "SLACK_SIGNING_SECRET=secret:SLACK_SIGNING_SECRET",
 		},
 	}
 	for name, args := range native {

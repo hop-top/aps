@@ -753,6 +753,15 @@ var leafGuidance = map[string]kitcli.Guidance{
 			ns("aps adapter messenger list", "verify the migrated messengers"),
 		},
 	},
+	"aps migrate services": {
+		Examples: []kitcli.Example{
+			ex("Preview moving services of retired adapters", "aps migrate services --dry-run"),
+			ex("Move them, keeping a copy of each service file", "aps migrate services --backup"),
+		},
+		NextSteps: []kitcli.NextStep{
+			ns("aps service show <service-id>", "check the migrated service and what it still needs"),
+		},
+	},
 
 	// === observability ===
 	"aps observability toggle": {

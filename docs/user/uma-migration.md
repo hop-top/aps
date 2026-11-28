@@ -215,8 +215,7 @@ warning: --provider has no effect on a uma service: pick the provider with --uma
 | `--option` `medium`, `callback_url`, `callback_header` | Only `relay.messages` reads them | Omit them elsewhere |
 | `--option` `recipients`, `formats`, `recipient_header`, `trusted_authserv_id`, `authentication_results_field` | Only `http.mail` reads them | Omit them elsewhere |
 | `--reply` other than `none` on `http.mail`, or unset | `http.mail` receives only: a reply is refused and logged, never sent | `--reply none` |
-| `--webhook-secret-token`, `--webhook-secret-token-env` | Telegram options | Omit them |
-| `--bot-user-id`, `--require-bot-mention` outside `slack.chat`; `--dedup-ttl` | Slack options; `slack.chat` reads the first two, and drops a redelivered event by its event id | Omit them |
+| `--bot-user-id`, `--require-bot-mention` outside `slack.chat` | Slack options; `slack.chat` reads them | Omit them |
 | `--site`, `--project`, `--jql`, `--linear-workspace`, `--team`, `--group`, `--events` | Ticket options | Omit them |
 
 The generic webhook auth flags and options are `--auth-scheme`,

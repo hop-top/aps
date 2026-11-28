@@ -32,16 +32,16 @@ func TestAddCmd_DryRunShowsAliasResolution(t *testing.T) {
 	cmd.SetErr(&out)
 	cmd.SetArgs([]string{
 		"add", "support-bot",
-		"--type", "slack",
+		"--type", "sms",
 		"--profile", "assistant",
 		"--dry-run",
 	})
 
 	require.NoError(t, cmd.Execute())
 
-	assert.Contains(t, out.String(), "input_type: slack")
+	assert.Contains(t, out.String(), "input_type: sms")
 	assert.Contains(t, out.String(), "type: message")
-	assert.Contains(t, out.String(), "adapter: slack")
+	assert.Contains(t, out.String(), "adapter: sms")
 	assert.Contains(t, out.String(), "resolved_by: kit alias")
 	assert.Contains(t, out.String(), "dry_run: true")
 }
@@ -84,13 +84,12 @@ func TestServiceStatus_MessageServiceReportsOperatorFields(t *testing.T) {
 	require.NoError(t, core.SaveService(&core.ServiceConfig{
 		ID:      "support-bot",
 		Type:    "message",
-		Adapter: "telegram",
+		Adapter: "sms",
 		Profile: "assistant",
-		Env: map[string]string{
-			"TELEGRAM_BOT_TOKEN": "secret:telegram",
-		},
 		Options: map[string]string{
 			"default_action": "reply",
+			"provider":       "generic",
+			"from":           "+15550100001",
 			"receive":        "webhook",
 			"reply":          "text",
 		},
@@ -154,40 +153,14 @@ func TestServiceStatus_MessageServiceReportsOperatorFields(t *testing.T) {
 	assert.Contains(t, out.String(), "start: aps service start support-bot")
 }
 
-func TestAddCmd_TelegramPersistsWebhookSecretTokenOption(t *testing.T) {
-	t.Setenv("XDG_DATA_HOME", filepath.Join(t.TempDir(), "data"))
-
-	cmd := newTestServiceCmd()
-	var out bytes.Buffer
-	cmd.SetOut(&out)
-	cmd.SetErr(&out)
-	cmd.SetArgs([]string{
-		"add", "support-bot",
-		"--type", "telegram",
-		"--profile", "assistant",
-		"--default-action", "reply",
-		"--env", "TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN",
-		"--webhook-secret-token-env", "TELEGRAM_WEBHOOK_SECRET",
-	})
-	require.NoError(t, cmd.Execute())
-	assert.Contains(t, out.String(), "config_valid: true")
-
-	show := newTestServiceCmd()
-	var showOut bytes.Buffer
-	show.SetOut(&showOut)
-	show.SetErr(&showOut)
-	show.SetArgs([]string{"show", "support-bot"})
-	require.NoError(t, show.Execute())
-	assert.Contains(t, showOut.String(), "webhook_secret_token_env: TELEGRAM_WEBHOOK_SECRET")
-}
-
 func TestServiceTest_InvalidMessageConfigFailsBeforeProbe(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", filepath.Join(t.TempDir(), "data"))
 	require.NoError(t, core.SaveService(&core.ServiceConfig{
 		ID:      "support-bot",
 		Type:    "message",
-		Adapter: "telegram",
+		Adapter: "sms",
 		Profile: "assistant",
+		Options: map[string]string{"provider": "twilio", "from": "+15550100001"},
 	}))
 
 	cmd := newTestServiceCmd()
@@ -201,7 +174,7 @@ func TestServiceTest_InvalidMessageConfigFailsBeforeProbe(t *testing.T) {
 	assert.Contains(t, err.Error(), "service config is invalid")
 	assert.Contains(t, out.String(), "config_valid: false")
 	assert.Contains(t, out.String(), "config_issue: message service requires option default_action")
-	assert.Contains(t, out.String(), "config_issue: missing env binding TELEGRAM_BOT_TOKEN")
+	assert.Contains(t, out.String(), "config_issue: missing env binding TWILIO_ACCOUNT_SID")
 	assert.Contains(t, out.String(), "webhook_url: http://127.0.0.1:8080/services/support-bot/webhook")
 }
 
@@ -212,47 +185,6 @@ func TestServiceShowAndTest_FirstClassMessageProvidersUseXRRProbe(t *testing.T) 
 		wantReplies string
 		assertProbe func(*testing.T, *http.Request, []byte)
 	}{
-		{
-			name: "telegram",
-			service: &core.ServiceConfig{
-				ID:      "telegram-support",
-				Type:    "message",
-				Adapter: "telegram",
-				Profile: "assistant",
-				Env:     map[string]string{"TELEGRAM_BOT_TOKEN": "secret:TELEGRAM_BOT_TOKEN"},
-				Options: map[string]string{
-					"default_action":       "assistant=handle_telegram",
-					"webhook_secret_token": "telegram-secret",
-					"reply":                "text",
-				},
-			},
-			wantReplies: "replies: telegram text",
-			assertProbe: func(t *testing.T, req *http.Request, _ []byte) {
-				assert.Equal(t, "telegram-secret", req.Header.Get("X-Telegram-Bot-Api-Secret-Token"))
-			},
-		},
-		{
-			name: "slack",
-			service: &core.ServiceConfig{
-				ID:      "slack-support",
-				Type:    "message",
-				Adapter: "slack",
-				Profile: "assistant",
-				Env: map[string]string{
-					"SLACK_BOT_TOKEN":      "xoxb-test",
-					"SLACK_SIGNING_SECRET": "test-secret",
-				},
-				Options: map[string]string{
-					"default_action": "assistant=handle_slack",
-					"reply":          "text",
-				},
-			},
-			wantReplies: "replies: slack text",
-			assertProbe: func(t *testing.T, req *http.Request, _ []byte) {
-				assert.NotEmpty(t, req.Header.Get("X-Slack-Request-Timestamp"))
-				assert.NotEmpty(t, req.Header.Get("X-Slack-Signature"))
-			},
-		},
 		{
 			name: "sms",
 			service: &core.ServiceConfig{
@@ -420,10 +352,10 @@ func TestServiceRoutes_MessageService(t *testing.T) {
 	add := newTestServiceCmd()
 	add.SetArgs([]string{
 		"add", "support-bot",
-		"--type", "telegram",
+		"--type", "sms",
 		"--profile", "assistant",
 		"--default-action", "reply",
-		"--env", "TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN",
+		"--provider", "generic", "--from", "+15550100001",
 	})
 	require.NoError(t, add.Execute())
 
@@ -577,15 +509,15 @@ func TestServiceShow_SurfaceMaturityLabels(t *testing.T) {
 		{
 			name: "message",
 			args: []string{
-				"add", "support-bot-matrix", "--type", "telegram", "--profile", "assistant",
-				"--default-action", "reply", "--env", "TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN",
+				"add", "support-bot-matrix", "--type", "sms", "--profile", "assistant",
+				"--default-action", "reply", "--provider", "generic", "--from", "+15550100001",
 			},
 			want: []string{
 				"type: message",
-				"adapter: telegram",
+				"adapter: sms",
 				"receives: HTTP POST /services/support-bot-matrix/webhook",
 				"executes: normalized message execution handoff",
-				"replies: telegram provider delivery",
+				"replies: generic provider delivery",
 				"maturity: ready",
 			},
 		},
@@ -701,13 +633,13 @@ func TestAddCmd_HelpShowsResolvedAlias(t *testing.T) {
 	var out bytes.Buffer
 	cmd.SetOut(&out)
 	cmd.SetErr(&out)
-	cmd.SetArgs([]string{"add", "--type", "slack", "--help"})
+	cmd.SetArgs([]string{"add", "--type", "sms", "--help"})
 
 	require.NoError(t, cmd.Execute())
 	assert.Contains(t, out.String(), "Resolved:")
-	assert.Contains(t, out.String(), "input_type: slack")
+	assert.Contains(t, out.String(), "input_type: sms")
 	assert.Contains(t, out.String(), "type: message")
-	assert.Contains(t, out.String(), "adapter: slack")
+	assert.Contains(t, out.String(), "adapter: sms")
 }
 
 func TestAddCmd_PersistsMessageAdapterOptions(t *testing.T) {
@@ -719,16 +651,15 @@ func TestAddCmd_PersistsMessageAdapterOptions(t *testing.T) {
 		wantOutput []string
 	}{
 		{
-			name: "slack first class options",
+			name: "uma slack.chat options",
 			args: []string{
 				"add", "slack-support",
-				"--type", "slack",
+				"--type", "uma", "--uma-adapter", "slack.chat",
 				"--profile", "assistant",
 				"--allowed-channel", "C012CHAN",
-				"--signing-secret-env", "SLACK_SIGNING_SECRET",
+				"--option", "team_id=T012TEAM",
 				"--bot-user-id", "U012BOT",
 				"--require-bot-mention",
-				"--dedup-ttl", "24h",
 				"--default-action", "assistant=handle_slack",
 				"--reply", "text",
 				"--env", "SLACK_BOT_TOKEN=secret:SLACK_BOT_TOKEN",
@@ -736,12 +667,12 @@ func TestAddCmd_PersistsMessageAdapterOptions(t *testing.T) {
 			},
 			wantOutput: []string{
 				"type: message",
-				"adapter: slack",
+				"adapter: uma",
 				"allowed_channels: C012CHAN",
-				"signing_secret_env: SLACK_SIGNING_SECRET",
+				"team_id: T012TEAM",
 				"bot_user_id: U012BOT",
 				"require_bot_mention: true",
-				"dedup_ttl: 24h",
+				"uma_adapter: slack.chat",
 				"default_action: assistant=handle_slack",
 				"reply: text",
 			},
@@ -879,10 +810,10 @@ func TestAddCmd_ExistingServiceRequiresForce(t *testing.T) {
 	first := newTestServiceCmd()
 	first.SetArgs([]string{
 		"add", "support-bot",
-		"--type", "telegram",
+		"--type", "sms",
 		"--profile", "assistant",
 		"--default-action", "reply",
-		"--env", "TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN",
+		"--provider", "generic", "--from", "+15550100001",
 	})
 	require.NoError(t, first.Execute())
 
@@ -892,10 +823,10 @@ func TestAddCmd_ExistingServiceRequiresForce(t *testing.T) {
 	second.SetErr(&out)
 	second.SetArgs([]string{
 		"add", "support-bot",
-		"--type", "telegram",
+		"--type", "sms",
 		"--profile", "other",
 		"--default-action", "triage",
-		"--env", "TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN",
+		"--provider", "generic", "--from", "+15550100001",
 	})
 	err := second.Execute()
 	require.Error(t, err)
@@ -914,10 +845,10 @@ func TestAddCmd_ExistingServiceRequiresForce(t *testing.T) {
 	forced.SetErr(&forcedOut)
 	forced.SetArgs([]string{
 		"add", "support-bot",
-		"--type", "telegram",
+		"--type", "sms",
 		"--profile", "other",
 		"--default-action", "triage",
-		"--env", "TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN",
+		"--provider", "generic", "--from", "+15550100001",
 		"--force",
 	})
 	require.NoError(t, forced.Execute())
@@ -1020,8 +951,8 @@ func TestAddCmd_SignatureSecretEnvFlagFeedsGenericAuth(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "hmac-sha256", service.Options["auth_scheme"])
 	assert.Equal(t, "MAIL_BRIDGE_SECRET", service.Options["signature_secret_env"])
-	_, hasSlackOnly := service.Options["signing_secret_env"]
-	assert.False(t, hasSlackOnly, "--signature-secret-env must not land in the Slack-only signing_secret_env option")
+	_, hasProviderOnly := service.Options["signing_secret_env"]
+	assert.False(t, hasProviderOnly, "--signature-secret-env must not land in the provider-signature signing_secret_env option")
 
 	show := newTestServiceCmd()
 	var showOut bytes.Buffer
@@ -1071,17 +1002,6 @@ func TestAddCmd_OptionFlagRejectsMalformedAndYieldsToNamedFlags(t *testing.T) {
 func TestServiceShow_AuthSummaryForProviderHooksAndNone(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", filepath.Join(t.TempDir(), "data"))
 	require.NoError(t, core.SaveService(&core.ServiceConfig{
-		ID:      "slack-support",
-		Type:    "message",
-		Adapter: "slack",
-		Profile: "assistant",
-		Env: map[string]string{
-			"SLACK_BOT_TOKEN":      "secret:SLACK_BOT_TOKEN",
-			"SLACK_SIGNING_SECRET": "secret:SLACK_SIGNING_SECRET",
-		},
-		Options: map[string]string{"default_action": "assistant=handle_slack"},
-	}))
-	require.NoError(t, core.SaveService(&core.ServiceConfig{
 		ID:      "sms-alerts",
 		Type:    "message",
 		Adapter: "sms",
@@ -1109,12 +1029,6 @@ func TestServiceShow_AuthSummaryForProviderHooksAndNone(t *testing.T) {
 		require.NoError(t, cmd.Execute())
 		return out.String()
 	}
-
-	slack := show("slack-support")
-	assert.Contains(t, slack, "auth:\n  scheme: slack-signing-secret\n")
-	assert.Contains(t, slack, "  header: X-Slack-Signature")
-	assert.Contains(t, slack, "  signature_secret_env: SLACK_SIGNING_SECRET")
-	assert.Contains(t, slack, "  timestamp_header: X-Slack-Request-Timestamp")
 
 	sms := show("sms-alerts")
 	assert.Contains(t, sms, "auth:\n  scheme: twilio-signature\n")
@@ -1281,9 +1195,8 @@ func TestAddCmd_NativeServiceHasNoHistoryNote(t *testing.T) {
 	cmd.SetOut(&out)
 	cmd.SetErr(&out)
 	cmd.SetArgs([]string{
-		"add", "support-bot", "--type", "telegram", "--profile", "assistant", "--default-action", "reply",
-		"--env", "TELEGRAM_BOT_TOKEN=secret:TELEGRAM_BOT_TOKEN",
-		"--webhook-secret-token-env", "TELEGRAM_WEBHOOK_SECRET",
+		"add", "support-bot", "--type", "sms", "--profile", "assistant", "--default-action", "reply",
+		"--provider", "generic", "--from", "+15550100001",
 	})
 	require.NoError(t, cmd.Execute(), out.String())
 	assert.NotContains(t, out.String(), "note:")

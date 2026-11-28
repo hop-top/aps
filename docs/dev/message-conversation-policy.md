@@ -4,7 +4,7 @@ Message services normalize platform events into `NormalizedMessage`, then derive
 one APS conversation identity and one APS session identity from that normalized
 shape.
 
-This policy applies to message services (`telegram`, `slack`, `discord` through uma, `sms`,
+This policy applies to message services (`uma`, `sms`,
 and `whatsapp`) and to the legacy messenger-device pipeline. It does not define
 provider delivery APIs.
 

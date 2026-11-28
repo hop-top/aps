@@ -12,6 +12,7 @@ import (
 	"hop.top/aps/internal/core"
 	coremessenger "hop.top/aps/internal/core/messenger"
 	"hop.top/aps/internal/core/protocol"
+	"hop.top/aps/internal/logging"
 	"hop.top/kit/go/ai/ext"
 )
 
@@ -130,6 +131,12 @@ func (a *Adapter) RegisterRoutes(mux *http.ServeMux, apsCore protocol.APSCore) e
 	// receiver, which refuses the ones it does not serve.
 	mux.HandleFunc("/services/{service}/webhook", func(w http.ResponseWriter, r *http.Request) {
 		serviceID := r.PathValue("service")
+		if isRetiredService(serviceID) {
+			// Not served: the one answer is how to move the service. It names
+			// the command and nothing of the configuration.
+			writeError(w, http.StatusGone, core.RetiredServiceNotice())
+			return
+		}
 		if r.Method != http.MethodPost && !isUmaService(serviceID) {
 			w.Header().Set("Allow", http.MethodPost)
 			http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
@@ -159,6 +166,7 @@ func (a *Adapter) RegisterRoutes(mux *http.ServeMux, apsCore protocol.APSCore) e
 // starts none on its own, so a command that merely registers routes, or a
 // service with a webhook, runs no receiver. ctx ends them, as Stop does.
 func (a *Adapter) StartReceivers(ctx context.Context) error {
+	logRetiredServices(a.umaSeams.log())
 	a.mu.RLock()
 	uma := a.uma
 	a.mu.RUnlock()
@@ -182,6 +190,29 @@ func (a *Adapter) mountUma(router *MessageRouter) *umaMounts {
 		previous.close()
 	}
 	return mounts
+}
+
+// isRetiredService reports whether the id names a persisted service whose
+// adapter was retired.
+func isRetiredService(serviceID string) bool {
+	service, err := core.LoadService(serviceID)
+	if err != nil {
+		return false
+	}
+	_, retired := core.ServiceMigrationFor(service)
+	return retired
+}
+
+// logRetiredServices logs, once, each service `aps serve` does not serve
+// because its adapter was retired, with what to do about it. A service that
+// cannot be read is skipped: serve never stops for one.
+func logRetiredServices(log *logging.Logger) {
+	services, _ := core.ListServices()
+	for _, service := range services {
+		if issue, retired := core.RetiredServiceIssue(service); retired {
+			log.Warn("service not served", "service", service.ID, "reason", issue)
+		}
+	}
 }
 
 // isUmaService reports whether the id names a persisted message service

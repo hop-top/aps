@@ -11,7 +11,7 @@ import (
 
 // stubChatTurnRunner returns a fixed ChatTurnResult and captures the turn
 // the executor passed in. The shape mirrors captureChatTurnRunner in
-// telegram_provider_test.go but keeps this test self-contained.
+// the chat handler tests but keeps this test self-contained.
 type stubChatTurnRunner struct {
 	turn   ChatTurn
 	result *ChatTurnResult
@@ -32,7 +32,7 @@ func (s *stubChatTurnRunner) RunChatTurn(_ context.Context, turn ChatTurn) (*Cha
 func newChatHandoff(text string) msgtypes.ExecutionHandoff {
 	msg := &msgtypes.NormalizedMessage{
 		ID:        "msg-1",
-		Platform:  string(msgtypes.PlatformTelegram),
+		Platform:  "telegram",
 		Channel:   msgtypes.Channel{ID: "channel-1"},
 		Sender:    msgtypes.Sender{ID: "sender-1"},
 		Text:      text,

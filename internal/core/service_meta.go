@@ -71,10 +71,7 @@ var messageAdapterDocNotes = map[string]string{
 //
 //nolint:goconst // adapter catalogue; literals are the data
 var messageAdapterNoDocNote = map[string]bool{
-	"slack":    true,
 	"sms":      true,
-	"teams":    true,
-	"telegram": true,
 	"whatsapp": true,
 }
 

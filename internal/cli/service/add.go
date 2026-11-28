@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -55,16 +56,14 @@ accepted and warned about on stderr, once per flag; the service is still added.
 	cmd.Flags().StringVar(&opts.from, "from", "", "Sender phone number or provider identity")
 	cmd.Flags().StringVar(&opts.webhookURL, "webhook-url", "", "Public provider webhook URL used for signature validation")
 	cmd.Flags().StringVar(&opts.phoneNumberID, "phone-number-id", "", "WhatsApp phone number ID")
-	cmd.Flags().StringVar(&opts.webhookSecretToken, "webhook-secret-token", "", "Telegram webhook secret token")
-	cmd.Flags().StringVar(&opts.webhookSecretTokenEnv, "webhook-secret-token-env", "", "Environment variable holding Telegram webhook secret token")
 	cmd.Flags().StringVar(&opts.verifyToken, "verify-token", "", "WhatsApp Cloud webhook verification token")
 	cmd.Flags().StringVar(&opts.verifyTokenEnv, "verify-token-env", "", "Environment variable holding WhatsApp Cloud verification token")
 	cmd.Flags().StringArrayVar(&opts.allowedChannels, "allowed-channel", nil, "Allowed message channel ID, repeatable")
 	cmd.Flags().StringArrayVar(&opts.allowedGuilds, "allowed-guild", nil, "Allowed Discord guild ID, repeatable")
-	cmd.Flags().StringArrayVar(&opts.allowedChats, "allowed-chat", nil, "Allowed Telegram chat ID, repeatable")
+	cmd.Flags().StringArrayVar(&opts.allowedChats, "allowed-chat", nil, "Allowed chat ID, repeatable")
 	cmd.Flags().StringArrayVar(&opts.allowedNumbers, "allowed-number", nil, "Allowed phone number, repeatable")
 	cmd.Flags().StringArrayVar(&opts.allowedSenders, "allowed-sender", nil, "Allowed email sender: exact address or *@domain glob (case-insensitive), repeatable")
-	cmd.Flags().StringVar(&opts.signingSecretEnv, "signing-secret-env", "", "Slack/WhatsApp provider signing secret environment variable (provider-native signature; for generic webhook auth use --signature-secret-env)")
+	cmd.Flags().StringVar(&opts.signingSecretEnv, "signing-secret-env", "", "WhatsApp provider signing secret environment variable (provider-native signature; for generic webhook auth use --signature-secret-env)")
 	cmd.Flags().StringVar(&opts.authScheme, "auth-scheme", "", "Generic webhook auth scheme: "+strings.Join(core.AuthSchemes, ", ")+" (bearer/token read --auth-token-env; hmac-sha256/ed25519 read --signature-secret-env)")
 	cmd.Flags().StringVar(&opts.authTokenEnv, "auth-token-env", "", "Environment variable holding the generic webhook bearer/token secret")
 	cmd.Flags().StringVar(&opts.signatureSecretEnv, "signature-secret-env", "", "Environment variable holding the generic webhook HMAC secret or Ed25519 public key")
@@ -74,7 +73,6 @@ accepted and warned about on stderr, once per flag; the service is still added.
 	cmd.Flags().BoolVar(&opts.templateRequired, "template-required", false, "Require WhatsApp outbound delivery to use a template")
 	cmd.Flags().StringVar(&opts.botUserID, "bot-user-id", "", "Slack bot user ID used for mention-only routing")
 	cmd.Flags().BoolVar(&opts.requireBotMention, "require-bot-mention", false, "Require Slack channel messages to mention the bot")
-	cmd.Flags().StringVar(&opts.dedupTTL, "dedup-ttl", "", "Slack Events API duplicate event retention duration")
 	cmd.Flags().StringVar(&opts.defaultAction, "default-action", "", "Default profile action for routed messages or tickets")
 	cmd.Flags().StringVar(&opts.routeTable, "route-table", "", "Sender route table YAML for message services (replaces --default-action; relative paths resolve against the services directory)")
 	cmd.Flags().StringVar(&opts.contacts, "contacts", "", "Contacts snapshot YAML consulted by --route-table (org:/contact: selectors)")
@@ -116,58 +114,64 @@ accepted and warned about on stderr, once per flag; the service is still added.
 }
 
 type addOptions struct {
-	typeInput             string
-	adapter               string
-	profile               string
-	env                   []string
-	labels                []string
-	description           string
-	site                  string
-	project               string
-	jql                   string
-	workspace             string
-	team                  string
-	group                 string
-	events                string
-	receive               string
-	provider              string
-	umaAdapter            string
-	from                  string
-	webhookURL            string
-	phoneNumberID         string
-	webhookSecretToken    string
-	webhookSecretTokenEnv string
-	verifyToken           string
-	verifyTokenEnv        string
-	allowedChannels       []string
-	allowedGuilds         []string
-	allowedChats          []string
-	allowedNumbers        []string
-	allowedSenders        []string
-	signingSecretEnv      string
-	authScheme            string
-	authTokenEnv          string
-	signatureSecretEnv    string
-	options               []string
-	templateName          string
-	languageCode          string
-	templateRequired      bool
-	botUserID             string
-	requireBotMention     bool
-	dedupTTL              string
-	defaultAction         string
-	routeTable            string
-	contacts              string
-	reply                 string
-	historyTurns          int
-	force                 bool
-	dryRun                bool
+	typeInput          string
+	adapter            string
+	profile            string
+	env                []string
+	labels             []string
+	description        string
+	site               string
+	project            string
+	jql                string
+	workspace          string
+	team               string
+	group              string
+	events             string
+	receive            string
+	provider           string
+	umaAdapter         string
+	from               string
+	webhookURL         string
+	phoneNumberID      string
+	verifyToken        string
+	verifyTokenEnv     string
+	allowedChannels    []string
+	allowedGuilds      []string
+	allowedChats       []string
+	allowedNumbers     []string
+	allowedSenders     []string
+	signingSecretEnv   string
+	authScheme         string
+	authTokenEnv       string
+	signatureSecretEnv string
+	options            []string
+	templateName       string
+	languageCode       string
+	templateRequired   bool
+	botUserID          string
+	requireBotMention  bool
+	defaultAction      string
+	routeTable         string
+	contacts           string
+	reply              string
+	historyTurns       int
+	force              bool
+	dryRun             bool
 }
 
 func runAdd(cmd *cobra.Command, id string, opts addOptions) error {
 	resolved, err := core.ResolveServiceType(opts.typeInput, opts.adapter)
 	if err != nil {
+		// An alias of a retired adapter no longer resolves; say why.
+		for _, serviceType := range []string{core.ServiceTypeMessage, core.ServiceTypeTicket} {
+			if refusal, retired := core.RetiredServiceAddRefusal(&core.ServiceConfig{Type: serviceType, Adapter: opts.typeInput}); retired {
+				return errors.New(refusal)
+			}
+		}
 		return err
+	}
+	if refusal, retired := core.RetiredServiceAddRefusal(&core.ServiceConfig{Type: resolved.Type, Adapter: resolved.Adapter}); retired {
+		return errors.New(refusal)
 	}
 	if strings.TrimSpace(opts.profile) == "" {
 		return fmt.Errorf("--profile is required")
@@ -320,8 +324,6 @@ func serviceOptions(opts addOptions, raw map[string]string) map[string]string {
 	addOption(options, "from", opts.from)
 	addOption(options, "webhook_url", opts.webhookURL)
 	addOption(options, "phone_number_id", opts.phoneNumberID)
-	addOption(options, "webhook_secret_token", opts.webhookSecretToken)
-	addOption(options, "webhook_secret_token_env", opts.webhookSecretTokenEnv)
 	addOption(options, "verify_token", opts.verifyToken)
 	addOption(options, "verify_token_env", opts.verifyTokenEnv)
 	addOption(options, "allowed_channels", joinValues(opts.allowedChannels))
@@ -342,7 +344,6 @@ func serviceOptions(opts addOptions, raw map[string]string) map[string]string {
 	if opts.requireBotMention {
 		addOption(options, "require_bot_mention", "true")
 	}
-	addOption(options, "dedup_ttl", opts.dedupTTL)
 	addOption(options, "default_action", opts.defaultAction)
 	addOption(options, "reply", opts.reply)
 	if opts.historyTurns > 0 {

@@ -120,9 +120,6 @@ type ServiceValidator struct {
 func NewServiceValidator() *ServiceValidator {
 	return &ServiceValidator{
 		Hooks: ProviderAuthHooks{
-			string(PlatformTelegram): TelegramAuthHook{},
-			string(PlatformSlack):    SlackAuthHook{},
-			string(PlatformTeams):    TeamsAuthHook{},
 			string(PlatformWhatsApp): WhatsAppAuthHook{},
 			"whatsapp-cloud":         WhatsAppAuthHook{},
 			"twilio":                 TwilioWebhookValidator{},
@@ -230,11 +227,6 @@ func (v *ServiceValidator) ValidateMessage(service ServiceValidationConfig, msg 
 	if service.Adapter == string(PlatformWhatsApp) {
 		if phoneNumberID := strings.TrimSpace(opts["phone_number_id"]); phoneNumberID != "" && !containsAny([]string{phoneNumberID}, msg.Channel.ID, msg.Channel.PlatformID) {
 			return ErrSenderNotAllowed(service.ID, fmt.Sprintf("phone_number_id %q is not allowed", safeID(msg.Channel.ID)))
-		}
-	}
-	if service.Adapter == string(PlatformSlack) && truthyOption(opts["require_bot_mention"]) && msg.Channel.Type != ChannelTypeDirect {
-		if !slackBotMentioned(msg, opts["bot_user_id"]) {
-			return ErrSenderNotAllowed(service.ID, "Slack bot mention is required")
 		}
 	}
 	return nil
@@ -460,23 +452,6 @@ func mergeAuthRequirements(base, override AuthRequirements) AuthRequirements {
 	return base
 }
 
-type SlackAuthHook struct{}
-
-func (SlackAuthHook) AuthRequirements(service ServiceValidationConfig) AuthRequirements {
-	scheme := AuthScheme(strings.TrimSpace(strings.ToLower(service.Options["auth_scheme"])))
-	if scheme != AuthSchemeNone && scheme != AuthSchemeSlack {
-		return AuthRequirements{}
-	}
-	return AuthRequirements{
-		Scheme:             AuthSchemeSlack,
-		Header:             "X-Slack-Signature",
-		SignatureSecret:    firstConfigured(service.Options["signing_secret"], serviceEnvLiteral(service.Env, "SLACK_SIGNING_SECRET")),
-		SignatureSecretEnv: firstConfigured(service.Options["signing_secret_env"], serviceEnvSecretName(service.Env, "SLACK_SIGNING_SECRET"), "SLACK_SIGNING_SECRET"),
-		TimestampHeader:    "X-Slack-Request-Timestamp",
-		TimestampTolerance: parseDurationOption(service.Options["timestamp_tolerance"], 5*time.Minute),
-	}
-}
-
 // serviceEnvLiteral returns the binding only when it is a literal credential.
 // A "secret:NAME" binding names a secret rather than carrying one, so it is
 // not a literal.
@@ -582,20 +557,4 @@ func safeID(value string) string {
 		return value
 	}
 	return value[:61] + "..."
-}
-
-func slackBotMentioned(msg *NormalizedMessage, botUserID string) bool {
-	if msg == nil {
-		return false
-	}
-	if msg.PlatformMetadata != nil {
-		if mentioned, ok := msg.PlatformMetadata["slack_bot_mentioned"].(bool); ok && mentioned {
-			return true
-		}
-		if eventType, ok := msg.PlatformMetadata["slack_event_type"].(string); ok && eventType == "app_mention" {
-			return true
-		}
-	}
-	botUserID = strings.TrimSpace(botUserID)
-	return botUserID != "" && strings.Contains(msg.Text, "<@"+botUserID+">")
 }

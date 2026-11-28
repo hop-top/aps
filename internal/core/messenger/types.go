@@ -283,9 +283,6 @@ func (l *ProfileMessengerLink) GetActionForChannel(channelID string) (string, bo
 type MessengerPlatform string
 
 const (
-	PlatformTelegram MessengerPlatform = "telegram"
-	PlatformSlack    MessengerPlatform = "slack"
-	PlatformTeams    MessengerPlatform = "teams"
 	PlatformDiscord  MessengerPlatform = "discord"
 	PlatformGitHub   MessengerPlatform = "github"
 	PlatformEmail    MessengerPlatform = "email"

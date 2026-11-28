@@ -20,8 +20,6 @@ Interactive setup for Telegram messenger integration with APS profiles.
 
 **No arguments** - fully interactive and guided.
 
-**See also:** `docs/TELEGRAM_SETUP.md` for detailed documentation.
-
 ---
 
 ### `setup-messenger.sh`

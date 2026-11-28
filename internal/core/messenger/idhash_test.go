@@ -227,7 +227,7 @@ func TestPhonePlatforms_RedactedWithStableHash(t *testing.T) {
 func TestVerbatimPlatforms_NoHash(t *testing.T) {
 	useKeyFile(t, t.TempDir())
 	dir := t.TempDir()
-	a := NewAuditLogger(dir).WithPlatform(PlatformSlack)
+	a := NewAuditLogger(dir).WithPlatform("slack")
 	if err := a.LogMappingChanged("m", "prof", "C01ABC2DEF", "", "x"); err != nil {
 		t.Fatal(err)
 	}

@@ -16,7 +16,6 @@ import (
 	"strings"
 	"time"
 
-	adapters "hop.top/aps/internal/adapters/messenger"
 	messenger "hop.top/aps/internal/core/messenger"
 )
 
@@ -105,9 +104,6 @@ func aliasedAdapters() []messenger.PlatformMeta {
 // never touches transports.
 func firstClassProviders() map[messenger.MessengerPlatform]messenger.MessageProvider {
 	return map[messenger.MessengerPlatform]messenger.MessageProvider{
-		messenger.PlatformTelegram: adapters.NewTelegramProvider(adapters.TelegramProviderConfig{}),
-		messenger.PlatformSlack:    adapters.NewSlackProvider(adapters.SlackProviderConfig{}),
-		messenger.PlatformTeams:    adapters.NewTeamsProvider(adapters.TeamsProviderConfig{}),
 		messenger.PlatformSMS:      messenger.NewSMSProvider(messenger.SMSProviderConfig{}, nil),
 		messenger.PlatformWhatsApp: messenger.NewWhatsAppProvider(messenger.WhatsAppProviderConfig{}, nil),
 	}
