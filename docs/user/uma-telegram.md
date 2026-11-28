@@ -66,15 +66,22 @@ available.
 | File attachments | `telegram:file:<id>` descriptors, never fetched | Same |
 | Sender and chat names | First and last name, username, chat title | The numeric id; uma carries ids only |
 | Message id | `telegram:update:<update id>` | `telegram:message:<chat id>:<message id>` |
-| Bot command (`/start`) | Run as text | Not run: uma reports it as an interaction, which the bridge does not read |
-| Button press (`callback_query`) | Run, `callback_data` as text | Not run: an interaction |
+| Bot command (`/start payload`) | Run, the command text as the message text | Run, the full command text (`/start payload`) as the message text; `telegram_update_kind` is `command`. Commands addressed to another bot (`/start@other_bot`) are not run |
+| Button press (`callback_query`) | Run, `callback_data` as text | Run, `callback_data` as the message text; `telegram_update_kind` is `callback_query`. The pressed button's message id is `telegram_message_id`; the callback query id is not available, uma keeps it to itself |
+| Reply to a button press | Ordinary message; the press is never answered, so the client shows a progress bar | Ordinary message; uma then answers the callback query, with no text, to clear the progress bar. An action that sends no reply leaves the bar until Telegram clears it |
 | Edit of a message already seen | Runs the action again | Not run: a message update |
 | Edit of a message never seen | Runs the action | Runs the action |
 | Reaction updates | Not handled | Not run |
-| Reply | `sendMessage` text, in the chat, topic and as a reply | Same, queued and sent by the engine |
+| Reply | `sendMessage` text, in the chat, topic and as a reply | Same, queued and sent by the engine. The reply to a command or button press goes to the chat, not into a forum topic, and quotes nothing: uma places a reply in a topic only through the message it answers |
 | Reply over 4096 characters | Sent; Telegram refuses it | Refused before sending |
 | Flood control | None | Waited out and retried by uma |
 | Delivery status | `success` once sent | `accepted` once queued; later failures are not reported to the action |
 
-A service that depends on commands, button presses or edits should stay on the
-native provider.
+Commands and button presses follow the same service policy as a message from
+that chat (`allowed_chats`) and are de-duplicated the same
+way, so a redelivery runs the action once. `mentions_only` does not apply to
+them: a command for the bot and a press on its own button are always for it.
+
+A service that depends on actions re-running when a message is edited, or on
+replies inside forum topics to commands and button presses, should stay on
+the native provider.

@@ -307,19 +307,15 @@ func TestTelegramRedeliveredUpdateRunsTheActionOnce(t *testing.T) {
 	assert.ElementsMatch(t, []string{"once", "marker"}, texts)
 }
 
-// What the native provider turned into a message and the uma-hosted path
-// does not: a bot command and a button press are uma interactions, and an
-// edit of a message uma already holds is uma's message update. The bridge
-// subscribes to received messages only, so none of them reaches an action
-// (the native provider ran the action again on each of them). An edit of a
-// message uma never saw is recorded as that message, and does run. This test
-// records the gap; the parity table in the service documentation lists it.
-func TestTelegramCommandsButtonPressesAndEditsOfKnownMessagesAreNotMessagesOnTheUmaPath(t *testing.T) {
+// An edit of a message uma already holds is uma's message update, not a new
+// message: the bridge does not run the action again for it, as the native
+// provider did. An edit of a message uma never saw is recorded as that
+// message, and does run. The parity table in the service documentation lists
+// the gap. Commands and button presses, which this test used to pin as not
+// run, are interactions the bridge now runs (telegram_interaction_test.go).
+func TestTelegramEditOfAKnownMessageIsNotMessageOnTheUmaPath(t *testing.T) {
 	h := newTelegramHarness(t, tgService(), replyWith("ok"))
 
-	h.deliver(t, tgMessage(1, 90, tgChat, "private", tgUser, "/start", map[string]any{
-		"entities": []map[string]any{{"type": "bot_command", "offset": 0, "length": 6}},
-	}))
 	h.deliver(t, tgMessage(2, 91, tgChat, "private", tgUser, "original", nil))
 	waitFor(t, "original", func() bool { return len(h.exec.calls()) == 1 })
 	edit, _ := json.Marshal(map[string]any{"update_id": 3, "edited_message": map[string]any{
@@ -327,16 +323,11 @@ func TestTelegramCommandsButtonPressesAndEditsOfKnownMessagesAreNotMessagesOnThe
 		"date": time.Now().Unix(), "edit_date": time.Now().Unix(), "text": "edited",
 	}})
 	h.deliver(t, edit)
-	press, _ := json.Marshal(map[string]any{"update_id": 4, "callback_query": map[string]any{
-		"id": "cb1", "from": map[string]any{"id": tgUser}, "data": "yes",
-		"message": map[string]any{"message_id": 92, "chat": map[string]any{"id": tgChat, "type": "private"}, "date": time.Now().Unix(), "text": "pick"},
-	}})
-	h.deliver(t, press)
 	h.deliver(t, tgMessage(5, 93, tgChat, "private", tgUser, "marker", nil))
 
 	waitFor(t, "marker", func() bool { return len(h.exec.calls()) >= 2 })
-	// The marker was recorded after the updates above, so each of them has
-	// been seen by the engine by now.
+	// The marker was recorded after the edit, so the edit has been seen by
+	// the engine by now.
 	time.Sleep(200 * time.Millisecond)
 	calls := h.exec.calls()
 	texts := make([]string, 0, len(calls))
@@ -344,7 +335,7 @@ func TestTelegramCommandsButtonPressesAndEditsOfKnownMessagesAreNotMessagesOnThe
 		texts = append(texts, c.Message.Text)
 	}
 	assert.Equal(t, []string{"original", "marker"}, texts,
-		"the command, the button press and the edit of a known message ran no action")
+		"the edit of a known message ran no action")
 }
 
 // A message of another bot runs the action, as it did on the native provider.

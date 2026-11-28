@@ -23,7 +23,7 @@ type stateKey struct{}
 
 func stateFrom(ctx context.Context) (*turnState, error) {
 	st, ok := ctx.Value(stateKey{}).(*turnState)
-	if !ok || st == nil || st.turn == nil || st.turn.Message == nil {
+	if !ok || st == nil || st.turn == nil || (st.turn.Message == nil && st.turn.Interaction == nil) {
 		return nil, fmt.Errorf("uma bridge: no received message in context")
 	}
 	return st, nil
@@ -73,6 +73,9 @@ func (p *provider) NormalizeIngress(ctx context.Context, _ msgtypes.NativeIngres
 	if err != nil {
 		return nil, err
 	}
+	if st.turn.Message == nil {
+		return p.normalizeInteraction(st)
+	}
 	m := st.turn.Message
 	sender := p.entry.address(m.Author.External.ID)
 	if sender == "" {
@@ -94,15 +97,10 @@ func (p *provider) NormalizeIngress(ctx context.Context, _ msgtypes.NativeIngres
 		Channel: msgtypes.Channel{
 			ID: channel, Name: channel, Type: msgtypes.ChannelTypeDirect, PlatformID: channel,
 		},
-		Text: strings.TrimSpace(bot.Text(m.Content)),
-		PlatformMetadata: map[string]any{
-			"messenger_name":   p.service,
-			"engine":           "uma",
-			"uma_adapter":      p.key,
-			"uma_message":      string(m.Ref.ID),
-			"uma_conversation": string(st.turn.Conversation.ID),
-		},
+		Text:             strings.TrimSpace(bot.Text(m.Content)),
+		PlatformMetadata: p.metadata(string(st.turn.Conversation.ID)),
 	}
+	msg.PlatformMetadata["uma_message"] = string(m.Ref.ID)
 	if p.entry.thread != nil {
 		msg.Thread = p.entry.thread(m)
 	}
@@ -148,6 +146,9 @@ func (p *provider) DeliverMessage(ctx context.Context, d msgtypes.DeliveryReques
 	if text == "" {
 		return nil, fmt.Errorf("uma bridge: only text replies are delivered")
 	}
+	if st.turn.Message == nil {
+		return p.deliverInteraction(ctx, st, text)
+	}
 	correlation := st.turn.Event.Correlation
 	if correlation.Validate() != nil {
 		correlation = "aps-bridge"
@@ -162,13 +163,5 @@ func (p *provider) DeliverMessage(ctx context.Context, d msgtypes.DeliveryReques
 	if err != nil {
 		return nil, fmt.Errorf("uma reply: %w", err)
 	}
-	return &msgtypes.DeliveryReceipt{
-		Provider:   p.platform,
-		DeliveryID: string(acc.Operation.Ref.ID),
-		Status:     "accepted",
-		ProviderData: map[string]any{
-			"engine":    "uma",
-			"operation": string(acc.Operation.Ref.ID),
-		},
-	}, nil
+	return p.receipt(acc), nil
 }

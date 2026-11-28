@@ -70,6 +70,7 @@ type Config struct {
 // Bridge is one uma engine serving one aps message service.
 type Bridge struct {
 	cfg     Config
+	entry   entry
 	engine  uma.Engine
 	channel model.ChannelRef
 	host    *host.Host
@@ -166,7 +167,7 @@ func New(ctx context.Context, cfg Config) (*Bridge, error) {
 	if err != nil {
 		return nil, fmt.Errorf("uma bridge: compose engine: %w", err)
 	}
-	b := &Bridge{cfg: cfg, engine: engine}
+	b := &Bridge{cfg: cfg, entry: ent, engine: engine}
 	if err := b.provision(ctx, svc.ID, ent, extension, destination); err != nil {
 		return nil, errors.Join(err, engine.Close(context.WithoutCancel(ctx)))
 	}
@@ -253,15 +254,24 @@ func (b *Bridge) provision(ctx context.Context, serviceID string, ent entry, ext
 	return nil
 }
 
-// compose subscribes the bot to message.received and builds the host.
+// compose subscribes the bot to message.received, and to interaction.received
+// for an adapter that maps interactions to messages, and builds the host.
 func (b *Bridge) compose(ctx context.Context) error {
 	client, err := b.engine.For(botPrincipal)
 	if err != nil {
 		return fmt.Errorf("uma bridge: %w", err)
 	}
+	kinds := []string{model.EventMessageReceived}
+	botKinds := map[string]bot.Handler(nil)
+	if b.entry.subscribesToInteractions() {
+		kinds = append(kinds, model.EventInteractionReceived)
+		botKinds = map[string]bot.Handler{
+			model.EventInteractionReceived: func(ctx context.Context, t *bot.Turn) error { return b.handleInteraction(ctx, client, t) },
+		}
+	}
 	prep, err := host.Prepare(ctx, host.PrepareConfig{
 		Client: client, Principal: botPrincipal, Consumer: "aps-bridge",
-		Filter: model.Filter{Kinds: []string{model.EventMessageReceived}},
+		Filter: model.Filter{Kinds: kinds},
 		// The store is in memory: every start is a first run.
 		Intent: host.Bootstrap(model.StartBeginning, ""),
 	})
@@ -281,6 +291,7 @@ func (b *Bridge) compose(ctx context.Context) error {
 			Wait:     10 * time.Second,
 			Fallback: func(ctx context.Context, t *bot.Turn) error { return b.handle(ctx, client, t) },
 			Waiter:   b.cfg.Waiter,
+			Kinds:    botKinds,
 		},
 	})
 	if err != nil {
@@ -299,7 +310,7 @@ func (b *Bridge) compose(ctx context.Context) error {
 // dropped after being reported; only failures before the action ran, which
 // repeat safely, are left to the bot's own retry.
 func (b *Bridge) handle(ctx context.Context, client uma.Client, t *bot.Turn) error {
-	if t.Message == nil {
+	if t.Message == nil && t.Interaction == nil {
 		return nil
 	}
 	ctx = context.WithValue(ctx, stateKey{}, &turnState{turn: t, client: client})

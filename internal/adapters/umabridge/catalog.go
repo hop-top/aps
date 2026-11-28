@@ -79,6 +79,12 @@ type entry struct {
 	// metadata and the attachments it describes without staging bytes. It
 	// does no I/O.
 	normalize func(*model.Message, *msgtypes.NormalizedMessage)
+	// interaction, when set, maps an interaction uma recorded (a command, a
+	// button press) onto the normalized message the action runs for: it fills
+	// the text, the channel, the thread, the id and the metadata, and reports
+	// false for an interaction that is not run. It does no I/O. Nil leaves
+	// the adapter's interactions recorded by uma and not run.
+	interaction func(*model.Interaction, *msgtypes.NormalizedMessage) bool
 	// refuse, when set, names the reason a received message is not handled
 	// at all (an automated sender); it runs before the service policy.
 	refuse func(*model.Message) string
