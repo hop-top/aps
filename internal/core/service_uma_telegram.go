@@ -38,7 +38,13 @@ var umaTelegramSpec = UmaAdapterSpec{
 	Key:         UmaAdapterTelegram,
 	Platform:    probeAdapterTelegram,
 	RequiredEnv: []string{EnvTelegramBotToken, EnvTelegramWebhookSecret},
-	validate:    validateUmaTelegram,
+	// Long polling reads the bot's updates with the bot token alone: there is
+	// no webhook request to authenticate.
+	receiveModes: []UmaReceiveMode{
+		{Name: receiveModeWebhook},
+		{Name: UmaReceivePolling, Receiver: true, OmitEnv: []string{EnvTelegramWebhookSecret}},
+	},
+	validate: validateUmaTelegram,
 }
 
 func validateUmaTelegram(svc *ServiceConfig, r *ServiceValidationResult) {

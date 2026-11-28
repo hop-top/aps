@@ -151,13 +151,11 @@ interrupted.`,
 			if !validation.Valid {
 				return fmt.Errorf("service config is invalid")
 			}
-			webhookURL, err := core.ServiceWebhookURL(service, opts.baseURL)
-			if err != nil {
-				return err
-			}
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "lifecycle: starting\n")
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "listen_addr: %s\n", opts.addr)
-			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "webhook_url: %s\n", webhookURL)
+			if err := printStartReceive(cmd.OutOrStdout(), service, opts.baseURL); err != nil {
+				return err
+			}
 			_, _ = fmt.Fprintln(cmd.OutOrStdout(), "stop: interrupt this process")
 			return serveServiceHTTP(cmd.Context(), opts.addr)
 		},

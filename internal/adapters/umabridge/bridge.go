@@ -76,6 +76,8 @@ type Bridge struct {
 	host    *host.Host
 	runtime *msgtypes.Runtime
 	webhook http.Handler
+	// receives marks a service with no webhook: Receive runs its receiver.
+	receives bool
 }
 
 // New builds the engine, provisions the service's channel and inbox, opens
@@ -167,7 +169,7 @@ func New(ctx context.Context, cfg Config) (*Bridge, error) {
 	if err != nil {
 		return nil, fmt.Errorf("uma bridge: compose engine: %w", err)
 	}
-	b := &Bridge{cfg: cfg, entry: ent, engine: engine}
+	b := &Bridge{cfg: cfg, entry: ent, engine: engine, receives: spec.ReceivesWithoutWebhook(svc.Options)}
 	if err := b.provision(ctx, svc.ID, ent, extension, destination); err != nil {
 		return nil, errors.Join(err, engine.Close(context.WithoutCancel(ctx)))
 	}
@@ -177,7 +179,7 @@ func New(ctx context.Context, cfg Config) (*Bridge, error) {
 	validator := msgtypes.NewServiceValidator()
 	policy := msgtypes.ServiceValidationConfig{ID: svc.ID, Adapter: svc.Adapter, Profile: svc.Profile, Env: svc.Env, Options: svc.Options}
 	p := &provider{
-		platform: spec.PlatformFor(svc.Options), entry: ent, key: key, service: svc.ID, receiving: destination,
+		platform: spec.PlatformFor(svc.Options), ingress: b.ingressMode(), entry: ent, key: key, service: svc.ID, receiving: destination,
 		mediaDir: cfg.MediaDir, receiveOnly: spec.ReceiveOnly,
 		validate: func(msg *msgtypes.NormalizedMessage) error { return validator.ValidateMessage(policy, msg) },
 	}
@@ -298,6 +300,12 @@ func (b *Bridge) compose(ctx context.Context) error {
 		return fmt.Errorf("uma bridge: compose bot host: %w", err)
 	}
 	b.host = h
+	if b.receives {
+		// A receiving service has no webhook: the provider never calls it,
+		// and nothing that does is let in.
+		b.webhook = refusedWebhook()
+		return nil
+	}
 	b.webhook, err = b.engine.Runtime().Webhook(ctx, serviceCall, b.channel)
 	if err != nil {
 		return fmt.Errorf("uma bridge: bind provider webhook: %w", err)
@@ -317,7 +325,7 @@ func (b *Bridge) handle(ctx context.Context, client uma.Client, t *bot.Turn) err
 	result, err := b.runtime.HandleIngress(ctx, msgtypes.NativeIngress{
 		ServiceID: b.cfg.Service.ID,
 		Provider:  b.providerName(),
-		Mode:      msgtypes.IngressModeWebhook,
+		Mode:      b.ingressMode(),
 		Metadata:  map[string]any{"engine": "uma", "uma_adapter": b.cfg.Service.Options[core.OptionUmaAdapter]},
 	})
 	if b.cfg.OnResult != nil {

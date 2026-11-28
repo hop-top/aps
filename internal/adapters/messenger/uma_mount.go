@@ -45,10 +45,13 @@ type umaMounts struct {
 	wg     sync.WaitGroup
 
 	attempts umaAttempts
+	seams    umaSeams
 
 	mu      sync.Mutex
 	closed  bool
 	bridges map[string]*umaInstance
+	// receivers are the services `aps serve` runs a receiver for.
+	receivers map[string]struct{}
 }
 
 // umaInstance is one running bridge.
@@ -63,11 +66,12 @@ type umaInstance struct {
 func newUmaMounts(router *MessageRouter, options umabridge.Options) *umaMounts {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &umaMounts{
-		router:  router,
-		options: options,
-		ctx:     ctx,
-		cancel:  cancel,
-		bridges: map[string]*umaInstance{},
+		router:    router,
+		options:   options,
+		ctx:       ctx,
+		cancel:    cancel,
+		bridges:   map[string]*umaInstance{},
+		receivers: map[string]struct{}{},
 	}
 }
 
@@ -77,6 +81,12 @@ func newUmaMounts(router *MessageRouter, options umabridge.Options) *umaMounts {
 // aps's own policy (allowlists, routing, reply policy) applies to the
 // message the bridge normalizes.
 func (m *umaMounts) serve(w http.ResponseWriter, r *http.Request, service *core.ServiceConfig) {
+	if core.UmaReceiverService(service) {
+		// The provider is read by a receiver, never called: whatever posts
+		// here is not the provider, and nothing authenticates it.
+		writeError(w, http.StatusNotFound, fmt.Sprintf("service %q takes no webhook", service.ID))
+		return
+	}
 	webhook, err := m.webhook(service)
 	if err != nil {
 		logging.GetLogger().Error("uma service unavailable", err, "service", service.ID)
@@ -112,7 +122,8 @@ func (m *umaMounts) webhook(service *core.ServiceConfig) (http.Handler, error) {
 	return inst.webhook, nil
 }
 
-func (m *umaMounts) start(service *core.ServiceConfig, host core.UmaHostConfig, fingerprint string) (*umaInstance, error) {
+// build composes the bridge of a service.
+func (m *umaMounts) build(ctx context.Context, service *core.ServiceConfig, host core.UmaHostConfig) (*umabridge.Bridge, error) {
 	cfg := umabridge.Config{
 		Service:  service,
 		Router:   m.router,
@@ -130,10 +141,19 @@ func (m *umaMounts) start(service *core.ServiceConfig, host core.UmaHostConfig, 
 		Options:  m.options,
 		MediaDir: umaMediaDir(service.ID),
 		Host:     &host,
+		HTTP:     m.seams.HTTP,
 	}
-	bridge, err := umabridge.New(m.ctx, cfg)
+	bridge, err := umabridge.New(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("uma bridge %q: %w", service.ID, err)
+	}
+	return bridge, nil
+}
+
+func (m *umaMounts) start(service *core.ServiceConfig, host core.UmaHostConfig, fingerprint string) (*umaInstance, error) {
+	bridge, err := m.build(m.ctx, service, host)
+	if err != nil {
+		return nil, err
 	}
 	runCtx, cancel := context.WithCancel(m.ctx)
 	inst := &umaInstance{
@@ -193,8 +213,8 @@ func (m *umaMounts) close() {
 	}()
 	select {
 	case <-finished:
-	case <-time.After(umaStopTimeout):
-		logging.GetLogger().Warn("uma bridges did not stop in time")
+	case <-time.After(m.seams.stopTimeout()):
+		m.seams.log().Warn("uma bridges did not stop in time")
 	}
 }
 
