@@ -1,0 +1,20 @@
+{
+  "id": "1500000000000000006",
+  "channel_id": "1600000000000000006",
+  "author": {"id": "1400000000000000004", "username": "alice", "discriminator": "0", "global_name": "Alice", "avatar": null, "bot": false},
+  "content": "",
+  "timestamp": "2026-11-20T12:05:00.000000+00:00",
+  "edited_timestamp": null,
+  "tts": false,
+  "mention_everyone": false,
+  "mentions": [],
+  "mention_roles": [],
+  "attachments": [
+    {"id": "1510000000000000001", "filename": "receipt.png", "content_type": "image/png", "size": 2048, "url": "https://cdn.discordapp.com/attachments/1/2/receipt.png", "proxy_url": "https://media.discordapp.net/attachments/1/2/receipt.png"}
+  ],
+  "embeds": [],
+  "pinned": false,
+  "type": 0,
+  "flags": 0,
+  "components": []
+}

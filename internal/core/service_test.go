@@ -22,7 +22,6 @@ func TestResolveServiceType_Alias(t *testing.T) {
 	}{
 		{input: "slack", wantTyp: "message", wantAdapter: "slack"},
 		{input: "teams", wantTyp: "message", wantAdapter: "teams"},
-		{input: "discord", wantTyp: "message", wantAdapter: "discord"},
 		{input: "sms", wantTyp: "message", wantAdapter: "sms"},
 		{input: "whatsapp", wantTyp: "message", wantAdapter: "whatsapp"},
 	}

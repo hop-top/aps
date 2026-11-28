@@ -60,7 +60,6 @@ cog.out(subprocess.check_output(
 ]]] -->
 | Alias | Canonical config |
 | --- | --- |
-| `discord` | `type: message`, `adapter: discord` |
 | (none) | `type: message`, `adapter: email` -- pass `--type message --adapter email` |
 | `slack` | `type: message`, `adapter: slack` |
 | `sms` | `type: message`, `adapter: sms` |
@@ -151,13 +150,18 @@ URL>`, and bind either `TEAMS_APP_PASSWORD` or `TEAMS_APP_CERTIFICATE` with
 
 ```bash
 aps service add discord-support \
-  --type discord \
+  --type uma --uma-adapter discord.chat \
   --profile assistant \
+  --option application_id=1000000000000000001 \
+  --option bot_user_id=1100000000000000001 \
   --allowed-channel 1234567890123456789 \
   --default-action handle-discord \
   --reply text \
   --env DISCORD_BOT_TOKEN=secret:DISCORD_BOT_TOKEN
 ```
+
+The bot reads Discord's Gateway under `aps serve`; there is no webhook to
+register. See [Discord setup](DISCORD_SETUP.md).
 
 ### SMS
 

@@ -254,21 +254,6 @@ func TestServiceShowAndTest_FirstClassMessageProvidersUseXRRProbe(t *testing.T) 
 			},
 		},
 		{
-			name: "discord",
-			service: &core.ServiceConfig{
-				ID:      "discord-support",
-				Type:    "message",
-				Adapter: "discord",
-				Profile: "assistant",
-				Env:     map[string]string{"DISCORD_BOT_TOKEN": "secret:DISCORD_BOT_TOKEN"},
-				Options: map[string]string{
-					"default_action": "assistant=handle_discord",
-					"reply":          "text",
-				},
-			},
-			wantReplies: "replies: discord text",
-		},
-		{
 			name: "sms",
 			service: &core.ServiceConfig{
 				ID:      "sms-alerts",
@@ -397,13 +382,18 @@ func TestServiceTest_ProbeImpersonatesAllowlistedSender(t *testing.T) {
 func TestServiceTest_ProbeWithoutAllowlistReportsSyntheticIdentity(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", filepath.Join(t.TempDir(), "data"))
 	require.NoError(t, core.SaveService(&core.ServiceConfig{
-		ID:      "discord-support",
+		ID:      "sms-support",
 		Type:    "message",
-		Adapter: "discord",
+		Adapter: "sms",
 		Profile: "assistant",
-		Env:     map[string]string{"DISCORD_BOT_TOKEN": "secret:DISCORD_BOT_TOKEN"},
+		Env: map[string]string{
+			"TWILIO_ACCOUNT_SID": "AC123",
+			"TWILIO_AUTH_TOKEN":  "secret:TWILIO_AUTH_TOKEN",
+		},
 		Options: map[string]string{
-			"default_action": "assistant=handle_discord",
+			"default_action": "assistant=handle_sms",
+			"provider":       "generic",
+			"from":           "+15559990000",
 			"reply":          "text",
 		},
 	}))
@@ -416,11 +406,11 @@ func TestServiceTest_ProbeWithoutAllowlistReportsSyntheticIdentity(t *testing.T)
 	var out bytes.Buffer
 	cmd.SetOut(&out)
 	cmd.SetErr(&out)
-	cmd.SetArgs([]string{"test", "discord-support", "--probe", "--base-url", "https://hooks.example.test"})
+	cmd.SetArgs([]string{"test", "sms-support", "--probe", "--base-url", "https://hooks.example.test"})
 	require.NoError(t, cmd.Execute())
 
-	assert.Contains(t, out.String(), "probe_sender: 987654321098765432 (synthetic)")
-	assert.Contains(t, out.String(), "probe_channel: 123456789012345678 (synthetic)")
+	assert.Contains(t, out.String(), "probe_sender: +15550100001 (synthetic)")
+	assert.Contains(t, out.String(), "probe_channel: +15559990000 (from)")
 	assert.NotContains(t, out.String(), "probe_workspace:")
 }
 
@@ -753,27 +743,6 @@ func TestAddCmd_PersistsMessageAdapterOptions(t *testing.T) {
 				"require_bot_mention: true",
 				"dedup_ttl: 24h",
 				"default_action: assistant=handle_slack",
-				"reply: text",
-			},
-		},
-		{
-			name: "discord channel options",
-			args: []string{
-				"add", "community-bot",
-				"--type", "discord",
-				"--profile", "assistant",
-				"--allowed-channel", "1200000000000000002",
-				"--allowed-guild", "1300000000000000003",
-				"--default-action", "assistant=handle_discord",
-				"--reply", "text",
-				"--env", "DISCORD_BOT_TOKEN=secret:DISCORD_BOT_TOKEN",
-			},
-			wantOutput: []string{
-				"type: message",
-				"adapter: discord",
-				"allowed_channels: 1200000000000000002",
-				"allowed_guilds: 1300000000000000003",
-				"default_action: assistant=handle_discord",
 				"reply: text",
 			},
 		},

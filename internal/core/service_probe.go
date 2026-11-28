@@ -81,7 +81,10 @@ func SyntheticMessageWebhookPayload(adapter string, options map[string]string) (
 		// inbound, so a probe would always be rejected with 401.
 		return nil, identity, fmt.Errorf("teams services do not support synthetic probes: inbound auth is a Microsoft-signed Bot Framework JWT; verify with a real Teams message instead")
 	case probeAdapterDiscord:
-		payload, identity = syntheticDiscordProbe(options)
+		// A gateway service has no webhook, and requests to the interactions
+		// endpoint carry an Ed25519 signature only the application's private
+		// key can make: no operator-held secret can sign a synthetic inbound.
+		return nil, identity, fmt.Errorf("discord services do not support synthetic probes: a gateway service has no webhook and interaction requests are signed by Discord; verify with a real message or command instead")
 	case probeAdapterSMS:
 		payload, identity = syntheticPhoneProbe(options)
 	case probeAdapterEmail:
@@ -204,42 +207,6 @@ func syntheticSlackProbe(options map[string]string) (slackProbeEnvelope, Synthet
 		envelope.TeamID = allowed
 	}
 	return envelope, identity
-}
-
-type discordProbeMessage struct {
-	ID        string             `json:"id"`
-	ChannelID string             `json:"channel_id"`
-	GuildID   string             `json:"guild_id,omitempty"`
-	Content   string             `json:"content"`
-	Author    discordProbeAuthor `json:"author"`
-	Timestamp string             `json:"timestamp"`
-}
-
-type discordProbeAuthor struct {
-	ID       string `json:"id"`
-	Username string `json:"username"`
-}
-
-func syntheticDiscordProbe(options map[string]string) (discordProbeMessage, SyntheticProbeIdentity) {
-	identity := SyntheticProbeIdentity{
-		Sender: "987654321098765432", SenderSource: probeIdentitySourceSynthetic,
-		Channel: "123456789012345678", ChannelSource: probeIdentitySourceSynthetic,
-	}
-	if allowed := firstCSVOption(options, probeOptionAllowedChannels); allowed != "" {
-		identity.Channel, identity.ChannelSource = allowed, probeOptionAllowedChannels
-	}
-	message := discordProbeMessage{
-		ID:        "aps-service-test",
-		ChannelID: identity.Channel,
-		Content:   probeText,
-		Author:    discordProbeAuthor{ID: identity.Sender, Username: probeSenderHandle},
-		Timestamp: time.Now().UTC().Format(time.RFC3339),
-	}
-	if allowed := firstCSVOption(options, probeOptionAllowedGuilds); allowed != "" {
-		identity.Workspace, identity.WorkspaceSource = allowed, probeOptionAllowedGuilds
-		message.GuildID = allowed
-	}
-	return message, identity
 }
 
 // phoneProbeMessage is the Twilio-shaped inbound shared by sms and

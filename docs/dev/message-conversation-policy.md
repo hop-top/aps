@@ -4,7 +4,7 @@ Message services normalize platform events into `NormalizedMessage`, then derive
 one APS conversation identity and one APS session identity from that normalized
 shape.
 
-This policy applies to message services (`telegram`, `slack`, `discord`, `sms`,
+This policy applies to message services (`telegram`, `slack`, `discord` through uma, `sms`,
 and `whatsapp`) and to the legacy messenger-device pipeline. It does not define
 provider delivery APIs.
 
@@ -73,7 +73,7 @@ process restarts for the same normalized identifiers.
 | --- | --- | --- | --- |
 | Telegram | `chat.id`; private chats are `direct`, groups/supergroups are `group`, channels are `broadcast`. | `from.id`, with username/name as display metadata. | `reply_to_message.message_id` as `thread.id`, type `reply`. |
 | Slack | `event.channel`, with `channel_type` mapped to `direct` or `group`. | `event.user`. | `event.thread_ts` as `thread.id`, type `reply`. |
-| Discord | `channel_id`; missing `guild_id` is `direct`, otherwise `group`. | `author.id`. | `thread_id` as type `topic`, or message reference ID as type `reply`. |
+| Discord | The channel written in (the parent channel for a thread); a direct message is `direct`, otherwise `group`. The guild is `workspace_id`. | `author.id`. | The thread channel as type `topic`, or the quoted message ID as type `reply`. |
 | SMS | Receiving number (`To`/`to`) is `channel.id`, sender number (`From`/`from`) is `sender.id`. | Sender phone number. | Not provided by SMS; use direct sender/receiver session. |
 | WhatsApp | Cloud phone-number ID or receiving number is `channel.id`; sender phone is `sender.id`. | Sender phone/profile. | Cloud `context.id` as `thread.id`, type `reply`; Twilio-style relays use direct sender/receiver session. |
 

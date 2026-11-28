@@ -108,7 +108,6 @@ func firstClassProviders() map[messenger.MessengerPlatform]messenger.MessageProv
 		messenger.PlatformTelegram: adapters.NewTelegramProvider(adapters.TelegramProviderConfig{}),
 		messenger.PlatformSlack:    adapters.NewSlackProvider(adapters.SlackProviderConfig{}),
 		messenger.PlatformTeams:    adapters.NewTeamsProvider(adapters.TeamsProviderConfig{}),
-		messenger.PlatformDiscord:  adapters.NewDiscordProvider(adapters.DiscordProviderConfig{}),
 		messenger.PlatformSMS:      messenger.NewSMSProvider(messenger.SMSProviderConfig{}, nil),
 		messenger.PlatformWhatsApp: messenger.NewWhatsAppProvider(messenger.WhatsAppProviderConfig{}, nil),
 	}

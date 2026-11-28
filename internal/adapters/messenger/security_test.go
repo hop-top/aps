@@ -11,37 +11,6 @@ import (
 	coremessenger "hop.top/aps/internal/core/messenger"
 )
 
-func TestHandler_ServiceWebhookRejectsDisallowedChannelBeforeExecution(t *testing.T) {
-	t.Setenv("XDG_DATA_HOME", t.TempDir())
-	if err := core.SaveService(&core.ServiceConfig{
-		ID:      "community-bot",
-		Type:    "message",
-		Adapter: "discord",
-		Profile: "assistant",
-		Options: map[string]string{
-			"default_action":   "reply",
-			"allowed_channels": "1200000000000000002",
-		},
-	}); err != nil {
-		t.Fatalf("SaveService: %v", err)
-	}
-
-	executor := &fakeActionExecutor{}
-	handler := newServiceTestHandler(executor)
-	body := `{"id":"m1","author":{"id":"u1","username":"alice"},"channel_id":"blocked-channel","content":"hello"}`
-	req := httptest.NewRequest(http.MethodPost, "/services/community-bot/webhook", strings.NewReader(body))
-	rec := httptest.NewRecorder()
-
-	handler.ServeServiceWebhook(rec, req, "community-bot", "discord")
-
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("status = %d, want %d; body: %s", rec.Code, http.StatusForbidden, rec.Body.String())
-	}
-	if executor.input.ProfileID != "" {
-		t.Fatalf("executor profile = %q, want no execution", executor.input.ProfileID)
-	}
-}
-
 func TestHandler_ServiceWebhookRejectsMissingProviderTokenBeforeExecution(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	if err := core.SaveService(&core.ServiceConfig{
@@ -216,7 +185,6 @@ func TestAdapter_RegisterRoutesDoesNotMountLegacyPlatformWebhook(t *testing.T) {
 		"email":    `{"from":"attacker@example.test","to":"inbox@example.test","subject":"hi","text":"hello"}`,
 		"telegram": `{"message":{"message_id":1,"from":{"id":456,"first_name":"Alice"},"chat":{"id":-1001234567890,"type":"group"},"text":"hello"}}`,
 		"slack":    `{"event":{"user":"U12345","channel":"C01ABC2DEF","channel_type":"channel","text":"hello"}}`,
-		"discord":  `{"id":"m1","author":{"id":"u1","username":"alice"},"channel_id":"1200000000000000002","content":"hello"}`,
 	}
 	for platform, body := range payloads {
 		req := httptest.NewRequest(http.MethodPost, "/messengers/"+platform+"/webhook", strings.NewReader(body))

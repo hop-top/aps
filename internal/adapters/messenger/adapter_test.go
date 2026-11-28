@@ -42,10 +42,10 @@ func TestServiceRouteResolver_DefaultActionPreservesExplicitMapping(t *testing.T
 	if err := core.SaveService(&core.ServiceConfig{
 		ID:      "community-bot",
 		Type:    "message",
-		Adapter: "discord",
+		Adapter: "sms",
 		Profile: "assistant",
 		Options: map[string]string{
-			"default_action": "assistant=handle_discord",
+			"default_action": "assistant=handle_sms",
 		},
 	}); err != nil {
 		t.Fatalf("SaveService: %v", err)
@@ -59,7 +59,7 @@ func TestServiceRouteResolver_DefaultActionPreservesExplicitMapping(t *testing.T
 	if err != nil {
 		t.Fatalf("ResolveChannelRoute: %v", err)
 	}
-	if action != "assistant=handle_discord" {
-		t.Fatalf("action = %q, want assistant=handle_discord", action)
+	if action != "assistant=handle_sms" {
+		t.Fatalf("action = %q, want assistant=handle_sms", action)
 	}
 }

@@ -6,9 +6,10 @@ services.
 ## Setup
 
 Use `aps service add` for new message services. Adapter names such as
-`telegram`, `slack`, `discord`, `sms`, and `whatsapp` are service type aliases:
+`telegram`, `slack`, `sms`, and `whatsapp` are service type aliases:
 kit aliasing resolves them to canonical `type: message` plus the concrete
-adapter.
+adapter. Discord is hosted through uma only: `--type uma --uma-adapter
+discord.chat`.
 
 ```bash
 aps service add support-bot \
@@ -86,7 +87,6 @@ cog.out(subprocess.check_output(
 ]]] -->
 | Adapter alias | Canonical config | Incoming payload support | Reply shape | Notes |
 | --- | --- | --- | --- | --- |
-| `discord` | `type: message`, `adapter: discord` | message-create style JSON | content response JSON | Discord Gateway/bot runtime is not created by `aps service add`. |
 | `slack` | `type: message`, `adapter: slack` | Events API event envelope JSON | text response JSON | Slack URL verification and app provisioning are outside `aps service add`. |
 | `sms` | `type: message`, `adapter: sms` | Twilio-style or generic phone fields in JSON/form | text response metadata | Twilio signatures require exact public `--webhook-url`. |
 | `teams` | `type: message`, `adapter: teams` | Bot Framework `message` activity JSON | message activity JSON | — |

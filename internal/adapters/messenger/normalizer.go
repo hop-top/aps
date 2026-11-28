@@ -29,15 +29,13 @@ func (n *Normalizer) Normalize(platform string, raw map[string]any) (*msgtypes.N
 	var msg *msgtypes.NormalizedMessage
 	var err error
 
-	switch msgtypes.MessengerPlatform(platform) {
+	switch msgtypes.MessengerPlatform(platform) { //nolint:exhaustive // Discord is hosted through uma and has no native normalizer
 	case msgtypes.PlatformTelegram:
 		msg, err = n.normalizeTelegram(raw)
 	case msgtypes.PlatformSlack:
 		msg, err = n.normalizeSlack(raw)
 	case msgtypes.PlatformTeams:
 		msg, err = n.normalizeTeams(raw)
-	case msgtypes.PlatformDiscord:
-		msg, err = n.normalizeDiscord(raw)
 	case msgtypes.PlatformGitHub:
 		msg, err = n.normalizeGitHub(raw)
 	case msgtypes.PlatformEmail:
@@ -404,97 +402,6 @@ func teamsEntitiesMention(raw map[string]any, recipientID string) bool {
 	return false
 }
 
-// normalizeDiscord extracts fields from a Discord message payload.
-// Expected structure: {"id": "...", "author": {"id": "..."}, "channel_id": "...", "content": "..."}.
-func (n *Normalizer) normalizeDiscord(raw map[string]any) (*msgtypes.NormalizedMessage, error) {
-	raw = discordMessageCreatePayload(raw)
-	author := getMap(raw, "author")
-	if author == nil {
-		return nil, fmt.Errorf("missing author in discord message")
-	}
-
-	senderID := getString(author, "id")
-	channelID := getString(raw, "channel_id")
-	if senderID == "" || channelID == "" {
-		return nil, fmt.Errorf("missing author id or channel_id in discord message")
-	}
-
-	channelType := "group"
-	if getString(raw, "guild_id") == "" {
-		channelType = "direct"
-	}
-
-	msg := &msgtypes.NormalizedMessage{
-		ID:          firstNonEmpty(getString(raw, "id"), fmt.Sprintf("msg_%d", time.Now().UnixNano())),
-		Timestamp:   parseDiscordTimestamp(getString(raw, "timestamp")),
-		Platform:    string(msgtypes.PlatformDiscord),
-		WorkspaceID: getString(raw, "guild_id"),
-		Sender: msgtypes.Sender{
-			ID:             senderID,
-			Name:           firstNonEmpty(getString(author, "global_name"), getString(author, "username")),
-			PlatformHandle: getString(author, "username"),
-			PlatformID:     senderID,
-		},
-		Channel: msgtypes.Channel{
-			ID:         channelID,
-			Name:       getString(raw, "channel_name"),
-			Type:       channelType,
-			PlatformID: channelID,
-		},
-		Text:             getString(raw, "content"),
-		PlatformMetadata: raw,
-	}
-
-	if threadID := getString(raw, "thread_id"); threadID != "" {
-		msg.Thread = &msgtypes.Thread{ID: threadID, Type: "topic"}
-	} else if ref := getMap(raw, "message_reference"); ref != nil {
-		if messageID := getString(ref, "message_id"); messageID != "" {
-			msg.Thread = &msgtypes.Thread{ID: messageID, Type: "reply"}
-		}
-	} else if ref := getMap(raw, "referenced_message"); ref != nil {
-		if messageID := getString(ref, "id"); messageID != "" {
-			msg.Thread = &msgtypes.Thread{ID: messageID, Type: "reply"}
-		}
-	}
-
-	if attachments, ok := raw["attachments"].([]any); ok {
-		for _, a := range attachments {
-			attMap, ok := a.(map[string]any)
-			if !ok {
-				continue
-			}
-			att := msgtypes.Attachment{
-				Type:      discordAttachmentType(getString(attMap, "content_type"), getString(attMap, "filename")),
-				URL:       getString(attMap, "url"),
-				MimeType:  getString(attMap, "content_type"),
-				SizeBytes: getInt64(attMap, "size"),
-			}
-			if att.URL != "" {
-				msg.Attachments = append(msg.Attachments, att)
-			}
-		}
-	}
-
-	return msg, nil
-}
-
-func discordMessageCreatePayload(raw map[string]any) map[string]any {
-	if strings.EqualFold(getString(raw, "t"), "MESSAGE_CREATE") {
-		if data := getMap(raw, "d"); data != nil {
-			return data
-		}
-	}
-	if strings.EqualFold(getString(raw, "type"), "MESSAGE_CREATE") {
-		if data := getMap(raw, "data"); data != nil {
-			return data
-		}
-		if event := getMap(raw, "event"); event != nil {
-			return event
-		}
-	}
-	return raw
-}
-
 // normalizeGitHub extracts fields from a GitHub webhook event.
 // Expected structure: {"action": "...", "sender": {"login": "..."}, "repository": {"full_name": "..."}}
 func (n *Normalizer) normalizeGitHub(raw map[string]any) (*msgtypes.NormalizedMessage, error) {
@@ -814,15 +721,13 @@ func (n *Normalizer) Denormalize(platform string, result *ActionResult) (map[str
 		return nil, fmt.Errorf("action result is nil")
 	}
 
-	switch msgtypes.MessengerPlatform(platform) {
+	switch msgtypes.MessengerPlatform(platform) { //nolint:exhaustive // Discord is hosted through uma and has no native denormalizer
 	case msgtypes.PlatformTelegram:
 		return n.denormalizeTelegram(result), nil
 	case msgtypes.PlatformSlack:
 		return n.denormalizeSlack(result), nil
 	case msgtypes.PlatformTeams:
 		return n.denormalizeTeams(result), nil
-	case msgtypes.PlatformDiscord:
-		return n.denormalizeDiscord(result), nil
 	case msgtypes.PlatformGitHub:
 		return n.denormalizeGitHub(result), nil
 	case msgtypes.PlatformEmail:
@@ -869,19 +774,6 @@ func (n *Normalizer) denormalizeTeams(result *ActionResult) map[string]any {
 	}
 	if result.OutputData != nil {
 		resp["attachments"] = result.OutputData
-	}
-	return resp
-}
-
-func (n *Normalizer) denormalizeDiscord(result *ActionResult) map[string]any {
-	resp := map[string]any{
-		"content": result.Output,
-		"allowed_mentions": map[string]any{
-			"parse": []string{},
-		},
-	}
-	if result.OutputData != nil {
-		resp["embeds"] = result.OutputData
 	}
 	return resp
 }
@@ -1026,19 +918,6 @@ func parseUnixTimestamp(value string) time.Time {
 	return time.Unix(seconds, 0).UTC()
 }
 
-func parseDiscordTimestamp(value string) time.Time {
-	if value == "" {
-		return time.Now().UTC()
-	}
-	if ts, err := time.Parse(time.RFC3339Nano, value); err == nil {
-		return ts.UTC()
-	}
-	if ts, err := time.Parse(time.RFC3339, value); err == nil {
-		return ts.UTC()
-	}
-	return time.Now().UTC()
-}
-
 func mediaAttachmentType(mimeType string) string {
 	switch {
 	case strings.HasPrefix(mimeType, "audio/"):
@@ -1052,16 +931,6 @@ func mediaAttachmentType(mimeType string) string {
 	default:
 		return ""
 	}
-}
-
-func discordAttachmentType(mimeType, filename string) string {
-	if attachmentType := mediaAttachmentType(mimeType); attachmentType != "" {
-		return attachmentType
-	}
-	if filename != "" {
-		return "file"
-	}
-	return ""
 }
 
 func whatsappAttachments(message map[string]any) []msgtypes.Attachment {

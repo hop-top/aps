@@ -19,7 +19,6 @@ cog.out(subprocess.check_output(
 ]]] -->
 | Platform | Alias | Channel control | Current ingress | Signature validation |
 | --- | --- | --- | --- | --- |
-| Discord | `discord` | `--allowed-channel`, `--allowed-guild` | Message JSON or relay | Interactions Ed25519 only |
 | Email | `--type message --adapter email` | `--allowed-sender` | Bridge-posted `{from,to,subject,body}` JSON | Generic webhook auth (`auth_scheme` bearer/token/hmac-sha256/ed25519) |
 | Slack | `slack` | `--allowed-channel` | Events API JSON | Slack signing secret |
 | SMS | `sms` | `--allowed-number` | Twilio/generic phone JSON or form | Twilio signature when provider is `twilio` |
@@ -46,7 +45,7 @@ with `allowed_senders`; see [Ticket services](user/tickets.md).
 ## Operator Model
 
 `aps service add` stores APS routing and provider configuration. It does not
-create platform apps, bot users, public tunnels, Discord Gateway clients,
+create platform apps, bot users, public tunnels,
 Twilio numbers, Meta webhooks, or provider-side webhook registrations.
 
 The platform or relay POSTs provider-shaped payloads to:
@@ -128,7 +127,6 @@ Production reverse proxy checklist:
 | Telegram | Register the HTTPS URL with `setWebhook`; Telegram sends updates with the optional secret-token header. | Configure `--webhook-secret-token-env` when using Telegram's secret token. |
 | Slack | Events API sends a URL verification payload to the request URL. | APS acknowledges the challenge and validates signed event callbacks with the raw body. |
 | Teams | No URL challenge. The Azure Bot registration's messaging endpoint points at the APS URL. | Every request carries a Microsoft-signed Bot Framework JWT; APS validates the signature against the published JWKS, the issuer, the audience (bot App ID), and the `serviceurl` claim. |
-| Discord | Gateway message relays have no provider HTTP challenge. Interactions use Ed25519 verification separately. | Protect relays with proxy or relay auth unless using signed Interactions. |
 | Twilio SMS/WhatsApp | Twilio signs each request against the exact configured URL and parameters. | Set `--webhook-url` to the same public URL registered in Twilio. |
 | WhatsApp Cloud | Meta sends `GET /services/<id>/webhook?hub.mode=subscribe&hub.verify_token=...&hub.challenge=...`. | Configure `--verify-token-env`; APS echoes `hub.challenge` only when the token matches. |
 
@@ -322,49 +320,10 @@ Controls and limits:
 
 ### Discord
 
-Provider app setup:
-
-1. Create a Discord application and bot.
-2. Add the bot to the guild with minimum channel permissions.
-3. Save the bot token as `DISCORD_BOT_TOKEN`.
-4. Run a Discord Gateway client or relay that POSTs message-create JSON to APS.
-5. Copy guild and channel IDs with Discord Developer Mode enabled.
-
-APS setup:
-
-```bash
-aps service add discord-support \
-  --type discord \
-  --profile assistant \
-  --allowed-guild 987654321012345678 \
-  --allowed-channel 123456789012345678 \
-  --default-action handle-discord \
-  --reply text \
-  --env DISCORD_BOT_TOKEN=secret:DISCORD_BOT_TOKEN
-```
-
-Webhook URL:
-
-```text
-https://hooks.example.com/services/discord-support/webhook
-```
-
-Signature validation:
-
-- Discord Gateway message relays do not carry a provider HTTP signature.
-- Protect the APS route with private ingress, proxy auth, or relay-side auth.
-- Discord Interactions use `X-Signature-Ed25519` and
-  `X-Signature-Timestamp`; APS has a lower-level validator for signed
-  interaction bodies, but service validation currently treats message-service
-  receive modes as `webhook` or `polling`.
-
-Controls and limits:
-
-- `--allowed-channel` matches Discord `channel_id`.
-- `--allowed-guild` matches Discord `guild_id`.
-- APS does not run a Discord Gateway client from `aps service add`.
-- Replies use Discord channel messages API with bot token.
-- Attachments are carried as URLs/embeds; file upload is not supported.
+Discord is hosted through uma: `--type uma --uma-adapter discord.chat`. By
+default the bot reads Discord's Gateway from `aps serve` and needs no webhook;
+`receive=interactions` makes the service webhook the Interactions Endpoint
+URL, verified by Ed25519 signature. See [Discord setup](DISCORD_SETUP.md).
 
 ### SMS
 
@@ -536,7 +495,7 @@ aps service add mail-inbox \
 
 Every message service route runs the messenger request validator. Provider
 hooks (Telegram secret token, Slack signing secret, Twilio signature,
-WhatsApp Cloud `X-Hub-Signature-256`, Discord Ed25519) apply automatically
+WhatsApp Cloud `X-Hub-Signature-256`) apply automatically
 from the adapter/provider. The generic scheme covers the rest and can be set
 from `service add` without editing yaml:
 
@@ -618,8 +577,8 @@ Allowed-source checks run after normalization:
 | Option | Applies to | Match fields |
 | --- | --- | --- |
 | `--allowed-chat` | Telegram | `channel.id`, `channel.platform_id` |
-| `--allowed-channel` | Slack, Discord | `channel.id`, `channel.platform_id` |
-| `--allowed-guild` | Discord | `workspace_id` |
+| `--allowed-channel` | Slack, Discord (uma) | `channel.id`, `channel.platform_id` |
+| `--allowed-guild` | Discord (uma) | `workspace_id` |
 | `--allowed-number` | SMS, WhatsApp | `sender.id`, `sender.platform_id`, `channel.id`, `channel.platform_id` |
 | `--allowed-sender` | Email | `sender.id`, `sender.platform_id`, `sender.platform_handle` (exact or `*@domain`, case-insensitive) |
 
@@ -631,7 +590,7 @@ when one subprocess device needs many channel-to-action mappings.
 
 | Problem | Check |
 | --- | --- |
-| Alias resolved to ticket | Use `telegram`, `slack`, `discord`, `sms`, or `whatsapp` for message services; for email messages use `--type message --adapter email`. |
+| Alias resolved to ticket | Use `telegram`, `slack`, `sms`, or `whatsapp` for message services (Discord: `--type uma --uma-adapter discord.chat`); for email messages use `--type message --adapter email`. |
 | Service invalid | Run `aps service test <id>` and fix `config_issue` output. |
 | Route unknown | Run `aps service routes <id>` and `aps service status <id> --base-url <url>`. |
 | Platform cannot connect | Check public HTTPS, DNS, tunnel, proxy, firewall, and APS bind address. |

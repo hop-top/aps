@@ -74,7 +74,6 @@ func TestFirstClassProvidersHavePlatformMetaRows(t *testing.T) {
 		"TelegramProvider": NewTelegramProvider(TelegramProviderConfig{}),
 		"SlackProvider":    NewSlackProvider(SlackProviderConfig{}),
 		"TeamsProvider":    NewTeamsProvider(TeamsProviderConfig{}),
-		"DiscordProvider":  NewDiscordProvider(DiscordProviderConfig{}),
 	}
 
 	declared := metadataReceiverTypes(t)

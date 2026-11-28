@@ -75,6 +75,9 @@ type UmaAdapterSpec struct {
 	// receiveModes lists the values of option "receive" the adapter
 	// supports, webhook first; empty is webhook only.
 	receiveModes []UmaReceiveMode
+	// defaultReceive names the mode taken when option "receive" is unset;
+	// empty is webhook.
+	defaultReceive string
 	// platform derives Platform from the options, when the adapter serves
 	// more than one.
 	platform func(options map[string]string) string
@@ -143,6 +146,8 @@ var umaAdapterSpecs = map[string]UmaAdapterSpec{
 	},
 	UmaAdapterTeams: umaTeamsSpec,
 	umaKeySlack:     umaSlackSpec,
+
+	UmaAdapterDiscord: umaDiscordSpec,
 }
 
 // UmaAdapterCatalogue returns the supported uma adapter keys, sorted.
@@ -285,6 +290,9 @@ func describeUmaServiceRuntime(service *ServiceConfig) ServiceRuntimeInfo {
 		info.Routes = nil
 		info.Metadata.Ingress = "uma engine receiver"
 		info.Metadata.ReceiveMode = mode.Name
+	} else if len(spec.receiveModes) > 0 {
+		mode, _ := spec.ReceiveModeFor(service.Options)
+		info.Metadata.ReceiveMode = mode.Name
 	}
 	switch {
 	case spec.ReceiveOnly:
@@ -371,6 +379,12 @@ func notGenericWebhook(adapterKey, _ string) bool { return !genericWebhookAdapte
 
 // notSlackChat narrows a Slack option to the adapters that do not read it.
 func notSlackChat(adapterKey, _ string) bool { return adapterKey != umaKeySlack }
+
+// notBotUserChat narrows the bot user option to the adapters that do not
+// read it.
+func notBotUserChat(adapterKey, _ string) bool {
+	return adapterKey != umaKeySlack && adapterKey != UmaAdapterDiscord
+}
 
 // adviceDedupTTL: uma de-duplicates Slack events by their event ID itself.
 func adviceDedupTTL(adapterKey string) string {
@@ -481,7 +495,7 @@ var umaIgnoredRules = []umaIgnoredRule{
 	onlyFor(OptionAuthResultsField, UmaAdapterHTTPMail, adviceMail),
 	{option: "webhook_secret_token", flag: "webhook-secret-token", advice: adviceTelegramSecret},
 	{option: "webhook_secret_token_env", flag: "webhook-secret-token-env", advice: adviceTelegramSecret},
-	{option: OptionSlackBotUserID, flag: "bot-user-id", applies: notSlackChat, advice: fixedAdvice(adviceSlack)},
+	{option: OptionSlackBotUserID, flag: "bot-user-id", applies: notBotUserChat, advice: fixedAdvice(adviceSlack)},
 	{option: OptionSlackRequireMention, flag: "require-bot-mention", boolean: true, applies: notSlackChat, advice: fixedAdvice(adviceSlack)},
 	{option: "dedup_ttl", flag: "dedup-ttl", advice: adviceDedupTTL},
 	{option: "site", flag: "site", advice: fixedAdvice(adviceTicket)},

@@ -9,10 +9,12 @@ import (
 
 // printStartReceive reports how the service takes its events: the webhook URL
 // a provider calls, or, for a service a receiver reads, that it receives by
-// polling under `aps serve`. `service start` runs no receiver either way.
+// that mode (polling, gateway) under `aps serve`. `service start` runs no
+// receiver either way.
 func printStartReceive(out io.Writer, service *core.ServiceConfig, baseURL string) error {
 	if core.UmaReceiverService(service) {
-		_, _ = fmt.Fprintln(out, "receives: polling, under `aps serve`; this command starts no receiver and the service has no webhook")
+		mode := core.UmaReceiveModeOf(service)
+		_, _ = fmt.Fprintf(out, "receives: %s, under `aps serve`; this command starts no receiver and the service has no webhook\n", mode)
 		return nil
 	}
 	webhookURL, err := core.ServiceWebhookURL(service, baseURL)

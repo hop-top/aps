@@ -1048,155 +1048,6 @@ func TestNormalizer_NormalizeEmail(t *testing.T) {
 	}
 }
 
-func TestNormalizer_NormalizeDiscord(t *testing.T) {
-	n := NewNormalizer()
-
-	tests := []struct {
-		name    string
-		raw     map[string]any
-		wantErr bool
-		check   func(t *testing.T, msg *msgtypes.NormalizedMessage)
-	}{
-		{
-			name: "guild channel message",
-			raw: map[string]any{
-				"id":         "1100000000000000001",
-				"channel_id": "1200000000000000002",
-				"guild_id":   "1300000000000000003",
-				"content":    "Hello from Discord",
-				"author": map[string]any{
-					"id":          "1400000000000000004",
-					"username":    "alice",
-					"global_name": "Alice A.",
-				},
-			},
-			check: func(t *testing.T, msg *msgtypes.NormalizedMessage) {
-				t.Helper()
-				if msg.Platform != "discord" {
-					t.Errorf("platform = %q, want discord", msg.Platform)
-				}
-				if msg.WorkspaceID != "1300000000000000003" {
-					t.Errorf("workspaceID = %q, want guild id", msg.WorkspaceID)
-				}
-				if msg.Sender.ID != "1400000000000000004" {
-					t.Errorf("sender.ID = %q, want author id", msg.Sender.ID)
-				}
-				if msg.Sender.Name != "Alice A." {
-					t.Errorf("sender.Name = %q, want global name", msg.Sender.Name)
-				}
-				if msg.Channel.ID != "1200000000000000002" {
-					t.Errorf("channel.ID = %q, want channel id", msg.Channel.ID)
-				}
-				if msg.Channel.Type != "group" {
-					t.Errorf("channel.Type = %q, want group", msg.Channel.Type)
-				}
-				if msg.Text != "Hello from Discord" {
-					t.Errorf("text = %q, want message content", msg.Text)
-				}
-			},
-		},
-		{
-			name: "gateway message create envelope",
-			raw: map[string]any{
-				"op": float64(0),
-				"t":  "MESSAGE_CREATE",
-				"d": map[string]any{
-					"id":         "1100000000000000001",
-					"channel_id": "1200000000000000002",
-					"guild_id":   "1300000000000000003",
-					"content":    "Gateway hello",
-					"timestamp":  "2026-05-11T12:00:00.000000+00:00",
-					"author": map[string]any{
-						"id":       "1400000000000000004",
-						"username": "alice",
-					},
-				},
-			},
-			check: func(t *testing.T, msg *msgtypes.NormalizedMessage) {
-				t.Helper()
-				if msg.ID != "1100000000000000001" {
-					t.Errorf("id = %q, want gateway message id", msg.ID)
-				}
-				if msg.Text != "Gateway hello" {
-					t.Errorf("text = %q, want Gateway hello", msg.Text)
-				}
-				if msg.Timestamp.Format(time.RFC3339) != "2026-05-11T12:00:00Z" {
-					t.Errorf("timestamp = %s, want gateway timestamp", msg.Timestamp.Format(time.RFC3339))
-				}
-			},
-		},
-		{
-			name: "direct message with reply and attachment",
-			raw: map[string]any{
-				"id":         "1100000000000000001",
-				"channel_id": "1200000000000000002",
-				"content":    "see attached",
-				"author": map[string]any{
-					"id":       "1400000000000000004",
-					"username": "alice",
-				},
-				"message_reference": map[string]any{
-					"message_id": "1000000000000000000",
-				},
-				"attachments": []any{
-					map[string]any{
-						"url":          "https://cdn.discordapp.com/file.png",
-						"content_type": "image/png",
-						"filename":     "file.png",
-						"size":         float64(2048),
-					},
-				},
-			},
-			check: func(t *testing.T, msg *msgtypes.NormalizedMessage) {
-				t.Helper()
-				if msg.Channel.Type != "direct" {
-					t.Errorf("channel.Type = %q, want direct", msg.Channel.Type)
-				}
-				if msg.Thread == nil || msg.Thread.ID != "1000000000000000000" {
-					t.Fatalf("thread = %#v, want reply thread", msg.Thread)
-				}
-				if len(msg.Attachments) != 1 {
-					t.Fatalf("attachments count = %d, want 1", len(msg.Attachments))
-				}
-				if msg.Attachments[0].Type != "image" {
-					t.Errorf("attachment type = %q, want image", msg.Attachments[0].Type)
-				}
-				if msg.Attachments[0].SizeBytes != 2048 {
-					t.Errorf("attachment size = %d, want 2048", msg.Attachments[0].SizeBytes)
-				}
-			},
-		},
-		{
-			name:    "missing author",
-			raw:     map[string]any{"channel_id": "1200000000000000002", "content": "no author"},
-			wantErr: true,
-		},
-		{
-			name: "missing channel",
-			raw: map[string]any{
-				"author": map[string]any{"id": "1400000000000000004"},
-			},
-			wantErr: true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			msg, err := n.Normalize("discord", tt.raw)
-			if tt.wantErr {
-				if err == nil {
-					t.Fatal("expected error, got nil")
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			tt.check(t, msg)
-		})
-	}
-}
-
 func TestNormalizer_NormalizeSMS(t *testing.T) {
 	n := NewNormalizer()
 
@@ -1370,7 +1221,7 @@ func TestNormalizer_NormalizeUnsupportedPlatform(t *testing.T) {
 func TestNormalizer_NormalizeNilPayload(t *testing.T) {
 	n := NewNormalizer()
 
-	platforms := []string{"telegram", "slack", "discord", "github", "email", "sms", "whatsapp"}
+	platforms := []string{"telegram", "slack", "github", "email", "sms", "whatsapp"}
 	for _, platform := range platforms {
 		t.Run(platform, func(t *testing.T) {
 			msg, err := n.Normalize(platform, nil)
@@ -1458,23 +1309,6 @@ func TestNormalizer_Denormalize(t *testing.T) {
 				t.Helper()
 				if resp["blocks"] == nil {
 					t.Error("blocks should be set when OutputData is present")
-				}
-			},
-		},
-		{
-			name:     "discord success",
-			platform: "discord",
-			result: &ActionResult{
-				Status: "success",
-				Output: "Discord response text.",
-			},
-			check: func(t *testing.T, resp map[string]any) {
-				t.Helper()
-				if resp["content"] != "Discord response text." {
-					t.Errorf("content = %v, want Discord response text", resp["content"])
-				}
-				if resp["allowed_mentions"] == nil {
-					t.Error("allowed_mentions should be set")
 				}
 			},
 		},

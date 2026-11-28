@@ -3,7 +3,6 @@ package messenger
 import (
 	"context"
 	"encoding/json"
-	"net/http"
 	"net/url"
 	"strings"
 	"testing"
@@ -165,24 +164,6 @@ func capabilityProbes() map[string]capabilityProbe {
 				}
 			},
 			ingress: webhook(`{"type":"message","id":"1","serviceUrl":"https://smba.example.test/","from":{"id":"29:1","name":"Megan"},"conversation":{"conversationType":"personal","id":"a:1"},"recipient":{"id":"28:bot"},"text":"`+probeText+`"}`, ""),
-		},
-		"DiscordProvider": {
-			provider: func() (coremessenger.MessageProvider, func() deliveryObservation) {
-				transport := &captureDiscordTransport{statusCode: http.StatusOK, body: `{"id":"2","channel_id":"1"}`}
-				provider := NewDiscordProvider(DiscordProviderConfig{
-					BotToken:   "probe-token",
-					APIBaseURL: "https://discord.example.test/api/v10",
-					Client:     transport,
-				})
-				return provider, func() deliveryObservation {
-					calls := 0
-					if transport.url != "" {
-						calls = 1
-					}
-					return deliveryObservation{calls: calls, contentType: transport.contentType, body: transport.requestBody}
-				}
-			},
-			ingress: webhook(`{"op":0,"t":"MESSAGE_CREATE","d":{"id":"1","guild_id":"3","channel_id":"2","content":"`+probeText+`","author":{"id":"4","username":"alice"}}}`, ""),
 		},
 		"SMSProvider": {
 			external: true,

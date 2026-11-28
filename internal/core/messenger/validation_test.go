@@ -2,9 +2,7 @@ package messenger
 
 import (
 	"context"
-	"crypto/ed25519"
 	"crypto/hmac"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
@@ -16,55 +14,6 @@ import (
 
 type fixtureAuthHook struct {
 	req AuthRequirements
-}
-
-func TestServiceValidator_DiscordEd25519Signature(t *testing.T) {
-	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		t.Fatalf("GenerateKey: %v", err)
-	}
-	now := time.Date(2026, 5, 11, 12, 0, 0, 0, time.UTC)
-	body := []byte(`{"type":1}`)
-	timestamp := now.Format(time.RFC3339)
-	signature := ed25519.Sign(privateKey, append([]byte(timestamp), body...))
-
-	headers := http.Header{}
-	headers.Set("X-Signature-Ed25519", hex.EncodeToString(signature))
-	headers.Set("X-Signature-Timestamp", timestamp)
-
-	validator := NewServiceValidator()
-	validator.Now = func() time.Time { return now }
-	err = validator.ValidateRequest(context.Background(), RequestValidationInput{
-		Service: ServiceValidationConfig{
-			ID:      "discord-support",
-			Adapter: "discord",
-			Options: map[string]string{
-				"receive":            "interaction",
-				"discord_public_key": hex.EncodeToString(publicKey),
-			},
-		},
-		Headers: headers,
-		Body:    body,
-	})
-	if err != nil {
-		t.Fatalf("ValidateRequest signed Discord interaction: %v", err)
-	}
-
-	headers.Set("X-Signature-Ed25519", hex.EncodeToString(make([]byte, ed25519.SignatureSize)))
-	if err := validator.ValidateRequest(context.Background(), RequestValidationInput{
-		Service: ServiceValidationConfig{
-			ID:      "discord-support",
-			Adapter: "discord",
-			Options: map[string]string{
-				"receive":            "interaction",
-				"discord_public_key": hex.EncodeToString(publicKey),
-			},
-		},
-		Headers: headers,
-		Body:    body,
-	}); !IsAuthFailed(err) {
-		t.Fatalf("invalid Discord signature error = %v, want auth failure", err)
-	}
 }
 
 func (h fixtureAuthHook) AuthRequirements(ServiceValidationConfig) AuthRequirements {
