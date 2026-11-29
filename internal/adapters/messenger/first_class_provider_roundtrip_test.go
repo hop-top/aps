@@ -540,22 +540,3 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 	return f(req)
 }
-
-type runtimeRouter struct {
-	route msgtypes.ExecutionRoute
-}
-
-func (r *runtimeRouter) ResolveMessageRoute(context.Context, *msgtypes.NormalizedMessage) (msgtypes.ExecutionRoute, error) {
-	return r.route, nil
-}
-
-type runtimeExecutor struct {
-	reply string
-}
-
-func (e *runtimeExecutor) ExecuteMessage(context.Context, msgtypes.ExecutionHandoff) (*msgtypes.ExecutionResult, error) {
-	return &msgtypes.ExecutionResult{
-		Status: "completed",
-		Reply:  &msgtypes.DeliveryRequest{Text: e.reply},
-	}, nil
-}
