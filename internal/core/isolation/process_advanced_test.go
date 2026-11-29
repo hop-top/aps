@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -359,12 +360,14 @@ func TestSetupEnvironmentPreservesExistingEnv(t *testing.T) {
 	proc.context = context
 
 	cmd := exec.Command("echo", "test")
-	initialEnvCount := len(os.Environ())
+	t.Setenv("LEAKY_API_KEY", "x")
 
 	err := proc.SetupEnvironment(cmd)
 
 	require.NoError(t, err)
-	assert.GreaterOrEqual(t, len(cmd.Env), initialEnvCount)
+	joined := "\n" + strings.Join(cmd.Env, "\n")
+	assert.Contains(t, joined, "\nPATH=")
+	assert.NotContains(t, joined, "\nLEAKY_API_KEY=")
 }
 
 // TestSetupEnvironmentMultipleCalls can be called multiple times
@@ -1407,17 +1410,17 @@ func TestContextStateIsolation(t *testing.T) {
 	proc2 := NewProcessIsolation()
 
 	context1 := &ExecutionContext{
-		ProfileID: "profile-1",
-		ProfileDir: filepath.Join(tempDir, "profile-1"),
+		ProfileID:   "profile-1",
+		ProfileDir:  filepath.Join(tempDir, "profile-1"),
 		Environment: map[string]string{"VAR": "value1"},
-		WorkingDir: tempDir,
+		WorkingDir:  tempDir,
 	}
 
 	context2 := &ExecutionContext{
-		ProfileID: "profile-2",
-		ProfileDir: filepath.Join(tempDir, "profile-2"),
+		ProfileID:   "profile-2",
+		ProfileDir:  filepath.Join(tempDir, "profile-2"),
 		Environment: map[string]string{"VAR": "value2"},
-		WorkingDir: tempDir,
+		WorkingDir:  tempDir,
 	}
 
 	proc1.context = context1

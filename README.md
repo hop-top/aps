@@ -344,6 +344,12 @@ key in `secrets.env`, `GIT_CONFIG_GLOBAL` pointing at the profile's `gitconfig` 
 enabled, `GIT_SSH_COMMAND` when an SSH key is configured, a path variable per linked
 capability, then the values from `--env-file` and `--env`.
 
+The child does not inherit the caller's full environment. Only `PATH`, `HOME`, `USER`,
+`LOGNAME`, `SHELL`, `TERM`, `LANG`, `LC_*`, `TMPDIR`, `TZ` and `APS_*` pass through. Extend
+the list in `profile.yaml` with `env.passthrough` (names or globs); `env.inherit: all`
+restores full inheritance. Adapters take `env_passthrough` / `env_inherit` in their config.
+`aps run <profile> --print-env` lists the variable names the child would receive (no values).
+
 ### Directory structure
 
 | Purpose | Path |

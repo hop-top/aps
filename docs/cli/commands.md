@@ -7010,6 +7010,7 @@ aps run [profile] -- [command] [args...] [flags]
       --env-file strings         Read KEY=VALUE entries from a dotenv-style file; repeatable; later files win for duplicate keys
   -h, --help[=true|false]        help for run
       --idempotency-key string   Idempotency key for replay. Same key + same tool replays the recorded output.
+      --print-env[=true|false]   Print the variable names (no values) the child would receive, then exit without running it
 ```
 
 ### Options inherited from parent commands

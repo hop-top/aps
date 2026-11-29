@@ -7,10 +7,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/mattn/go-isatty"
 	"hop.top/aps/internal/core/bundle"
+	"hop.top/aps/internal/core/envhygiene"
 	"hop.top/aps/internal/logging"
 )
 
@@ -58,8 +60,9 @@ func buildEnvVars(profile *Profile) ([]string, error) {
 	}
 	docsDir := filepath.Join(agentsDir, "docs")
 
-	// 1. Start with parent environment
-	env := os.Environ()
+	// 1. Start with the allowlisted parent environment (env.inherit: all
+	// restores the full caller env).
+	env := envhygiene.Base(os.Environ(), profile.Env)
 
 	// 2. Inject APS specific variables
 	config, _ := LoadConfig()
@@ -291,13 +294,10 @@ func (p *Profile) EnsureIsolationEnforceable() error {
 // runCommandWithProcessIsolation executes a command using process-level isolation.
 // Builds env via buildEnvVars (fails fast on error); uses exec.Command for interactive stdio.
 func runCommandWithProcessIsolation(profile *Profile, command string, args []string, overrides []string) error {
-	env, err := buildEnvVars(profile)
+	env, err := buildRunEnv(profile, overrides)
 	if err != nil {
-		return fmt.Errorf("failed to setup environment: %w", err)
+		return err
 	}
-
-	env = append(env, overrides...)
-	env = dedupEnvLastWins(env)
 
 	cmd := exec.CommandContext(context.Background(), command, args...) //nolint:gosec // command from profile config
 	cmd.Stdin = os.Stdin
@@ -310,6 +310,34 @@ func runCommandWithProcessIsolation(profile *Profile, command string, args []str
 	cmd.Env = env
 
 	return cmd.Run()
+}
+
+func buildRunEnv(profile *Profile, overrides []string) ([]string, error) {
+	env, err := buildEnvVars(profile)
+	if err != nil {
+		return nil, fmt.Errorf("failed to setup environment: %w", err)
+	}
+	env = append(env, overrides...)
+	return dedupEnvLastWins(env), nil
+}
+
+// ResolveRunEnvKeys returns the variable names (no values) the child of
+// `aps run` would receive for the profile and overrides.
+func ResolveRunEnvKeys(profileID string, overrides []string) ([]string, error) {
+	profile, err := LoadProfile(profileID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load profile %s: %w", profileID, err)
+	}
+	if err := profile.EnsureRunnable(); err != nil {
+		return nil, err
+	}
+	env, err := buildRunEnv(profile, overrides)
+	if err != nil {
+		return nil, err
+	}
+	keys := envhygiene.Keys(env)
+	sort.Strings(keys)
+	return keys, nil
 }
 
 // dedupEnvLastWins collapses duplicate KEY entries in a KEY=VALUE slice,

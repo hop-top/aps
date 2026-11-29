@@ -105,7 +105,10 @@ func (d *DarwinSandbox) SetupEnvironment(cmd interface{}) error {
 		d.configured = true
 	}
 
-	env := os.Environ()
+	env, err := baseEnv(d.context.ProfileID, d.context.ProfileYaml)
+	if err != nil {
+		return err
+	}
 
 	config, _ := core.LoadConfig()
 	prefix := config.Prefix
