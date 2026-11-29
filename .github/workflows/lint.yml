@@ -20,17 +20,32 @@ jobs:
     steps:
       - run: "git config --global core.autocrlf input"
       - uses: actions/checkout@v7
+        with:
+          # Full history: pull requests lint against the merge base below.
+          fetch-depth: 0
 
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
-      - name: golangci-lint
+      # Pull requests: only issues on lines changed since the merge base with
+      # the target branch. Computed from git, so it holds for diffs larger
+      # than the GitHub API serves (the action's only-new-issues fetches the
+      # patch from the API and lints the whole tree when that fails).
+      - name: golangci-lint (pull request)
+        if: github.event_name == 'pull_request'
         uses: golangci/golangci-lint-action@v9
         with:
           # Pinned in lockstep with mise.toml so local + CI agree
           # on enabled linters and formatter rules.
+          version: v2.15.0
+          args: --timeout=5m --new-from-merge-base=origin/${{ github.base_ref }} ./...
+
+      - name: golangci-lint (push)
+        if: github.event_name != 'pull_request'
+        uses: golangci/golangci-lint-action@v9
+        with:
           version: v2.15.0
           args: --timeout=5m ./...
           only-new-issues: true
