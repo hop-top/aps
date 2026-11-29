@@ -106,7 +106,10 @@ func (w *WindowsSandbox) SetupEnvironment(cmd interface{}) error {
 		return fmt.Errorf("context not prepared")
 	}
 
-	env := os.Environ()
+	env, err := baseEnv(w.context.ProfileID, w.context.ProfileYaml)
+	if err != nil {
+		return err
+	}
 
 	config, _ := core.LoadConfig()
 	prefix := config.Prefix

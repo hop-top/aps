@@ -16,6 +16,7 @@ import (
 var (
 	runEnvOverrides []string
 	runEnvFiles     []string
+	runPrintEnv     bool
 )
 
 var runCmd = &cobra.Command{
@@ -59,12 +60,14 @@ without invoking it is impossible.`,
 		// If command is `aps run profile -- cmd arg`, args will be `[profile, cmd, arg]` and dashIdx will be 1.
 
 		commandArgs := args[dashIdx:]
-		if len(commandArgs) == 0 {
+		if len(commandArgs) == 0 && !runPrintEnv {
 			return fmt.Errorf("no command specified")
 		}
 
-		commandName := commandArgs[0]
-		commandRest := commandArgs[1:]
+		commandName, commandRest := "", []string(nil)
+		if len(commandArgs) > 0 {
+			commandName, commandRest = commandArgs[0], commandArgs[1:]
+		}
 
 		overrides, err := core.BuildOverrideEnv(runEnvFiles, runEnvOverrides)
 		if err != nil {
@@ -73,6 +76,17 @@ without invoking it is impossible.`,
 				Message:  err.Error(),
 				ExitCode: 2,
 			}
+		}
+
+		if runPrintEnv {
+			keys, err := core.ResolveRunEnvKeys(profileID, overrides)
+			if err != nil {
+				return err
+			}
+			for _, k := range keys {
+				fmt.Fprintln(cmd.OutOrStdout(), k)
+			}
+			return nil
 		}
 
 		// T-0463 — structured progress per cli-conventions-with-kit.md
@@ -122,5 +136,6 @@ func init() {
 	}
 	runCmd.Flags().StringArrayVar(&runEnvOverrides, "env", nil, "Set KEY=VALUE in the child env; repeatable; later --env wins for duplicate keys")
 	runCmd.Flags().StringSliceVar(&runEnvFiles, "env-file", nil, "Read KEY=VALUE entries from a dotenv-style file; repeatable; later files win for duplicate keys")
+	runCmd.Flags().BoolVar(&runPrintEnv, "print-env", false, "Print the variable names (no values) the child would receive, then exit without running it")
 	rootCmd.AddCommand(runCmd)
 }

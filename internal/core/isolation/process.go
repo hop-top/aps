@@ -77,7 +77,10 @@ func (p *ProcessIsolation) SetupEnvironment(cmd interface{}) error {
 		return fmt.Errorf("context not prepared")
 	}
 
-	env := os.Environ()
+	env, err := baseEnv(p.context.ProfileID, p.context.ProfileYaml)
+	if err != nil {
+		return err
+	}
 
 	config, _ := core.LoadConfig()
 	prefix := config.Prefix

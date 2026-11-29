@@ -13,6 +13,7 @@ import (
 	"hop.top/kit/go/runtime/domain"
 
 	"hop.top/aps/internal/atomicfile"
+	"hop.top/aps/internal/core/envhygiene"
 	"hop.top/aps/internal/events"
 	"hop.top/aps/internal/fsperm"
 )
@@ -133,6 +134,7 @@ type Profile struct {
 	Roles         []string             `yaml:"roles,omitempty" json:"roles,omitempty"` // owner, assignee, evaluator, auditor
 	TrustLedger   *TrustLedger         `yaml:"trust_ledger,omitempty" json:"trust_ledger,omitempty"`
 	Messaging     *MessagingConfig     `yaml:"messaging,omitempty" json:"messaging,omitempty"`
+	Env           envhygiene.Config    `yaml:"env,omitempty" json:"env,omitempty"`
 }
 
 // KnowledgeConfig references external knowledge sources for a profile.

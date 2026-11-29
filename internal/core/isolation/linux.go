@@ -113,7 +113,10 @@ func (l *LinuxSandbox) SetupEnvironment(cmd interface{}) error {
 		l.configured = true
 	}
 
-	env := os.Environ()
+	env, err := baseEnv(l.context.ProfileID, l.context.ProfileYaml)
+	if err != nil {
+		return err
+	}
 
 	config, _ := core.LoadConfig()
 	prefix := config.Prefix

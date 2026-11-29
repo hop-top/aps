@@ -77,7 +77,7 @@ func (m *Manager) ExecAction(
 	env := buildScriptEnv(device, manifest, profileEmail, applyInputDefaults(schema, inputs))
 
 	cmd := exec.CommandContext(ctx, scriptPath)
-	cmd.Env = append(os.Environ(), env...)
+	cmd.Env = append(adapterBaseEnv(device), env...)
 	cmd.Dir = filepath.Dir(device.ManifestPath)
 
 	out, err := cmd.CombinedOutput()

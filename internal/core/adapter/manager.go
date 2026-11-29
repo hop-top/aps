@@ -198,7 +198,7 @@ func (m *Manager) startSubprocess(ctx context.Context, device *Adapter, ph *cxr.
 
 	// Env: system env + adapter-specific env from ProcessHandler.BuildEnv hook.
 	extraEnv := ph.BuildEnv(cxr.Request{Operation: string(device.Strategy)})
-	cmd.Env = append(os.Environ(), extraEnv...)
+	cmd.Env = append(adapterBaseEnv(device), extraEnv...)
 
 	cmd.SysProcAttr = sysProcAttr()
 
