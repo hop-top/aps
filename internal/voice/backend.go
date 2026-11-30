@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"charm.land/log/v2"
+	"hop.top/aps/internal/core/envhygiene"
 	"hop.top/kit/go/console/ps"
 	"hop.top/kit/go/core/xdg"
 )
@@ -29,6 +30,9 @@ const stopGracePeriod = 2 * time.Second
 type BackendBinConfig struct {
 	Bin  string   `yaml:"bin"`
 	Args []string `yaml:"args,omitempty"`
+	// Env is the same allowlist block profiles use: passthrough lists
+	// extra caller vars to forward, inherit: all forwards the full env.
+	Env envhygiene.Config `yaml:"env,omitempty"`
 }
 
 // GlobalBackendConfig is the voice section of ~/.config/aps/config.yaml.
@@ -167,6 +171,7 @@ func (m *BackendManager) Start(profileCfg *BackendConfig) error {
 	}
 
 	cmd := exec.Command(binCfg.Bin, binCfg.Args...) //nolint:gosec
+	cmd.Env = envhygiene.Base(os.Environ(), binCfg.Env)
 
 	spawned, err := ps.SpawnDetached(context.Background(), cmd, ps.SpawnOptions{PIDFile: pidPath})
 	if err != nil {

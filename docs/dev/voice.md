@@ -56,6 +56,20 @@ voice:
 - Apple Silicon: PersonaPlex MLX → Moshi MLX → PersonaPlex CUDA → Moshi
 - NVIDIA GPU: PersonaPlex CUDA → Moshi → PersonaPlex MLX → Moshi MLX
 
+The backend process starts with the default env allowlist, not the caller's
+full environment. Each backend entry takes the same `env` block as a profile
+to forward more:
+
+```yaml
+voice:
+  backends:
+    moshi:
+      bin: /opt/moshi/server
+      env:
+        passthrough: [HF_TOKEN, CUDA_*]   # extra caller vars (names or globs)
+        # inherit: all                    # forward the whole caller env
+```
+
 If no binary is configured, APS emits an error suggesting you set `voice.backends` or use `backend.url` in the profile.
 
 ### Profile Config
