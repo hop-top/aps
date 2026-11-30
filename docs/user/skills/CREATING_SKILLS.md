@@ -182,7 +182,7 @@ See [REFERENCE.md](references/REFERENCE.md) for detailed API documentation.
    chmod +x scripts/*.sh
    ```
 
-2. **Pick a portable language.** Scripts run by extension: `.sh` (`sh`),
+2. **Pick a portable language.** Scripts run by extension: `.sh` (`/bin/sh` on Unix, `sh` on PATH on Windows),
    `.bash` (`bash`), `.py` (`python3`, `python`, or `py -3`), `.js`/`.cjs`/`.mjs`
    (`node`); anything else runs directly. Windows lacks `sh` and `python3` by
    default, so use `.py`, `.js`, or a compiled binary for skills that must run

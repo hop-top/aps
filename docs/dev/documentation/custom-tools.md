@@ -76,7 +76,7 @@ Interpreters (same rules for profile tools and skill scripts):
 
 | Extension | Runs with (first found on PATH) |
 |-----------|---------------------------------|
-| `.sh` | `sh` (falls back to `/bin/sh` on Unix) |
+| `.sh` | `/bin/sh` on Unix (`sh` on PATH if missing); `sh` on PATH on Windows |
 | `.bash` | `bash` |
 | `.py` | `python3`, `python`, `py -3` |
 | `.js`, `.cjs`, `.mjs` | `node` |

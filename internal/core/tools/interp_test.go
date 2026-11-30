@@ -70,3 +70,33 @@ func TestExecuteProfileTool_UsesSharedResolver(t *testing.T) {
 		t.Fatalf("seen=%q", b)
 	}
 }
+
+func TestDiscoverProfileScripts_ListsAllRunnableExtensions(t *testing.T) {
+	dataDir := t.TempDir()
+	t.Setenv("APS_DATA_PATH", dataDir)
+	dir := filepath.Join(dataDir, "profiles", "noor", "tools")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"a.sh", "b.bash", "c.py", "d.js", "e.cjs", "f.mjs", "g.txt"} {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte("x"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := DiscoverProfileScripts("noor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]bool{}
+	for _, tl := range got {
+		names[tl.Name] = true
+	}
+	for _, want := range []string{"a", "b", "c", "d", "e", "f"} {
+		if !names[want] {
+			t.Errorf("missing %q in %v", want, names)
+		}
+	}
+	if names["g"] || len(got) != 6 {
+		t.Errorf("unexpected tools: %v", names)
+	}
+}

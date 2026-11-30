@@ -222,7 +222,7 @@ func DiscoverProfileScripts(profileID string) ([]Tool, error) {
 		ext := filepath.Ext(name)
 
 		switch ext {
-		case ".sh":
+		case ".sh", ".bash":
 			tools = append(tools, Tool{
 				Name:         strings.TrimSuffix(name, ext),
 				Description:  fmt.Sprintf("Profile script: %s", name),
@@ -238,7 +238,7 @@ func DiscoverProfileScripts(profileID string) ([]Tool, error) {
 				VerifyCmd:    []string{"test", "-f", filepath.Join(toolsDir, name)},
 				PlatformTags: []string{"all"},
 			})
-		case ".js":
+		case ".js", ".cjs", ".mjs":
 			tools = append(tools, Tool{
 				Name:         strings.TrimSuffix(name, ext),
 				Description:  fmt.Sprintf("Profile script: %s", name),
