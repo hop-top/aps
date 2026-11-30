@@ -1,8 +1,10 @@
 package acp
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -11,65 +13,110 @@ import (
 	"hop.top/aps/internal/core/envhygiene"
 )
 
-func waitTerminalOutput(t *testing.T, tm *TerminalManager, id string) string {
+// TestHelperProcess is not a test: the env tests re-exec the test binary
+// to run it as the child whose env they inspect. It only acts when args
+// after "--" are present: first the output file, then env var names; it
+// writes "NAME=[value]" per name and exits.
+func TestHelperProcess(_ *testing.T) {
+	i := slices.Index(os.Args, "--")
+	if i < 0 {
+		return
+	}
+	out, names := os.Args[i+1], os.Args[i+2:]
+	var b strings.Builder
+	for _, n := range names {
+		fmt.Fprintf(&b, "%s=[%s]", n, os.Getenv(n))
+	}
+	if err := os.WriteFile(out, []byte(b.String()), 0o644); err != nil {
+		os.Exit(2)
+	}
+	os.Exit(0)
+}
+
+// helperArgs are the args that make the re-exec'd test binary run
+// TestHelperProcess and record FOO_API_KEY to out.
+func helperArgs(out string, names ...string) []string {
+	return append([]string{"-test.run=^TestHelperProcess$", "--", out}, names...)
+}
+
+func selfExe(t *testing.T) string {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return exe
+}
+
+// runTerminalProbe runs the helper (this test binary) as a terminal and
+// returns what it recorded for names.
+func runTerminalProbe(t *testing.T, create func(tm *TerminalManager, args []string) (*Terminal, error), names ...string) string {
+	t.Helper()
+	tm := NewTerminalManager()
+	out := filepath.Join(t.TempDir(), "seen")
+	term, err := create(tm, helperArgs(out, names...))
+	require.NoError(t, err)
+	waitTerminalExit(t, tm, term.ID)
+	b, err := os.ReadFile(out)
+	require.NoError(t, err)
+	return string(b)
+}
+
+func waitTerminalExit(t *testing.T, tm *TerminalManager, id string) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
 		term, err := tm.GetTerminal(id)
 		require.NoError(t, err)
 		if term.State() == "exited" {
-			out, err := tm.GetOutput(id)
-			require.NoError(t, err)
-			return strings.TrimSpace(out)
+			return
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatal("terminal did not exit")
-	return ""
 }
 
 func runEnvTerminal(t *testing.T, cfg envhygiene.Config) string {
 	t.Helper()
 	t.Setenv("FOO_API_KEY", "secret-value")
-	tm := NewTerminalManager()
-	term, err := tm.CreateTerminalWithEnv("sh", []string{"-c", `printf 'key=[%s]' "$FOO_API_KEY"`}, "", nil, cfg)
-	require.NoError(t, err)
-	return waitTerminalOutput(t, tm, term.ID)
+	return runTerminalProbe(t, func(tm *TerminalManager, args []string) (*Terminal, error) {
+		return tm.CreateTerminalWithEnv(selfExe(t), args, "", nil, cfg)
+	}, "FOO_API_KEY")
 }
 
 func TestTerminal_DropsCallerSecretByDefault(t *testing.T) {
-	require.Equal(t, "key=[]", runEnvTerminal(t, envhygiene.Config{}))
+	require.Equal(t, "FOO_API_KEY=[]", runEnvTerminal(t, envhygiene.Config{}))
 }
 
 func TestTerminal_CreateTerminalDefaultDropsSecret(t *testing.T) {
 	t.Setenv("FOO_API_KEY", "secret-value")
-	tm := NewTerminalManager()
-	term, err := tm.CreateTerminal("sh", []string{"-c", `printf 'key=[%s]' "$FOO_API_KEY"`}, "", nil)
-	require.NoError(t, err)
-	require.Equal(t, "key=[]", waitTerminalOutput(t, tm, term.ID))
+	got := runTerminalProbe(t, func(tm *TerminalManager, args []string) (*Terminal, error) {
+		return tm.CreateTerminal(selfExe(t), args, "", nil)
+	}, "FOO_API_KEY")
+	require.Equal(t, "FOO_API_KEY=[]", got)
 }
 
 func TestTerminal_PassthroughHonoured(t *testing.T) {
-	require.Equal(t, "key=[secret-value]", runEnvTerminal(t, envhygiene.Config{Passthrough: []string{"FOO_API_KEY"}}))
+	require.Equal(t, "FOO_API_KEY=[secret-value]", runEnvTerminal(t, envhygiene.Config{Passthrough: []string{"FOO_API_KEY"}}))
 }
 
 func TestTerminal_InheritAllHonoured(t *testing.T) {
-	require.Equal(t, "key=[secret-value]", runEnvTerminal(t, envhygiene.Config{Inherit: "all"}))
+	require.Equal(t, "FOO_API_KEY=[secret-value]", runEnvTerminal(t, envhygiene.Config{Inherit: "all"}))
 }
 
 func TestTerminal_ExplicitEnvStillApplied(t *testing.T) {
-	tm := NewTerminalManager()
-	term, err := tm.CreateTerminal("sh", []string{"-c", `printf 'v=[%s]' "$EXPLICIT"`}, "", map[string]string{"EXPLICIT": "yes"})
-	require.NoError(t, err)
-	require.Equal(t, "v=[yes]", waitTerminalOutput(t, tm, term.ID))
+	got := runTerminalProbe(t, func(tm *TerminalManager, args []string) (*Terminal, error) {
+		return tm.CreateTerminal(selfExe(t), args, "", map[string]string{"EXPLICIT": "yes"})
+	}, "EXPLICIT")
+	require.Equal(t, "EXPLICIT=[yes]", got)
 }
 
 // terminal/create must filter by the session profile's env config.
 func TestHandleTerminalCreate_UsesProfileEnvConfig(t *testing.T) {
 	for _, tc := range []struct{ name, yaml, want string }{
-		{"default", "id: test-profile\n", "key=[]"},
-		{"passthrough", "id: test-profile\nenv:\n  passthrough: [FOO_API_KEY]\n", "key=[secret-value]"},
-		{"inherit_all", "id: test-profile\nenv:\n  inherit: all\n", "key=[secret-value]"},
+		{"default", "id: test-profile\n", "FOO_API_KEY=[]"},
+		{"passthrough", "id: test-profile\nenv:\n  passthrough: [FOO_API_KEY]\n", "FOO_API_KEY=[secret-value]"},
+		{"inherit_all", "id: test-profile\nenv:\n  inherit: all\n", "FOO_API_KEY=[secret-value]"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dataDir := t.TempDir()
@@ -86,16 +133,19 @@ func TestHandleTerminalCreate_UsesProfileEnvConfig(t *testing.T) {
 			})
 			sessID := sess.Result.(SessionNewResult).SessionID
 
+			out := filepath.Join(t.TempDir(), "seen")
 			resp := server.handleTerminalCreate(&JSONRPCRequest{
 				JSONRPC: "2.0", Method: "terminal/create", ID: 2,
 				Params: map[string]interface{}{
-					"sessionId": sessID, "command": "sh",
-					"arguments": []string{"-c", `printf 'key=[%s]' "$FOO_API_KEY"`},
+					"sessionId": sessID, "command": selfExe(t),
+					"arguments": helperArgs(out, "FOO_API_KEY"),
 				},
 			})
 			require.Nil(t, resp.Error)
-			id := resp.Result.(TerminalCreateResult).TerminalID
-			require.Equal(t, tc.want, waitTerminalOutput(t, server.terminalManager, id))
+			waitTerminalExit(t, server.terminalManager, resp.Result.(TerminalCreateResult).TerminalID)
+			b, err := os.ReadFile(out)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, string(b))
 		})
 	}
 }
