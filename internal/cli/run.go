@@ -81,10 +81,12 @@ without invoking it is impossible.`,
 		if runPrintEnv {
 			keys, err := core.ResolveRunEnvKeys(profileID, overrides)
 			if err != nil {
-				return err
+				return fmt.Errorf("resolving run env: %w", err)
 			}
 			for _, k := range keys {
-				fmt.Fprintln(cmd.OutOrStdout(), k)
+				if _, err := fmt.Fprintln(cmd.OutOrStdout(), k); err != nil {
+					return fmt.Errorf("printing env key: %w", err)
+				}
 			}
 			return nil
 		}
