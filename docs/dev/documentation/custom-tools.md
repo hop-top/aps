@@ -72,6 +72,21 @@ mkdir -p ~/.local/share/aps/profiles/my-profile/tools
 - `*.py` - Python scripts  
 - `*.js` - Node.js scripts
 
+Interpreters (same rules for profile tools and skill scripts):
+
+| Extension | Runs with (first found on PATH) |
+|-----------|---------------------------------|
+| `.sh` | `sh` (falls back to `/bin/sh` on Unix) |
+| `.bash` | `bash` |
+| `.py` | `python3`, `python`, `py -3` |
+| `.js`, `.cjs`, `.mjs` | `node` |
+| other | executed directly |
+
+A missing interpreter fails with an error naming the extension, the
+programs looked for, and the fix. Windows has no `sh` or `python3` by
+default: for tools that must run on every platform, write `.py` or
+`.js`, or ship a compiled binary.
+
 ### Example: Shell Script Tool
 
 ```bash

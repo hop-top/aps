@@ -18,6 +18,7 @@ import (
 	"hop.top/aps/internal/cli/listing"
 	"hop.top/aps/internal/core"
 	"hop.top/aps/internal/core/envhygiene"
+	"hop.top/aps/internal/core/interp"
 	"hop.top/aps/internal/skills"
 	"hop.top/aps/internal/styles"
 	"hop.top/kit/go/console/output"
@@ -471,7 +472,10 @@ func checkedSkillScriptPath(skill *skills.Skill, scriptName string) (string, err
 }
 
 func execSkillScript(ctx context.Context, skill *skills.Skill, scriptName, scriptPath string, args []string, profileID string, stdin io.Reader, stdout, stderr io.Writer) error {
-	command, commandArgs := skillScriptCommand(scriptName, scriptPath, args)
+	command, commandArgs, err := skillScriptCommand(scriptName, scriptPath, args)
+	if err != nil {
+		return err
+	}
 	cmd := exec.CommandContext(ctx, command, commandArgs...)
 	cmd.Dir = skill.BasePath
 	cmd.Stdin = stdin
@@ -499,20 +503,13 @@ func skillEnvConfig(profileID string) envhygiene.Config {
 	return p.Env
 }
 
-func skillScriptCommand(scriptName, scriptPath string, args []string) (string, []string) {
+func skillScriptCommand(scriptName, scriptPath string, args []string) (string, []string, error) {
 	ext := strings.ToLower(filepath.Ext(scriptName))
-	switch ext {
-	case ".sh":
-		return "sh", append([]string{scriptPath}, args...)
-	case ".bash":
-		return "bash", append([]string{scriptPath}, args...)
-	case ".py":
-		return "python3", append([]string{scriptPath}, args...)
-	case ".js", ".cjs", ".mjs":
-		return "node", append([]string{scriptPath}, args...)
-	default:
-		return scriptPath, args
+	prog, lead, err := interp.Resolve(ext, scriptPath)
+	if err != nil {
+		return "", nil, fmt.Errorf("skill script %q: %w", scriptName, err)
 	}
+	return prog, append(lead, args...), nil
 }
 
 func skillScriptRunError(skillName, scriptName string, err error) error {
