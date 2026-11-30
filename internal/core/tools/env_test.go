@@ -3,6 +3,7 @@ package tools
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -11,6 +12,10 @@ import (
 // file and returns what it saw.
 func runProfileToolEnv(t *testing.T, profileYAML string) string {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		// .sh profile tools run through /bin/sh, which Windows does not have.
+		t.Skip("profile .sh tools need /bin/sh")
+	}
 	dataDir := t.TempDir()
 	t.Setenv("APS_DATA_PATH", dataDir)
 	t.Setenv("FOO_API_KEY", "secret-value")
