@@ -28,7 +28,7 @@ func Resolve(ext, scriptPath string) (string, []string, error) {
 	return Default.Resolve(ext, scriptPath)
 }
 
-// Resolve: see the package-level Resolve.
+// Resolve is the method form of the package-level Resolve.
 func (r Resolver) Resolve(ext, scriptPath string) (string, []string, error) {
 	var (
 		candidates []string
@@ -47,6 +47,13 @@ func (r Resolver) Resolve(ext, scriptPath string) (string, []string, error) {
 		return scriptPath, nil, nil
 	}
 
+	// /bin/sh is absolute, so a hostile PATH cannot redirect it.
+	if ext == ".sh" && r.GOOS != "windows" && r.Stat != nil {
+		if _, err := r.Stat("/bin/sh"); err == nil {
+			return "/bin/sh", []string{scriptPath}, nil
+		}
+	}
+
 	for _, name := range candidates {
 		p, err := r.LookPath(name)
 		if err != nil || p == "" {
@@ -57,13 +64,6 @@ func (r Resolver) Resolve(ext, scriptPath string) (string, []string, error) {
 			lead = []string{"-3"}
 		}
 		return p, append(lead, scriptPath), nil
-	}
-
-	// A minimal PATH can lack sh while /bin/sh exists.
-	if ext == ".sh" && r.GOOS != "windows" && r.Stat != nil {
-		if _, err := r.Stat("/bin/sh"); err == nil {
-			return "/bin/sh", []string{scriptPath}, nil
-		}
 	}
 
 	return "", nil, r.missing(ext, candidates)
