@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -271,7 +272,7 @@ func ExecuteProfileTool(profileID string, toolName string, args []string) error 
 	if err != nil {
 		return fmt.Errorf("tool %s: %w", toolName, err)
 	}
-	cmd := exec.Command(prog, lead...) //nolint:gosec // runs the profile's own tool by design; interpreter from interp.Resolve
+	cmd := exec.CommandContext(context.Background(), prog, lead...) //nolint:gosec // runs the profile's own tool by design; interpreter from interp.Resolve
 
 	cmd.Args = append(cmd.Args, args...)
 	cmd.Env = profileToolEnv(profileID)
