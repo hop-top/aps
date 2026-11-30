@@ -5,6 +5,7 @@ package envhygiene
 
 import (
 	"path"
+	"runtime"
 	"strings"
 )
 
@@ -33,10 +34,30 @@ var defaultAllow = map[string]bool{
 }
 
 // defaultPrefixes are always forwarded by prefix.
-var defaultPrefixes = []string{"LC_", "APS_"}
+var defaultPrefixes = []string{"LC_", "APS_", "XDG_"}
+
+// proxyAllow holds proxy variables (both cases) so proxied networks keep working.
+var proxyAllow = map[string]bool{
+	"HTTP_PROXY": true, "HTTPS_PROXY": true, "NO_PROXY": true, "ALL_PROXY": true,
+	"http_proxy": true, "https_proxy": true, "no_proxy": true, "all_proxy": true,
+}
+
+// windowsAllow holds the names a basic Windows child needs; matched
+// case-insensitively and only when GOOS is windows.
+var windowsAllow = map[string]bool{
+	"SYSTEMROOT": true, "COMSPEC": true, "PATHEXT": true,
+	"WINDIR": true, "TEMP": true, "TMP": true,
+}
 
 func allowed(key string, extra []string) bool {
-	if defaultAllow[key] {
+	return allowedFor(runtime.GOOS, key, extra)
+}
+
+func allowedFor(goos, key string, extra []string) bool {
+	if defaultAllow[key] || proxyAllow[key] {
+		return true
+	}
+	if goos == "windows" && windowsAllow[strings.ToUpper(key)] {
 		return true
 	}
 	for _, p := range defaultPrefixes {

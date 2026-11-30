@@ -345,8 +345,11 @@ enabled, `GIT_SSH_COMMAND` when an SSH key is configured, a path variable per li
 capability, then the values from `--env-file` and `--env`.
 
 The child does not inherit the caller's full environment. Only `PATH`, `HOME`, `USER`,
-`LOGNAME`, `SHELL`, `TERM`, `LANG`, `LC_*`, `TMPDIR`, `TZ` and `APS_*` pass through. Extend
-the list in `profile.yaml` with `env.passthrough` (names or globs); `env.inherit: all`
+`LOGNAME`, `SHELL`, `TERM`, `LANG`, `LC_*`, `TMPDIR`, `TZ`, `XDG_*`, `APS_*` and the proxy
+variables (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`, `ALL_PROXY`, plus lowercase forms) pass
+through; on Windows also `SystemRoot`, `COMSPEC`, `PATHEXT`, `WINDIR`, `TEMP` and `TMP`.
+Extend the list in `profile.yaml` with `env.passthrough` (names or globs), for example
+`env: {passthrough: [SSH_AUTH_SOCK]}` to forward the ssh agent; `env.inherit: all`
 restores full inheritance. Adapters take `env_passthrough` / `env_inherit` in their config.
 `aps run <profile> --print-env` lists the variable names the child would receive (no values).
 
