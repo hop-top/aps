@@ -176,6 +176,8 @@ func InstallTool(tool Tool) error {
 		return fmt.Errorf("tool '%s' cannot be automatically installed", tool.Name)
 	}
 
+	// Inherits the caller env on purpose: user-triggered install from aps's
+	// own tool registry; package managers may need proxies/registry tokens.
 	cmd := exec.Command(tool.InstallCmd[0], tool.InstallCmd[1:]...)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
