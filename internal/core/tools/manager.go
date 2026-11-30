@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"hop.top/aps/internal/core"
+	"hop.top/aps/internal/core/envhygiene"
 )
 
 type Tool struct {
@@ -276,6 +277,7 @@ func ExecuteProfileTool(profileID string, toolName string, args []string) error 
 	}
 
 	cmd.Args = append(cmd.Args, args...)
+	cmd.Env = profileToolEnv(profileID)
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
@@ -285,4 +287,15 @@ func ExecuteProfileTool(profileID string, toolName string, args []string) error 
 	}
 
 	return nil
+}
+
+// profileToolEnv is the env a profile tool script runs with: the caller
+// env filtered by the profile's env allowlist config (default config
+// when the profile cannot be loaded).
+func profileToolEnv(profileID string) []string {
+	var cfg envhygiene.Config
+	if p, err := core.LoadProfile(profileID); err == nil {
+		cfg = p.Env
+	}
+	return envhygiene.Base(os.Environ(), cfg)
 }

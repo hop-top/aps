@@ -216,7 +216,7 @@ func (s *Server) handleSkillInvoke(req *JSONRPCRequest) *JSONRPCResponse {
 		return s.errorResponse(req.ID, NewErrorResponse(ErrCodeInvalidParams, "invalid skill arguments", nil))
 	}
 
-	term, err := s.terminalManager.CreateTerminal(
+	term, err := s.terminalManager.CreateTerminalWithEnv(
 		skill.GetScriptPath(params.Script),
 		nil,
 		skill.BasePath,
@@ -227,6 +227,7 @@ func (s *Server) handleSkillInvoke(req *JSONRPCRequest) *JSONRPCResponse {
 			"APS_SKILL_SCRIPT":    params.Script,
 			"APS_SKILL_ARGS_JSON": string(argsJSON),
 		},
+		profileEnvConfig(session.ProfileID),
 	)
 	if err != nil {
 		return s.errorResponse(req.ID, NewErrorResponse(ErrCodeInternalError, "failed to invoke skill script", err.Error()))

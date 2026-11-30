@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"sync"
 	"time"
+
+	"hop.top/aps/internal/core/envhygiene"
 )
 
 // Terminal represents a running terminal/command process
@@ -48,8 +50,16 @@ func NewTerminalManager() *TerminalManager {
 	}
 }
 
-// CreateTerminal creates and starts a new terminal
+// CreateTerminal creates and starts a new terminal under the default
+// env allowlist.
 func (tm *TerminalManager) CreateTerminal(command string, args []string, workingDir string, env map[string]string) (*Terminal, error) {
+	return tm.CreateTerminalWithEnv(command, args, workingDir, env, envhygiene.Config{})
+}
+
+// CreateTerminalWithEnv creates and starts a new terminal whose base env
+// is the caller env filtered by cfg (the session profile's env config);
+// env entries are then layered on top.
+func (tm *TerminalManager) CreateTerminalWithEnv(command string, args []string, workingDir string, env map[string]string, cfg envhygiene.Config) (*Terminal, error) {
 	if command == "" {
 		return nil, fmt.Errorf("command cannot be empty")
 	}
@@ -57,7 +67,7 @@ func (tm *TerminalManager) CreateTerminal(command string, args []string, working
 	termID := generateTerminalID()
 
 	// Build environment
-	environment := os.Environ()
+	environment := envhygiene.Base(os.Environ(), cfg)
 	if len(env) > 0 {
 		for key, value := range env {
 			// Remove existing key if present

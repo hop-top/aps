@@ -16,6 +16,8 @@ import (
 
 	"hop.top/aps/internal/cli/globals"
 	"hop.top/aps/internal/cli/listing"
+	"hop.top/aps/internal/core"
+	"hop.top/aps/internal/core/envhygiene"
 	"hop.top/aps/internal/skills"
 	"hop.top/aps/internal/styles"
 	"hop.top/kit/go/console/output"
@@ -475,13 +477,26 @@ func execSkillScript(ctx context.Context, skill *skills.Skill, scriptName, scrip
 	cmd.Stdin = stdin
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
-	cmd.Env = append(os.Environ(),
+	cmd.Env = append(envhygiene.Base(os.Environ(), skillEnvConfig(profileID)),
 		"APS_PROFILE_ID="+profileID,
 		"APS_SKILL_NAME="+skill.Name,
 		"APS_SKILL_DIR="+skill.BasePath,
 		"APS_SKILL_SCRIPT="+scriptName,
 	)
 	return cmd.Run()
+}
+
+// skillEnvConfig returns the env allowlist config of the profile the
+// script runs under; no profile or an unloadable one gets the default.
+func skillEnvConfig(profileID string) envhygiene.Config {
+	if profileID == "" {
+		return envhygiene.Config{}
+	}
+	p, err := core.LoadProfile(profileID)
+	if err != nil {
+		return envhygiene.Config{}
+	}
+	return p.Env
 }
 
 func skillScriptCommand(scriptName, scriptPath string, args []string) (string, []string) {
