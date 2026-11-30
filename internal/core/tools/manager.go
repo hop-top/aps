@@ -10,6 +10,7 @@ import (
 
 	"hop.top/aps/internal/core"
 	"hop.top/aps/internal/core/envhygiene"
+	"hop.top/aps/internal/core/interp"
 )
 
 type Tool struct {
@@ -266,17 +267,11 @@ func ExecuteProfileTool(profileID string, toolName string, args []string) error 
 
 	ext := filepath.Ext(toolPath)
 
-	var cmd *exec.Cmd
-	switch ext {
-	case ".sh":
-		cmd = exec.Command("/bin/sh", toolPath)
-	case ".py":
-		cmd = exec.Command("python3", toolPath)
-	case ".js":
-		cmd = exec.Command("node", toolPath)
-	default:
-		cmd = exec.Command(toolPath)
+	prog, lead, err := interp.Resolve(ext, toolPath)
+	if err != nil {
+		return fmt.Errorf("tool %s: %w", toolName, err)
 	}
+	cmd := exec.Command(prog, lead...)
 
 	cmd.Args = append(cmd.Args, args...)
 	cmd.Env = profileToolEnv(profileID)
