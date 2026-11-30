@@ -38,8 +38,7 @@ func runEnvTerminal(t *testing.T, cfg envhygiene.Config) string {
 }
 
 func TestTerminal_DropsCallerSecretByDefault(t *testing.T) {
-	require := require.New(t)
-	require.Equal("key=[]", runEnvTerminal(t, envhygiene.Config{}))
+	require.Equal(t, "key=[]", runEnvTerminal(t, envhygiene.Config{}))
 }
 
 func TestTerminal_CreateTerminalDefaultDropsSecret(t *testing.T) {
@@ -81,15 +80,19 @@ func TestHandleTerminalCreate_UsesProfileEnvConfig(t *testing.T) {
 			require.NoError(t, os.WriteFile(filepath.Join(dir, "profile.yaml"), []byte(tc.yaml), 0o644))
 
 			server, _ := NewServer("test-profile", newMockAPSCore())
-			sess := server.handleSessionNew(&JSONRPCRequest{JSONRPC: "2.0", Method: "session/new", ID: 1,
-				Params: map[string]interface{}{"mode": "auto_approve"}})
+			sess := server.handleSessionNew(&JSONRPCRequest{
+				JSONRPC: "2.0", Method: "session/new", ID: 1,
+				Params: map[string]interface{}{"mode": "auto_approve"},
+			})
 			sessID := sess.Result.(SessionNewResult).SessionID
 
-			resp := server.handleTerminalCreate(&JSONRPCRequest{JSONRPC: "2.0", Method: "terminal/create", ID: 2,
+			resp := server.handleTerminalCreate(&JSONRPCRequest{
+				JSONRPC: "2.0", Method: "terminal/create", ID: 2,
 				Params: map[string]interface{}{
 					"sessionId": sessID, "command": "sh",
 					"arguments": []string{"-c", `printf 'key=[%s]' "$FOO_API_KEY"`},
-				}})
+				},
+			})
 			require.Nil(t, resp.Error)
 			id := resp.Result.(TerminalCreateResult).TerminalID
 			require.Equal(t, tc.want, waitTerminalOutput(t, server.terminalManager, id))
