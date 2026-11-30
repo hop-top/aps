@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"hop.top/aps/internal/core"
+	"hop.top/aps/internal/core/envhygiene"
 	"hop.top/aps/internal/core/protocol"
 )
 
@@ -629,11 +631,12 @@ func (s *Server) handleTerminalCreate(req *JSONRPCRequest) *JSONRPCResponse {
 	}
 
 	// Create terminal
-	terminal, err := s.terminalManager.CreateTerminal(
+	terminal, err := s.terminalManager.CreateTerminalWithEnv(
 		params.Command,
 		params.Arguments,
 		params.WorkingDirectory,
 		params.Environment,
+		profileEnvConfig(session.ProfileID),
 	)
 	if err != nil {
 		return s.errorResponse(req.ID, NewErrorResponse(ErrCodeInternalError, err.Error(), nil))
@@ -925,4 +928,17 @@ func (t *StdioTransport) Write(response interface{}) error {
 // Close closes the stdio transport
 func (t *StdioTransport) Close() error {
 	return t.writer.Flush()
+}
+
+// profileEnvConfig returns the profile's env allowlist config; a profile
+// that cannot be loaded gets the default (strictest) config.
+func profileEnvConfig(profileID string) envhygiene.Config {
+	if profileID == "" {
+		return envhygiene.Config{}
+	}
+	p, err := core.LoadProfile(profileID)
+	if err != nil {
+		return envhygiene.Config{}
+	}
+	return p.Env
 }
