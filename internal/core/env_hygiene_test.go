@@ -83,3 +83,15 @@ func TestBuildEnvVars_InheritAllRestoresCallerEnv(t *testing.T) {
 func writeFileForTest(path, content string) error {
 	return os.WriteFile(path, []byte(content), 0o600)
 }
+
+func TestBuildEnvVars_DefaultKeepsXDGProxyDropsSSHSock(t *testing.T) {
+	p := hygieneProfile(t, envhygiene.Config{})
+	t.Setenv("https_proxy", "http://proxy:3128")
+	t.Setenv("SSH_AUTH_SOCK", "/tmp/agent.sock")
+	env, err := buildEnvVars(p)
+	require.NoError(t, err)
+	m := envMap(env)
+	assert.Contains(t, m, "XDG_CONFIG_HOME")
+	assert.Equal(t, "http://proxy:3128", m["https_proxy"])
+	assert.NotContains(t, m, "SSH_AUTH_SOCK")
+}
