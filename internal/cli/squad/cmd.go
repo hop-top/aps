@@ -35,6 +35,7 @@ func NewSquadCmd() *cobra.Command {
 	cmd.AddCommand(newDeleteCmd())
 	cmd.AddCommand(newMembersCmd())
 	cmd.AddCommand(newCheckCmd())
+	cmd.AddCommand(newRunCmd())
 
 	return cmd
 }
