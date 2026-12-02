@@ -1098,6 +1098,16 @@ var leafGuidance = map[string]kitcli.Guidance{
 			ns("aps squad list", "confirm removal"),
 		},
 	},
+	"aps squad edit": {
+		Examples: []kitcli.Example{
+			ex("Update a squad's domain and description", "aps squad edit ops-team --domain platform --description \"Core platform ops\""),
+			ex("Define an exit condition for an enabling squad", "aps squad edit enable-ci --exit-criteria \"CI migrated\" --exit-target app-team --exit-deadline 2026-12-31"),
+		},
+		NextSteps: []kitcli.NextStep{
+			ns("aps squad show ops-team", "review the updated squad"),
+			ns("aps squad check", "verify squad topology invariants"),
+		},
+	},
 	"aps squad list": {
 		Examples: []kitcli.Example{
 			ex("List squads", "aps squad list"),

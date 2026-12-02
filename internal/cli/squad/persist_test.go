@@ -46,7 +46,7 @@ func runShowWith(t *testing.T, args ...string) string {
 
 func TestSquadCLI_PersistsAcrossProcesses(t *testing.T) {
 	fresh := useDataDir(t)
-	if err := runCreate(io.Discard, "", "demo-squad", "platform", "ops", "", []string{"alice", "bob"}, false); err != nil {
+	if err := runCreate(io.Discard, "", createInputs{name: "demo-squad", squadType: "platform", domain: "ops", members: []string{"alice", "bob"}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -78,7 +78,7 @@ func TestSquadCLI_PersistsAcrossProcesses(t *testing.T) {
 
 func TestSquadShow_FormatJSONYAML(t *testing.T) {
 	fresh := useDataDir(t)
-	if err := runCreate(io.Discard, "", "demo-squad", "platform", "ops", "d", []string{"alice", "bob"}, false); err != nil {
+	if err := runCreate(io.Discard, "", createInputs{name: "demo-squad", squadType: "platform", domain: "ops", description: "d", members: []string{"alice", "bob"}}); err != nil {
 		t.Fatal(err)
 	}
 	fresh()
@@ -151,7 +151,7 @@ func TestSquadCreate_GoldenPathFlag(t *testing.T) {
 
 func TestSquadCreate_GoldenPathAcceptedOnAnyType(t *testing.T) {
 	useDataDir(t)
-	if err := runCreate(io.Discard, "", "s", "stream-aligned", "d", "", []string{"a"}, true); err != nil {
+	if err := runCreate(io.Discard, "", createInputs{name: "s", squadType: "stream-aligned", domain: "d", members: []string{"a"}, goldenPath: true}); err != nil {
 		t.Fatalf("flag on stream-aligned squad: %v", err)
 	}
 	s, err := defaultManager.Get("s")
@@ -162,7 +162,7 @@ func TestSquadCreate_GoldenPathAcceptedOnAnyType(t *testing.T) {
 
 func TestSquadCheck_GoldenPathFlagSatisfiesCheck(t *testing.T) {
 	useDataDir(t)
-	if err := runCreate(io.Discard, "", "plat", "platform", "ops", "", []string{"a"}, true); err != nil {
+	if err := runCreate(io.Discard, "", createInputs{name: "plat", squadType: "platform", domain: "ops", members: []string{"a"}, goldenPath: true}); err != nil {
 		t.Fatal(err)
 	}
 	var out, errw bytes.Buffer
@@ -171,7 +171,7 @@ func TestSquadCheck_GoldenPathFlagSatisfiesCheck(t *testing.T) {
 	}
 
 	useDataDir(t)
-	if err := runCreate(io.Discard, "", "plat", "platform", "ops", "", []string{"a"}, false); err != nil {
+	if err := runCreate(io.Discard, "", createInputs{name: "plat", squadType: "platform", domain: "ops", members: []string{"a"}}); err != nil {
 		t.Fatal(err)
 	}
 	out.Reset()

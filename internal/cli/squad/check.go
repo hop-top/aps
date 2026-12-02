@@ -63,6 +63,19 @@ func runCheck(w, errw io.Writer, format string) error {
 	var exitConditions []coresquad.ExitCondition
 	var contextLoads []coresquad.ContextLoad
 
+	for _, s := range squads {
+		if s.ExitCondition != nil {
+			ec := *s.ExitCondition
+			if ec.SquadID == "" {
+				ec.SquadID = s.ID
+			}
+			exitConditions = append(exitConditions, ec)
+		}
+		if len(s.Contracts) > 0 {
+			contracts = append(contracts, s.Contracts...)
+		}
+	}
+
 	results := coresquad.ValidateTopology(topology, contracts, exitConditions, contextLoads)
 
 	rows := make([]checkRow, 0, len(results))

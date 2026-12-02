@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
+	coresquad "hop.top/aps/internal/core/squad"
 	kitcli "hop.top/kit/go/console/cli"
 )
 
@@ -58,10 +60,43 @@ func runShow(w io.Writer, id, format string) error {
 	}
 	_, _ = fmt.Fprintf(w, "  Members:     %s\n", formatMembers(s.Members))
 	_, _ = fmt.Fprintf(w, "  Golden path: %s\n", yesNo(s.GoldenPathDefined))
+	if scopeLine := formatScope(s.Scope); scopeLine != "" {
+		_, _ = fmt.Fprintf(w, "  Scope:       %s\n", scopeLine)
+	}
+	if s.ExitCondition != nil {
+		_, _ = fmt.Fprintf(w, "  Exit:        target=%s deadline=%s criteria=%q\n",
+			s.ExitCondition.TargetSquad,
+			s.ExitCondition.Deadline.Format(time.RFC3339),
+			s.ExitCondition.Criteria,
+		)
+	}
 	_, _ = fmt.Fprintf(w, "  Created:     %s\n", s.CreatedAt.Format("2006-01-02 15:04:05"))
 	_, _ = fmt.Fprintf(w, "  Updated:     %s\n", s.UpdatedAt.Format("2006-01-02 15:04:05"))
 
 	return nil
+}
+
+func formatScope(r *coresquad.ScopeRule) string {
+	if r == nil {
+		return ""
+	}
+	var parts []string
+	if len(r.Operations) > 0 {
+		parts = append(parts, "ops="+strings.Join(r.Operations, ","))
+	}
+	if len(r.Tools) > 0 {
+		parts = append(parts, "tools="+strings.Join(r.Tools, ","))
+	}
+	if len(r.Networks) > 0 {
+		parts = append(parts, "networks="+strings.Join(r.Networks, ","))
+	}
+	if len(r.FilePatterns) > 0 {
+		parts = append(parts, "files="+strings.Join(r.FilePatterns, ","))
+	}
+	if len(r.Secrets) > 0 {
+		parts = append(parts, "secrets="+strings.Join(r.Secrets, ","))
+	}
+	return strings.Join(parts, "; ")
 }
 
 func formatMembers(members []string) string {

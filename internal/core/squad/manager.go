@@ -2,6 +2,7 @@ package squad
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -116,9 +117,10 @@ func (m *Manager) Create(s Squad) error {
 	now := time.Now()
 	s.CreatedAt = now
 	s.UpdatedAt = now
-	m.squads[s.ID] = &s
+	cp := cloneSquad(&s)
+	m.squads[s.ID] = &cp
 
-	return m.save(&s)
+	return m.save(&cp)
 }
 
 // Get returns a copy of the squad with the given ID.
@@ -134,10 +136,7 @@ func (m *Manager) Get(id string) (*Squad, error) {
 		return nil, err
 	}
 
-	cp := *s
-	cp.Members = make([]string, len(s.Members))
-	copy(cp.Members, s.Members)
-
+	cp := cloneSquad(s)
 	return &cp, nil
 }
 
@@ -160,10 +159,7 @@ func (m *Manager) ListChecked() ([]Squad, error) {
 
 	result := make([]Squad, 0, len(m.squads))
 	for _, s := range m.squads {
-		cp := *s
-		cp.Members = make([]string, len(s.Members))
-		copy(cp.Members, s.Members)
-		result = append(result, cp)
+		result = append(result, cloneSquad(s))
 	}
 	sort.Slice(result, func(i, j int) bool { return result[i].ID < result[j].ID })
 
@@ -193,9 +189,10 @@ func (m *Manager) Update(s Squad) error {
 
 	s.CreatedAt = existing.CreatedAt
 	s.UpdatedAt = time.Now()
-	m.squads[s.ID] = &s
+	cp := cloneSquad(&s)
+	m.squads[s.ID] = &cp
 
-	return m.save(&s)
+	return m.save(&cp)
 }
 
 // Delete removes a squad by ID. Returns an error if the squad does not exist.
@@ -287,10 +284,7 @@ func (m *Manager) GetSquadsForProfile(profileID string) []Squad {
 	for _, s := range m.squads {
 		for _, member := range s.Members {
 			if member == profileID {
-				cp := *s
-				cp.Members = make([]string, len(s.Members))
-				copy(cp.Members, s.Members)
-				result = append(result, cp)
+				result = append(result, cloneSquad(s))
 				break
 			}
 		}
@@ -340,4 +334,84 @@ func (m *Manager) GetInheritedConfig(squadID string) (map[string]any, error) {
 		"type":                string(s.Type),
 		"golden_path_defined": s.GoldenPathDefined,
 	}, nil
+}
+
+func cloneSquad(s *Squad) Squad {
+	cp := *s
+	cp.Members = make([]string, len(s.Members))
+	copy(cp.Members, s.Members)
+	cp.Scope = cloneScopeRule(s.Scope)
+	cp.ExitCondition = cloneExitCondition(s.ExitCondition)
+	cp.Contracts = cloneContracts(s.Contracts)
+	return cp
+}
+
+func cloneScopeRule(in *ScopeRule) *ScopeRule {
+	if in == nil {
+		return nil
+	}
+	return &ScopeRule{
+		FilePatterns: slices.Clone(in.FilePatterns),
+		Operations:   slices.Clone(in.Operations),
+		Tools:        slices.Clone(in.Tools),
+		Secrets:      slices.Clone(in.Secrets),
+		Networks:     slices.Clone(in.Networks),
+	}
+}
+
+func cloneExitCondition(in *ExitCondition) *ExitCondition {
+	if in == nil {
+		return nil
+	}
+	cp := *in
+	cp.HandoffArtifacts = slices.Clone(in.HandoffArtifacts)
+	if in.CompletedAt != nil {
+		t := *in.CompletedAt
+		cp.CompletedAt = &t
+	}
+	return &cp
+}
+
+func cloneContracts(in []Contract) []Contract {
+	if in == nil {
+		return nil
+	}
+	out := make([]Contract, len(in))
+	for i, c := range in {
+		cp := c
+		cp.InputSchema = cloneMap(c.InputSchema)
+		cp.OutputSchema = cloneMap(c.OutputSchema)
+		if c.Timebox != nil {
+			tb := *c.Timebox
+			cp.Timebox = &tb
+		}
+		out[i] = cp
+	}
+	return out
+}
+
+func cloneMap(in map[string]any) map[string]any {
+	if in == nil {
+		return nil
+	}
+	out := make(map[string]any, len(in))
+	for k, v := range in {
+		out[k] = cloneAny(v)
+	}
+	return out
+}
+
+func cloneAny(v any) any {
+	switch val := v.(type) {
+	case map[string]any:
+		return cloneMap(val)
+	case []any:
+		out := make([]any, len(val))
+		for i, elem := range val {
+			out[i] = cloneAny(elem)
+		}
+		return out
+	default:
+		return val
+	}
 }
