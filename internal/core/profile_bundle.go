@@ -122,6 +122,9 @@ func ImportProfileBundleWithContext(ctx context.Context, bundlePath, newID strin
 	if err := ValidateProfileID(targetID); err != nil {
 		return nil, nil, err
 	}
+	if err := bundle.Profile.ValidateRunner(); err != nil {
+		return nil, nil, err
+	}
 
 	profileDir, err := GetProfileDir(targetID)
 	if err != nil {

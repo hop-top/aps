@@ -90,6 +90,12 @@ const (
 	ProfileTypeHuman = "human"
 )
 
+// Runner prompt delivery modes. An empty PromptMode defaults to "arg".
+const (
+	RunnerPromptModeArg   = "arg"
+	RunnerPromptModeStdin = "stdin"
+)
+
 // Profile represents an agent profile configuration
 // Profile is the stored agent-profile record.
 //
@@ -135,6 +141,24 @@ type Profile struct {
 	TrustLedger   *TrustLedger         `yaml:"trust_ledger,omitempty" json:"trust_ledger,omitempty"`
 	Messaging     *MessagingConfig     `yaml:"messaging,omitempty" json:"messaging,omitempty"`
 	Env           envhygiene.Config    `yaml:"env,omitempty" json:"env,omitempty"`
+	Runner        *RunnerConfig        `yaml:"runner,omitempty" json:"runner,omitempty"`
+}
+
+// RunnerConfig declares the default external CLI runner for a profile.
+// Every field carries a json tag mirroring its yaml tag so `--format json`
+// and `--format yaml` describe the same schema.
+type RunnerConfig struct {
+	Command    []string `yaml:"command,omitempty" json:"command,omitempty"`
+	PromptMode string   `yaml:"prompt_mode,omitempty" json:"prompt_mode,omitempty"`
+}
+
+// EffectivePromptMode returns the prompt delivery mode with the empty-value
+// default applied: empty means "arg".
+func (r *RunnerConfig) EffectivePromptMode() string {
+	if r == nil || r.PromptMode == "" {
+		return RunnerPromptModeArg
+	}
+	return r.PromptMode
 }
 
 // KnowledgeConfig references external knowledge sources for a profile.
@@ -419,6 +443,26 @@ func (p *Profile) ValidateType() error {
 	}
 }
 
+// ValidateRunner validates the profile's declarative runner configuration.
+// A nil Runner is valid because runner is optional. Called on write and
+// execution paths; read paths (LoadProfileFromPath) deliberately skip it so
+// profiles with invalid runner configs stay loadable and visible in listings.
+func (p *Profile) ValidateRunner() error {
+	if p.Runner == nil {
+		return nil
+	}
+	if len(p.Runner.Command) == 0 || strings.TrimSpace(p.Runner.Command[0]) == "" {
+		return fmt.Errorf("runner command must contain at least one non-empty executable")
+	}
+	switch p.Runner.PromptMode {
+	case "", RunnerPromptModeArg, RunnerPromptModeStdin:
+		return nil
+	default:
+		return fmt.Errorf("invalid runner prompt_mode: %q (allowed: %q, %q)",
+			p.Runner.PromptMode, RunnerPromptModeArg, RunnerPromptModeStdin)
+	}
+}
+
 // EnsureRunnable returns an error when the profile's type bars it from
 // execution: human profiles are directory entries (org charts, contact
 // routing) and cannot back `aps run` or a session. Unknown type values
@@ -483,10 +527,13 @@ func (p *Profile) RemoveSquad(squadID string) {
 	p.Squads = squads
 }
 
-// SaveProfile saves a profile to disk
+// SaveProfile saves a profile to disk.
 func SaveProfile(profile *Profile) error {
 	if profile.ID == "" {
 		return fmt.Errorf("profile ID cannot be empty")
+	}
+	if err := profile.ValidateRunner(); err != nil {
+		return err
 	}
 
 	dir, err := GetProfileDir(profile.ID)
@@ -525,6 +572,9 @@ func CreateProfile(id string, config Profile) error {
 // emitted ProfileCreatedPayload.
 func CreateProfileWithContext(ctx context.Context, id string, config Profile) error {
 	if err := ValidateProfileID(id); err != nil {
+		return err
+	}
+	if err := config.ValidateRunner(); err != nil {
 		return err
 	}
 

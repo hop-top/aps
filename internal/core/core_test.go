@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -488,7 +489,7 @@ func TestRunCommandWithProcessIsolation(t *testing.T) {
 	loadedProfile, err := LoadProfile("run-test")
 	require.NoError(t, err)
 
-	err = runCommandWithProcessIsolation(loadedProfile, "true", []string{}, nil)
+	err = runCommandWithProcessIsolation(context.Background(), loadedProfile, "true", []string{}, nil, nil, nil, nil)
 	require.NoError(t, err)
 }
 
