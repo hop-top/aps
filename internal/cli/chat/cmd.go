@@ -1,14 +1,19 @@
 package chat
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"hop.top/aps/internal/core"
 	corechat "hop.top/aps/internal/core/chat"
+	coresquad "hop.top/aps/internal/core/squad"
 	kitcli "hop.top/kit/go/console/cli"
+	"hop.top/kit/go/console/output"
 	"hop.top/kit/go/console/progress"
 )
 
@@ -17,25 +22,35 @@ func NewCommand() *cobra.Command {
 	var temperature float64
 	var maxTokens int
 	cmd := &cobra.Command{
-		Use:   "chat <profile-id>",
+		Use:   "chat [profile-id]",
 		Short: "Chat with a profile-backed assistant",
 		Long: `Open an interactive chat session against the assistant
-configured by the given aps profile. The single-profile mode is
-the default: aps chat <profile-id> loads the profile, instantiates
+configured by the given aps profile or squad. The single-profile mode
+is the default: aps chat <profile-id> loads the profile, instantiates
 its configured engine, and drops the caller into a streaming TUI
 that appends each turn to a SessionTypeChat session in the local
 registry. The session ID, transcript, and metadata persist across
 exits, so the same conversation can be resumed later.
 
-Multi-profile mode activates when --invite is passed: the named
-profiles join as additional participants and a round-robin turn
-policy selects the active speaker. --invite accepts a
-comma-separated list or repeats. --once <prompt> bypasses the TUI
-entirely — the prompt is appended as one user turn, the assistant
-response is printed to stdout, and the command exits, making
-chat scriptable from non-interactive callers. --attach <id> resumes
-an existing chat session instead of minting a fresh one;
---no-stream disables token streaming; --model overrides the
+Multi-profile mode activates when --squad or --invite is passed:
+--squad <id> loads the member profile IDs from a local squad (and
+allows omitting the positional <profile-id>), while --invite accepts a
+comma-separated list or repeats. When positional <profile-id>, --squad,
+and --invite are combined, participants are ordered positional first,
+then squad members, then invites, deduplicated in order. In interactive
+or sequential mode a round-robin turn policy selects the active speaker.
+
+--once <prompt> bypasses the TUI entirely — the prompt is appended as
+one user turn, the assistant response is printed to stdout, and the
+command exits, making chat scriptable from non-interactive callers.
+--parallel requires --once and runs each participant's turn
+concurrently in its own isolated session with no shared cross-seat
+transcript, rendering all seats in deterministic member order (and
+honoring the global --format flag for json, yaml, or text output).
+--parallel cannot be combined with --attach.
+
+--attach <id> resumes an existing chat session instead of minting a
+fresh one; --no-stream disables token streaming; --model overrides the
 profile's configured chat model; --max-auto-turns caps autonomous
 turns before returning control to the human.
 
@@ -44,10 +59,14 @@ session — write-local and non-idempotent. --dry-run is opted out
 because the operation is an interactive REPL whose effects (LLM
 turns, transcript appends) are user-driven and unbounded;
 previewing would have to fake the human input that drives them.`,
-		Args: cobra.ExactArgs(1),
+		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			applySamplingOverrides(cmd.Flags(), &opts, &temperature, &maxTokens)
-			return Run(cmd, args[0], opts)
+			primary := ""
+			if len(args) > 0 {
+				primary = args[0]
+			}
+			return Run(cmd, primary, opts)
 		},
 	}
 	cmd.Flags().StringVar(&opts.Once, "once", "", "Send one prompt, print the assistant response, and exit")
@@ -55,6 +74,8 @@ previewing would have to fake the human input that drives them.`,
 	cmd.Flags().BoolVar(&opts.NoStream, "no-stream", false, "Disable streaming responses")
 	cmd.Flags().StringVar(&opts.Attach, "attach", "", "Attach to an existing chat session")
 	cmd.Flags().StringSliceVar(&opts.Invite, "invite", nil, "Invite additional profile IDs (comma-separated or repeatable)")
+	cmd.Flags().StringVar(&opts.Squad, "squad", "", "Load member profile IDs from a squad")
+	cmd.Flags().BoolVar(&opts.Parallel, "parallel", false, "Run --once concurrently across each participant in isolated sessions")
 	cmd.Flags().IntVar(&opts.MaxAutoTurns, "max-auto-turns", corechat.DefaultMaxAutoTurns, "Maximum autonomous turns before returning control to the human")
 	cmd.Flags().Float64Var(&temperature, "temperature", 0, "Override the sampling temperature (0-2)")
 	cmd.Flags().IntVar(&maxTokens, "max-tokens", 0, "Override the maximum response tokens")
@@ -95,7 +116,10 @@ func applySamplingOverrides(flags *pflag.FlagSet, opts *Options, temperature *fl
 }
 
 func Run(cmd *cobra.Command, profileID string, opts Options) error {
-	participantIDs, err := ParseParticipants(profileID, opts.Invite)
+	if err := validateOptions(profileID, opts); err != nil {
+		return err
+	}
+	participantIDs, err := resolveChatParticipants(profileID, opts)
 	if err != nil {
 		return err
 	}
@@ -103,12 +127,16 @@ func Run(cmd *cobra.Command, profileID string, opts Options) error {
 	if err != nil {
 		return err
 	}
+	if opts.Parallel {
+		return runParallelOnce(cmd, profiles, opts)
+	}
 	activeProfile := profiles[0]
 	systemPrompt, err := systemPromptForProfiles(profiles, activeProfile.ID)
 	if err != nil {
 		return err
 	}
-	engine, err := newEngine(cmd.Context(), activeProfile, opts, systemPrompt)
+	ctx := cmdContext(cmd)
+	engine, err := engineFactory(ctx, activeProfile, opts, systemPrompt)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return err
@@ -120,7 +148,68 @@ func Run(cmd *cobra.Command, profileID string, opts Options) error {
 	if opts.Once != "" {
 		return runOnce(cmd, engine, sess, opts)
 	}
-	return runTUI(cmd.Context(), engine, sess, activeProfile, opts)
+	return runTUI(ctx, engine, sess, activeProfile, opts)
+}
+
+func validateOptions(profileID string, opts Options) error {
+	if opts.Parallel && strings.TrimSpace(opts.Once) == "" {
+		return &output.Error{
+			Code:         output.CodeUsage,
+			Message:      "--parallel requires --once <prompt>",
+			SuggestedFix: "pass --once <prompt> alongside --parallel",
+			ExitCode:     2,
+		}
+	}
+	if opts.Parallel && strings.TrimSpace(opts.Attach) != "" {
+		return &output.Error{
+			Code:         output.CodeUsage,
+			Message:      "--parallel cannot be combined with --attach",
+			SuggestedFix: "remove --attach when running parallel chat sessions",
+			ExitCode:     2,
+		}
+	}
+	if strings.TrimSpace(profileID) == "" && strings.TrimSpace(opts.Squad) == "" {
+		return &output.Error{
+			Code:         output.CodeUsage,
+			Message:      "a profile ID or --squad <id> is required",
+			SuggestedFix: "pass a positional <profile-id> or --squad <id>",
+			ExitCode:     2,
+		}
+	}
+	return nil
+}
+
+func resolveChatParticipants(profileID string, opts Options) ([]string, error) {
+	var squadMembers []string
+	squadID := strings.TrimSpace(opts.Squad)
+	if squadID != "" {
+		s, err := coresquad.NewDefaultManager().Get(squadID)
+		if err != nil {
+			return nil, fmt.Errorf("load squad %s: %w", squadID, err)
+		}
+		squadMembers = s.Members
+	}
+	participantIDs, err := ResolveParticipants(profileID, squadMembers, opts.Invite)
+	if err != nil {
+		var usageErr *output.Error
+		if squadID != "" && errors.As(err, &usageErr) && usageErr.Code == output.CodeUsage {
+			return nil, &output.Error{
+				Code:         output.CodeUsage,
+				Message:      fmt.Sprintf("squad %q has no members and no other profiles were provided", squadID),
+				SuggestedFix: "add members to the squad or pass a positional <profile-id> or --invite",
+				ExitCode:     2,
+			}
+		}
+		return nil, err
+	}
+	return participantIDs, nil
+}
+
+func cmdContext(cmd *cobra.Command) context.Context {
+	if cmd != nil && cmd.Context() != nil {
+		return cmd.Context()
+	}
+	return context.Background()
 }
 
 func runOnce(cmd *cobra.Command, engine CoreEngine, sess *chatSession, opts Options) error {
@@ -128,9 +217,9 @@ func runOnce(cmd *cobra.Command, engine CoreEngine, sess *chatSession, opts Opti
 	if err := sess.append(roleUser, prompt); err != nil {
 		return err
 	}
-	ctx := cmd.Context()
+	ctx := cmdContext(cmd)
 	r := progress.FromContext(ctx)
-	r.Emit(ctx, progress.Event{Phase: "turn", Item: sess.profileID})
+	r.Emit(ctx, progress.Event{Phase: progressPhaseTurn, Item: sess.profileID})
 	resp, err := engine.Turn(ctx, TurnRequest{
 		SessionID: sess.id,
 		ProfileID: sess.profileID,
@@ -141,11 +230,11 @@ func runOnce(cmd *cobra.Command, engine CoreEngine, sess *chatSession, opts Opti
 	})
 	if err != nil {
 		okFalse := false
-		r.Emit(ctx, progress.Event{Phase: "turn", Item: sess.profileID, OK: &okFalse})
+		r.Emit(ctx, progress.Event{Phase: progressPhaseTurn, Item: sess.profileID, OK: &okFalse})
 		return err
 	}
 	okTrue := true
-	r.Emit(ctx, progress.Event{Phase: "turn", Item: sess.profileID, OK: &okTrue})
+	r.Emit(ctx, progress.Event{Phase: progressPhaseTurn, Item: sess.profileID, OK: &okTrue})
 	if err := sess.append(resp.Message.Role, resp.Message.Content); err != nil {
 		return err
 	}

@@ -6,15 +6,30 @@ import (
 
 	"hop.top/aps/internal/core"
 	corechat "hop.top/aps/internal/core/chat"
+	"hop.top/kit/go/console/output"
 )
 
 // ParseParticipants combines the primary profile argument, comma shorthand,
 // and repeated/comma-separated --invite values into an ordered, deduplicated
 // participant list.
 func ParseParticipants(primary string, invites []string) ([]string, error) {
+	return ResolveParticipants(primary, nil, invites)
+}
+
+// ResolveParticipants combines the optional primary profile argument, squad
+// members, and repeated/comma-separated --invite values into an ordered,
+// deduplicated participant list.
+func ResolveParticipants(primary string, squadMembers, invites []string) ([]string, error) {
 	ids, err := splitProfileRefs(primary)
 	if err != nil {
 		return nil, err
+	}
+	for _, member := range squadMembers {
+		parsed, err := splitProfileRefs(member)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, parsed...)
 	}
 	for _, invite := range invites {
 		parsed, err := splitProfileRefs(invite)
@@ -34,7 +49,12 @@ func ParseParticipants(primary string, invites []string) ([]string, error) {
 		out = append(out, id)
 	}
 	if len(out) == 0 {
-		return nil, fmt.Errorf("at least one profile is required")
+		return nil, &output.Error{
+			Code:         output.CodeUsage,
+			Message:      "at least one profile is required",
+			SuggestedFix: "pass a positional <profile-id>, a non-empty --squad, or --invite",
+			ExitCode:     2,
+		}
 	}
 	return out, nil
 }
@@ -63,7 +83,7 @@ func splitProfileRefs(value string) ([]string, error) {
 		}
 		id, err := core.ParseProfileRef(ref)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("parse profile ref %q: %w", ref, err)
 		}
 		ids = append(ids, id)
 	}

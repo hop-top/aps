@@ -5,22 +5,27 @@ import (
 	"fmt"
 	"os"
 	"strconv"
-	"time"
 
+	"github.com/google/uuid"
 	"hop.top/aps/internal/core"
 	coresession "hop.top/aps/internal/core/session"
 )
 
 const transcriptKey = "chat_transcript_json"
 
+// sessionRegistry returns the session registry used by chat sessions.
+// Tests may override it to inject an isolated per-test registry.
+var sessionRegistry = coresession.GetRegistry
+
 type chatSession struct {
 	id        string
 	profileID string
 	messages  []Message
+	registry  *coresession.SessionRegistry
 }
 
 func startOrAttachSession(profile *core.Profile, attachID string) (*chatSession, error) {
-	registry := coresession.GetRegistry()
+	registry := sessionRegistry()
 	if attachID != "" {
 		sess, err := registry.Get(attachID)
 		if err != nil {
@@ -33,7 +38,7 @@ func startOrAttachSession(profile *core.Profile, attachID string) (*chatSession,
 		if err != nil {
 			return nil, fmt.Errorf("decode chat transcript: %w", err)
 		}
-		return &chatSession{id: sess.ID, profileID: sess.ProfileID, messages: messages}, nil
+		return &chatSession{id: sess.ID, profileID: sess.ProfileID, messages: messages, registry: registry}, nil
 	}
 
 	profileDir, err := core.GetProfileDir(profile.ID)
@@ -60,7 +65,7 @@ func startOrAttachSession(profile *core.Profile, attachID string) (*chatSession,
 	if err := registry.Register(info); err != nil {
 		return nil, err
 	}
-	return &chatSession{id: id, profileID: profile.ID}, nil
+	return &chatSession{id: id, profileID: profile.ID, registry: registry}, nil
 }
 
 func (s *chatSession) append(role, content string) error {
@@ -82,7 +87,11 @@ func (s *chatSession) persist() error {
 	if err != nil {
 		return err
 	}
-	return coresession.GetRegistry().UpdateSessionMetadata(s.id, map[string]string{
+	registry := s.registry
+	if registry == nil {
+		registry = sessionRegistry()
+	}
+	return registry.UpdateSessionMetadata(s.id, map[string]string{
 		transcriptKey:     string(raw),
 		"chat_turn_count": strconv.Itoa(countUserTurns(s.messages)),
 	})
@@ -110,5 +119,5 @@ func countUserTurns(messages []Message) int {
 }
 
 func newSessionID() string {
-	return "chat-" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	return "chat-" + uuid.NewString()
 }
