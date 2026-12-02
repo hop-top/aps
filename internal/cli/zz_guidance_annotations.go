@@ -1108,6 +1108,26 @@ var leafGuidance = map[string]kitcli.Guidance{
 			ns("aps squad check", "verify squad topology invariants"),
 		},
 	},
+	"aps squad export": {
+		Examples: []kitcli.Example{
+			ex("Export a squad and its member profiles to a tarball", "aps squad export ops-team --out ./ops-team.tar.gz"),
+			ex("Export a squad as a plain YAML bundle", "aps squad export ops-team --archive-format yaml"),
+		},
+		NextSteps: []kitcli.NextStep{
+			ns("aps squad import ./ops-team.tar.gz", "import the bundle into another aps data directory"),
+		},
+	},
+	"aps squad import": {
+		Examples: []kitcli.Example{
+			ex("Import a squad archive", "aps squad import ./ops-team.tar.gz"),
+			ex("Preview importing a squad directory without writing", "aps squad import ./examples/squads/council --dry-run"),
+			ex("Re-import and overwrite existing profiles and squad", "aps squad import ./ops-team.tar.gz --force"),
+		},
+		NextSteps: []kitcli.NextStep{
+			ns("aps squad show ops-team", "review the imported squad"),
+			ns("aps squad check", "verify squad topology invariants"),
+		},
+	},
 	"aps squad list": {
 		Examples: []kitcli.Example{
 			ex("List squads", "aps squad list"),
