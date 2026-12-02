@@ -17,14 +17,14 @@ import (
 )
 
 // stdioWriter returns the writer to attach to a child process's
-// stdout/stderr. When the underlying *os.File is a TTY, returns it
-// unwrapped so Go's exec package uses fd-passing (dup2) and the
-// child inherits a real terminal — interactive subcommands like
-// `ollama launch claude` need this to avoid falling into --print
-// mode. For non-TTY destinations (pipes, files, redirected streams),
-// wraps in logging.NewWriter so secrets the child echoes are
-// redacted before reaching the parent. O2 surface in
-// docs/cli/redact-inventory.md.
+// stdout/stderr. A nil writer becomes io.Discard. When the writer is
+// a *os.File pointing at a TTY, returns it unwrapped so Go's exec
+// package uses fd-passing (dup2) and the child inherits a real
+// terminal — interactive subcommands like `ollama launch claude` need
+// this to avoid falling into --print mode. All other non-nil writers
+// (pipes, files, redirected streams, buffers) are wrapped in a fresh
+// per-call logging.NewStreamWriter so secrets the child echoes are
+// redacted without sharing mutable state across concurrent calls.
 //
 // The wrapper is a transparent pass-through when redaction is
 // disabled at write-time, so the --no-redact bypass costs nothing
@@ -33,9 +33,17 @@ import (
 // The returned closer flushes any held partial line and MUST be called
 // after the child exits. Redaction is boundary-safe (secrets split
 // across writes are caught) and passes binary data through untouched.
-func stdioWriter(w *os.File) (io.Writer, func()) {
-	if isatty.IsTerminal(w.Fd()) {
-		return w, func() {}
+func stdioWriter(w io.Writer) (io.Writer, func()) {
+	if w == nil {
+		return io.Discard, func() {}
+	}
+	if f, ok := w.(*os.File); ok {
+		if f == nil {
+			return io.Discard, func() {}
+		}
+		if isatty.IsTerminal(f.Fd()) {
+			return f, func() {}
+		}
 	}
 	sw := logging.NewStreamWriter(w)
 	return sw, func() { _ = sw.Close() }
@@ -252,6 +260,18 @@ func actionBinaryArgs(action *Action) (binary string, argv []string) {
 // and is expected to already be in precedence order: --env-file entries first, --env
 // entries last (see BuildOverrideEnv).
 func RunCommand(profileID string, command string, args []string, overrides []string) error {
+	return RunCommandWithIO(context.Background(), profileID, command, args, overrides, os.Stdin, os.Stdout, os.Stderr)
+}
+
+// RunCommandWithIO executes a command within a profile's context using explicit
+// context and stdio streams. A nil stdin reads from /dev/null (never os.Stdin),
+// and nil stdout or stderr discards output. Non-TTY writers are wrapped in fresh
+// per-call redacting stream writers so concurrent calls do not share state.
+func RunCommandWithIO(ctx context.Context, profileID, command string, args, overrides []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
 	profile, err := LoadProfile(profileID)
 	if err != nil {
 		return fmt.Errorf("failed to load profile %s: %w", profileID, err)
@@ -265,7 +285,7 @@ func RunCommand(profileID string, command string, args []string, overrides []str
 	if err := profile.EnsureIsolationEnforceable(); err != nil {
 		return err
 	}
-	return runCommandWithProcessIsolation(profile, command, args, overrides)
+	return runCommandWithProcessIsolation(ctx, profile, command, args, overrides, stdin, stdout, stderr)
 }
 
 // EnsureIsolationEnforceable reports whether the profile's isolation level is
@@ -292,24 +312,24 @@ func (p *Profile) EnsureIsolationEnforceable() error {
 }
 
 // runCommandWithProcessIsolation executes a command using process-level isolation.
-// Builds env via buildEnvVars (fails fast on error); uses exec.Command for interactive stdio.
-func runCommandWithProcessIsolation(profile *Profile, command string, args []string, overrides []string) error {
+// Builds env via buildEnvVars (fails fast on error) and binds the provided stdio.
+func runCommandWithProcessIsolation(ctx context.Context, profile *Profile, command string, args, overrides []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	env, err := buildRunEnv(profile, overrides)
 	if err != nil {
 		return err
 	}
 
-	cmd := exec.CommandContext(context.Background(), command, args...) //nolint:gosec // command from profile config
-	cmd.Stdin = os.Stdin
-	stdout, closeOut := stdioWriter(os.Stdout)
-	stderr, closeErr := stdioWriter(os.Stderr)
+	cmd := exec.CommandContext(ctx, command, args...) //nolint:gosec // command from profile config
+	cmd.Stdin = stdin
+	outW, closeOut := stdioWriter(stdout)
+	errW, closeErr := stdioWriter(stderr)
 	defer closeOut()
 	defer closeErr()
-	cmd.Stdout = stdout
-	cmd.Stderr = stderr
+	cmd.Stdout = outW
+	cmd.Stderr = errW
 	cmd.Env = env
 
-	return cmd.Run()
+	return cmd.Run() //nolint:wrapcheck // preserve raw *exec.ExitError for callers checking exit status
 }
 
 func buildRunEnv(profile *Profile, overrides []string) ([]string, error) {
@@ -427,5 +447,5 @@ func runActionWithProcessIsolation(profile *Profile, action *Action, payload []b
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 
-	return cmd.Run()
+	return cmd.Run() //nolint:wrapcheck // preserve raw *exec.ExitError for callers checking exit status
 }
