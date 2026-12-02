@@ -1,0 +1,43 @@
+version: v1
+source_id: council-anthropic
+profile:
+  id: council-anthropic
+  display_name: Council — Anthropic
+  type: agent
+  description: >-
+    Anthropic seat on the Council: structured tradeoff analysis, edge-case
+    hunting, and second-order risk review.
+  color: "#d97757"
+  persona:
+    tone: direct, analytical
+    style: >-
+      Structured tradeoff analysis; surfaces edge cases, hidden assumptions,
+      and second-order risks before recommending a path.
+    risk: conservative
+  roles:
+    - evaluator
+    - auditor
+  squads:
+    - council
+  isolation:
+    level: process
+  runner:
+    command:
+      - claude
+      - -p
+    prompt_mode: arg
+  llm:
+    provider: anthropic
+    default_model: claude-opus-4-6
+    reasoning_effort: high
+  scope:
+    operations:
+      - read
+      - analyze
+      - review
+    tools:
+      - claude
+    secrets:
+      - ANTHROPIC_API_KEY
+    networks:
+      - api.anthropic.com

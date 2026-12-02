@@ -1,0 +1,43 @@
+version: v1
+source_id: council-openai
+profile:
+  id: council-openai
+  display_name: Council — OpenAI
+  type: agent
+  description: >-
+    OpenAI seat on the Council: framing critique, architecture pressure-test,
+    and concrete alternative designs.
+  color: "#10a37f"
+  persona:
+    tone: crisp, pragmatic
+    style: >-
+      Architecture and execution critique; challenges problem framing,
+      identifies failure modes, and proposes concrete alternatives.
+    risk: balanced
+  roles:
+    - evaluator
+    - auditor
+  squads:
+    - council
+  isolation:
+    level: process
+  runner:
+    command:
+      - codex
+      - exec
+    prompt_mode: arg
+  llm:
+    provider: openai
+    default_model: gpt-5.2
+    reasoning_effort: high
+  scope:
+    operations:
+      - read
+      - analyze
+      - review
+    tools:
+      - codex
+    secrets:
+      - OPENAI_API_KEY
+    networks:
+      - api.openai.com
