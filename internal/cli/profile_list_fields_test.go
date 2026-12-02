@@ -3,13 +3,17 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"io"
+	"sort"
 	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
 
 	"hop.top/aps/internal/cli/listing"
+	clisquad "hop.top/aps/internal/cli/squad"
 	"hop.top/aps/internal/core"
+	coresquad "hop.top/aps/internal/core/squad"
 )
 
 func listFieldsFixtures() []core.Profile {
@@ -100,5 +104,101 @@ func TestProfileListTableOmitsTypeAndReportsTo(t *testing.T) {
 		if strings.Contains(strings.ToUpper(out), hdr) {
 			t.Errorf("table output unexpectedly contains %q:\n%s", hdr, out)
 		}
+	}
+}
+
+func runProfileListWithSquad(t *testing.T, squadID string) []string {
+	t.Helper()
+	prevSquad, _ := profileListCmd.Flags().GetString("squad")
+	t.Cleanup(func() {
+		_ = profileListCmd.Flags().Set("squad", prevSquad)
+	})
+	if err := profileListCmd.Flags().Set("squad", squadID); err != nil {
+		t.Fatalf("set --squad: %v", err)
+	}
+	out, stderr := runProfileList(t, "json")
+	if stderr != "" {
+		t.Fatalf("unexpected stderr: %q", stderr)
+	}
+	var rows []map[string]any
+	if err := json.Unmarshal([]byte(out), &rows); err != nil {
+		t.Fatalf("parse list JSON: %v\n%s", err, out)
+	}
+	ids := make([]string, 0, len(rows))
+	for _, r := range rows {
+		id, _ := r["id"].(string)
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+func runSquadCLI(t *testing.T, args ...string) {
+	t.Helper()
+	cmd := clisquad.NewSquadCmd()
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs(args)
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("aps squad %v: %v", args, err)
+	}
+}
+
+// TestProfileListSquadFilter verifies `--squad` matches profiles via
+// authoritative squad membership as well as profile.Squads, and stays
+// consistent across squad member additions, removals, and deletion.
+func TestProfileListSquadFilter(t *testing.T) {
+	isolateAPSData(t)
+	for _, p := range []core.Profile{
+		{ID: "alice", DisplayName: "Alice"},
+		{ID: "bob", DisplayName: "Bob"},
+		{ID: "carol", DisplayName: "Carol", Squads: []string{"legacy-only"}},
+	} {
+		if err := core.CreateProfile(p.ID, p); err != nil {
+			t.Fatalf("create profile %q: %v", p.ID, err)
+		}
+	}
+
+	// Pre-existing squad manifest without profile.Squads populated on alice.
+	if err := coresquad.NewDefaultManager().Create(coresquad.Squad{
+		ID:      "alpha",
+		Name:    "Alpha",
+		Type:    coresquad.SquadTypeStream,
+		Domain:  "core",
+		Members: []string{"alice"},
+	}); err != nil {
+		t.Fatalf("create squad alpha: %v", err)
+	}
+	if got := strings.Join(runProfileListWithSquad(t, "alpha"), ","); got != "alice" {
+		t.Fatalf("--squad alpha before add = %q, want alice", got)
+	}
+
+	// Adding bob via squad CLI must surface bob in profile list --squad without
+	// pre-populating bob's profile.Squads.
+	runSquadCLI(t, "members", "add", "alpha", "bob")
+	if got := strings.Join(runProfileListWithSquad(t, "alpha"), ","); got != "alice,bob" {
+		t.Fatalf("--squad alpha after add = %q, want alice,bob", got)
+	}
+
+	// Squad absent from disk still matches profile.Squads cleanly.
+	if got := strings.Join(runProfileListWithSquad(t, "legacy-only"), ","); got != "carol" {
+		t.Fatalf("--squad legacy-only = %q, want carol", got)
+	}
+
+	// Unknown squad with no profile.Squads matches returns empty cleanly.
+	if got := runProfileListWithSquad(t, "no-such-squad"); len(got) != 0 {
+		t.Fatalf("--squad no-such-squad = %v, want empty", got)
+	}
+
+	// Removing bob drops bob from --squad alpha.
+	runSquadCLI(t, "members", "remove", "alpha", "bob")
+	if got := strings.Join(runProfileListWithSquad(t, "alpha"), ","); got != "alice" {
+		t.Fatalf("--squad alpha after remove = %q, want alice", got)
+	}
+
+	// Deleting alpha clears membership from both squad store and local profiles.
+	runSquadCLI(t, "delete", "alpha")
+	if got := runProfileListWithSquad(t, "alpha"); len(got) != 0 {
+		t.Fatalf("--squad alpha after delete = %v, want empty", got)
 	}
 }

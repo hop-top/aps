@@ -23,6 +23,7 @@ import (
 	"hop.top/aps/internal/core/bundle"
 	"hop.top/aps/internal/core/capability"
 	"hop.top/aps/internal/core/org"
+	coresquad "hop.top/aps/internal/core/squad"
 	"hop.top/aps/internal/styles"
 )
 
@@ -99,7 +100,7 @@ Read-only: no profile state is mutated. Idempotent.`,
 		pred := listing.All(
 			listing.MatchSlice(func(p core.Profile) []string { return p.Capabilities }, capFlag),
 			listing.MatchSlice(func(p core.Profile) []string { return p.Roles }, roleFlag),
-			listing.MatchSlice(func(p core.Profile) []string { return p.Squads }, squadFlag),
+			profileSquadPredicate(squadFlag),
 			listing.MatchString(func(p core.Profile) string {
 				if p.Workspace == nil {
 					return ""
@@ -125,6 +126,30 @@ Read-only: no profile state is mutated. Idempotent.`,
 		}
 		return listing.RenderList(cmd.OutOrStdout(), format, rows)
 	},
+}
+
+// profileSquadPredicate builds the --squad filter predicate, loading the
+// target squad's member list once so per-profile matching stays O(1).
+// Profiles match when either their own Squads field or the squad's member
+// list includes the target squad.
+func profileSquadPredicate(squadFlag string) listing.Predicate[core.Profile] {
+	if squadFlag == "" {
+		return nil
+	}
+	var squadMembers map[string]struct{}
+	if s, err := coresquad.NewDefaultManager().Get(squadFlag); err == nil && s != nil {
+		squadMembers = make(map[string]struct{}, len(s.Members))
+		for _, m := range s.Members {
+			squadMembers[m] = struct{}{}
+		}
+	}
+	return func(p core.Profile) bool {
+		if p.IsMemberOfSquad(squadFlag) {
+			return true
+		}
+		_, ok := squadMembers[p.ID]
+		return ok
+	}
 }
 
 // dedupeStrings returns s with duplicates removed, preserving order of

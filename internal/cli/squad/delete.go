@@ -49,8 +49,14 @@ reason that flows to the event bus alongside the mutation. With
 }
 
 func runDelete(w io.Writer, format, id string) error {
+	existing, _ := defaultManager.Get(id)
 	if err := defaultManager.Delete(id); err != nil {
 		return err
+	}
+	if existing != nil {
+		for _, member := range existing.Members {
+			syncProfileSquad(member, id, false)
+		}
 	}
 
 	if structured(format) {

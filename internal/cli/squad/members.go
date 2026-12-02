@@ -68,6 +68,7 @@ func runAddMember(w io.Writer, format, squadID, profileID string) error {
 	if err := defaultManager.AddMember(squadID, profileID); err != nil {
 		return err
 	}
+	syncProfileSquad(profileID, squadID, true)
 	return reportMembership(w, format, squadID, fmt.Sprintf("Added %q to squad %q\n", profileID, squadID))
 }
 
@@ -113,6 +114,7 @@ func runRemoveMember(w io.Writer, format, squadID, profileID string) error {
 	if err := defaultManager.RemoveMember(squadID, profileID); err != nil {
 		return err
 	}
+	syncProfileSquad(profileID, squadID, false)
 	return reportMembership(w, format, squadID, fmt.Sprintf("Removed %q from squad %q\n", profileID, squadID))
 }
 
