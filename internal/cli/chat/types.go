@@ -40,6 +40,8 @@ type Options struct {
 	NoStream     bool
 	Attach       string
 	Invite       []string
+	Squad        string
+	Parallel     bool
 	MaxAutoTurns int
 	// Temperature and MaxTokens are pointers so a flag left unset means
 	// "no override" while an explicit --temperature 0 still overrides
@@ -51,7 +53,8 @@ type Options struct {
 }
 
 const (
-	roleUser      = "user"
-	roleAssistant = "assistant"
-	sessionType   = "chat"
+	roleUser          = "user"
+	roleAssistant     = "assistant"
+	sessionType       = "chat"
+	progressPhaseTurn = "turn"
 )

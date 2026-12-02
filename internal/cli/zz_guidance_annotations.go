@@ -586,8 +586,8 @@ var leafGuidance = map[string]kitcli.Guidance{
 	// === chat ===
 	"aps chat": {
 		Examples: []kitcli.Example{
-			ex("Open a chat session for the active profile", "aps chat"),
-			ex("Chat under a specific profile", "aps chat --profile alice"),
+			ex("Open a chat session for a profile", "aps chat alice"),
+			ex("Ask a squad in parallel", "aps chat --squad council --parallel --once \"Review this architecture\""),
 		},
 		NextSteps: []kitcli.NextStep{
 			ns("aps session list", "list chat sessions you've created"),
