@@ -97,6 +97,9 @@ func runCreate(w io.Writer, format, name, squadType, domain, description string,
 	if err := defaultManager.Create(s); err != nil {
 		return err
 	}
+	for _, member := range members {
+		syncProfileSquad(member, id, true)
+	}
 
 	if structured(format) {
 		created, err := defaultManager.Get(id)
