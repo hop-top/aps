@@ -1149,6 +1149,17 @@ var leafGuidance = map[string]kitcli.Guidance{
 			ns("aps squad show ops-team", "confirm removal"),
 		},
 	},
+	"aps squad run": {
+		Examples: []kitcli.Example{
+			ex("Prompt all squad members using their configured runners", "aps squad run council --prompt \"Review this architecture\""),
+			ex("Run an explicit command across a subset of members", "aps squad run ops-team --members alice,bob -- env"),
+			ex("Preview planned per-seat commands without executing", "aps squad run council --prompt \"Audit risks\" --dry-run"),
+		},
+		NextSteps: []kitcli.NextStep{
+			ns("aps squad show <squad>", "inspect squad membership and configuration"),
+			ns("aps profile show <profile>", "verify a member's runner configuration"),
+		},
+	},
 	"aps squad show": {
 		Examples: []kitcli.Example{
 			ex("Show squad details", "aps squad show ops-team"),
