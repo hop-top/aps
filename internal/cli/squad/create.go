@@ -134,7 +134,7 @@ func runCreate(w io.Writer, format string, in createInputs) error {
 	if err := defaultManager.Create(s); err != nil {
 		return fmt.Errorf("create squad: %w", err)
 	}
-	for _, member := range members {
+	for _, member := range in.members {
 		syncProfileSquad(member, id, true)
 	}
 
