@@ -91,10 +91,13 @@ func (s *chatSession) persist() error {
 	if registry == nil {
 		registry = sessionRegistry()
 	}
-	return registry.UpdateSessionMetadata(s.id, map[string]string{
+	if err := registry.UpdateSessionMetadata(s.id, map[string]string{
 		transcriptKey:     string(raw),
 		"chat_turn_count": strconv.Itoa(countUserTurns(s.messages)),
-	})
+	}); err != nil {
+		return fmt.Errorf("update chat session metadata: %w", err)
+	}
+	return nil
 }
 
 func decodeMessages(raw string) ([]Message, error) {
