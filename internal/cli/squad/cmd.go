@@ -28,6 +28,7 @@ func NewSquadCmd() *cobra.Command {
 
 	cmd.AddCommand(newListCmd())
 	cmd.AddCommand(newCreateCmd())
+	cmd.AddCommand(newEditCmd())
 	cmd.AddCommand(newShowCmd())
 	cmd.AddCommand(newDeleteCmd())
 	cmd.AddCommand(newMembersCmd())

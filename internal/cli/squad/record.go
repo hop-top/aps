@@ -15,19 +15,21 @@ import (
 // squadRecord is the structured (json/yaml) view of one squad, shared by
 // show and by the mutation commands that echo the resulting record. Keys
 // are always present, so consumers can decode without presence checks;
-// members is a list of profile IDs, [] when empty, never null. Only scope
-// is optional, and is omitted when the squad has none.
+// members is a list of profile IDs, [] when empty, never null. Optional
+// fields (scope, exit_condition, contracts) are omitted when unset.
 type squadRecord struct {
-	ID                string               `json:"id"                  yaml:"id"`
-	Name              string               `json:"name"                yaml:"name"`
-	Type              string               `json:"type"                yaml:"type"`
-	Domain            string               `json:"domain"              yaml:"domain"`
-	Description       string               `json:"description"         yaml:"description"`
-	Members           []string             `json:"members"             yaml:"members"`
-	GoldenPathDefined bool                 `json:"golden_path_defined" yaml:"golden_path_defined"`
-	Scope             *coresquad.ScopeRule `json:"scope,omitempty"     yaml:"scope,omitempty"`
-	CreatedAt         time.Time            `json:"created_at"          yaml:"created_at"`
-	UpdatedAt         time.Time            `json:"updated_at"          yaml:"updated_at"`
+	ID                string                   `json:"id"                       yaml:"id"`
+	Name              string                   `json:"name"                     yaml:"name"`
+	Type              string                   `json:"type"                     yaml:"type"`
+	Domain            string                   `json:"domain"                   yaml:"domain"`
+	Description       string                   `json:"description"              yaml:"description"`
+	Members           []string                 `json:"members"                  yaml:"members"`
+	GoldenPathDefined bool                     `json:"golden_path_defined"      yaml:"golden_path_defined"`
+	Scope             *coresquad.ScopeRule     `json:"scope,omitempty"          yaml:"scope,omitempty"`
+	ExitCondition     *coresquad.ExitCondition `json:"exit_condition,omitempty" yaml:"exit_condition,omitempty"`
+	Contracts         []coresquad.Contract     `json:"contracts,omitempty"      yaml:"contracts,omitempty"`
+	CreatedAt         time.Time                `json:"created_at"               yaml:"created_at"`
+	UpdatedAt         time.Time                `json:"updated_at"               yaml:"updated_at"`
 }
 
 func newSquadRecord(s *coresquad.Squad) squadRecord {
@@ -42,6 +44,8 @@ func newSquadRecord(s *coresquad.Squad) squadRecord {
 		Members:           members,
 		GoldenPathDefined: s.GoldenPathDefined,
 		Scope:             s.Scope,
+		ExitCondition:     s.ExitCondition,
+		Contracts:         s.Contracts,
 		CreatedAt:         s.CreatedAt,
 		UpdatedAt:         s.UpdatedAt,
 	}

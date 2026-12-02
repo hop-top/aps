@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func newTestSquad(id string, members ...string) Squad {
@@ -167,5 +168,169 @@ func TestFileManager_SaveWritesManifestInSquadDir(t *testing.T) {
 	ents, _ := os.ReadDir(filepath.Join(dir, "demo"))
 	if len(ents) != 1 {
 		t.Errorf("leftover temp files: %v", ents)
+	}
+}
+
+func TestFileManager_RoundTripScopeExitConditionAndContracts(t *testing.T) {
+	dir := t.TempDir()
+	deadline := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	completed := time.Date(2026, 11, 15, 10, 30, 0, 0, time.UTC)
+	tb := 48 * time.Hour
+
+	orig := Squad{
+		ID:      "enable-ci",
+		Name:    "Enable CI",
+		Type:    SquadTypeEnabling,
+		Domain:  "ci",
+		Members: []string{"alice", "bob"},
+		Scope: &ScopeRule{
+			FilePatterns: []string{"*.go", ".github/**"},
+			Operations:   []string{"read", "write"},
+			Tools:        []string{"git", "go"},
+			Secrets:      []string{"CI_TOKEN"},
+			Networks:     []string{"internal"},
+		},
+		ExitCondition: &ExitCondition{
+			SquadID:          "enable-ci",
+			TargetSquad:      "app-team",
+			Criteria:         "All repos migrated to new CI",
+			Deadline:         deadline,
+			HandoffArtifacts: []string{"runbook.md"},
+			CompletedAt:      &completed,
+			CompletionNote:   "done",
+		},
+		Contracts: []Contract{
+			{
+				ID:            "c1",
+				ProviderSquad: "enable-ci",
+				ConsumerSquad: "app-team",
+				Mode:          ModeFacilitating,
+				Version:       "1.0.0",
+				InputSchema:   map[string]any{"repo": "string"},
+				OutputSchema:  map[string]any{"status": "string"},
+				Timebox:       &tb,
+				ExitCondition: "CI live",
+			},
+		},
+	}
+
+	if err := NewFileManager(dir).Create(orig); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	got, err := NewFileManager(dir).Get("enable-ci")
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.Scope == nil || strings.Join(got.Scope.Operations, ",") != "read,write" ||
+		strings.Join(got.Scope.Tools, ",") != "git,go" ||
+		strings.Join(got.Scope.Networks, ",") != "internal" ||
+		strings.Join(got.Scope.FilePatterns, ",") != "*.go,.github/**" ||
+		strings.Join(got.Scope.Secrets, ",") != "CI_TOKEN" {
+		t.Fatalf("Scope round-trip mismatch: %+v", got.Scope)
+	}
+	if got.ExitCondition == nil || got.ExitCondition.SquadID != "enable-ci" ||
+		got.ExitCondition.TargetSquad != "app-team" ||
+		got.ExitCondition.Criteria != "All repos migrated to new CI" ||
+		!got.ExitCondition.Deadline.Equal(deadline) ||
+		strings.Join(got.ExitCondition.HandoffArtifacts, ",") != "runbook.md" ||
+		got.ExitCondition.CompletedAt == nil || !got.ExitCondition.CompletedAt.Equal(completed) ||
+		got.ExitCondition.CompletionNote != "done" {
+		t.Fatalf("ExitCondition round-trip mismatch: %+v", got.ExitCondition)
+	}
+	if len(got.Contracts) != 1 || got.Contracts[0].ID != "c1" ||
+		got.Contracts[0].Timebox == nil || *got.Contracts[0].Timebox != tb ||
+		got.Contracts[0].InputSchema["repo"] != "string" {
+		t.Fatalf("Contracts round-trip mismatch: %+v", got.Contracts)
+	}
+}
+
+func TestManager_DeepCopyIsolatesScopeExitConditionAndContracts(t *testing.T) {
+	m := NewManager()
+	deadline := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	completed := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+	tb := 24 * time.Hour
+
+	orig := Squad{
+		ID:      "iso",
+		Name:    "Iso",
+		Type:    SquadTypeEnabling,
+		Domain:  "d",
+		Members: []string{"alice"},
+		Scope: &ScopeRule{
+			FilePatterns: []string{"a.go"},
+			Operations:   []string{"read"},
+			Tools:        []string{"git"},
+			Secrets:      []string{"S1"},
+			Networks:     []string{"net1"},
+		},
+		ExitCondition: &ExitCondition{
+			SquadID:          "iso",
+			TargetSquad:      "target",
+			Criteria:         "orig",
+			Deadline:         deadline,
+			HandoffArtifacts: []string{"doc.md"},
+			CompletedAt:      &completed,
+		},
+		Contracts: []Contract{
+			{
+				ID:            "c1",
+				ProviderSquad: "iso",
+				ConsumerSquad: "target",
+				Mode:          ModeXaaS,
+				Version:       "1.0",
+				InputSchema:   map[string]any{"nested": map[string]any{"k": "v"}},
+				OutputSchema:  map[string]any{"out": "ok"},
+				Timebox:       &tb,
+			},
+		},
+	}
+	if err := m.Create(orig); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	got, err := m.Get("iso")
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	got.Scope.Operations[0] = "MUTATED"
+	got.Scope.FilePatterns[0] = "MUTATED"
+	got.Scope.Tools[0] = "MUTATED"
+	got.Scope.Secrets[0] = "MUTATED"
+	got.Scope.Networks[0] = "MUTATED"
+	got.ExitCondition.Criteria = "MUTATED"
+	got.ExitCondition.HandoffArtifacts[0] = "MUTATED"
+	*got.ExitCondition.CompletedAt = time.Time{}
+	got.Contracts[0].ProviderSquad = "MUTATED"
+	*got.Contracts[0].Timebox = 0
+	got.Contracts[0].InputSchema["nested"].(map[string]any)["k"] = "MUTATED"
+	got.Contracts[0].OutputSchema["out"] = "MUTATED"
+
+	listed, err := m.ListChecked()
+	if err != nil || len(listed) != 1 {
+		t.Fatalf("ListChecked: %v len=%d", err, len(listed))
+	}
+	listed[0].Scope.Operations[0] = "LIST_MUTATED"
+	listed[0].ExitCondition.Criteria = "LIST_MUTATED"
+	listed[0].Contracts[0].ID = "LIST_MUTATED"
+
+	fresh, err := m.Get("iso")
+	if err != nil {
+		t.Fatalf("second Get: %v", err)
+	}
+	if fresh.Scope.Operations[0] != "read" || fresh.Scope.FilePatterns[0] != "a.go" ||
+		fresh.Scope.Tools[0] != "git" || fresh.Scope.Secrets[0] != "S1" ||
+		fresh.Scope.Networks[0] != "net1" {
+		t.Errorf("Get/ListChecked leaked Scope mutation: %+v", fresh.Scope)
+	}
+	if fresh.ExitCondition.Criteria != "orig" || fresh.ExitCondition.HandoffArtifacts[0] != "doc.md" ||
+		!fresh.ExitCondition.CompletedAt.Equal(completed) {
+		t.Errorf("Get/ListChecked leaked ExitCondition mutation: %+v", fresh.ExitCondition)
+	}
+	if fresh.Contracts[0].ID != "c1" || fresh.Contracts[0].ProviderSquad != "iso" ||
+		*fresh.Contracts[0].Timebox != tb ||
+		fresh.Contracts[0].InputSchema["nested"].(map[string]any)["k"] != "v" ||
+		fresh.Contracts[0].OutputSchema["out"] != "ok" {
+		t.Errorf("Get/ListChecked leaked Contracts mutation: %+v", fresh.Contracts[0])
 	}
 }

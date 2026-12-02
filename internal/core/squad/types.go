@@ -53,16 +53,18 @@ func (m InteractionMode) Validate() error {
 
 // Squad represents a team topology squad with its members and domain.
 type Squad struct {
-	ID                string    `json:"id" yaml:"id"`
-	Name              string    `json:"name" yaml:"name"`
-	Type              SquadType `json:"type" yaml:"type"`
-	Domain            string    `json:"domain" yaml:"domain"`
-	Description       string    `json:"description,omitempty" yaml:"description,omitempty"`
-	Members           []string  `json:"members" yaml:"members"` // profile IDs
-	GoldenPathDefined bool       `json:"golden_path_defined,omitempty" yaml:"golden_path_defined,omitempty"`
-	Scope             *ScopeRule `json:"scope,omitempty" yaml:"scope,omitempty"`
-	CreatedAt         time.Time  `json:"created_at" yaml:"created_at"`
-	UpdatedAt         time.Time `json:"updated_at" yaml:"updated_at"`
+	ID                string         `json:"id" yaml:"id"`
+	Name              string         `json:"name" yaml:"name"`
+	Type              SquadType      `json:"type" yaml:"type"`
+	Domain            string         `json:"domain" yaml:"domain"`
+	Description       string         `json:"description,omitempty" yaml:"description,omitempty"`
+	Members           []string       `json:"members" yaml:"members"` // profile IDs
+	GoldenPathDefined bool           `json:"golden_path_defined,omitempty" yaml:"golden_path_defined,omitempty"`
+	Scope             *ScopeRule     `json:"scope,omitempty" yaml:"scope,omitempty"`
+	ExitCondition     *ExitCondition `json:"exit_condition,omitempty" yaml:"exit_condition,omitempty"`
+	Contracts         []Contract     `json:"contracts,omitempty" yaml:"contracts,omitempty"`
+	CreatedAt         time.Time      `json:"created_at" yaml:"created_at"`
+	UpdatedAt         time.Time      `json:"updated_at" yaml:"updated_at"`
 }
 
 // Validate checks required fields and type validity.
