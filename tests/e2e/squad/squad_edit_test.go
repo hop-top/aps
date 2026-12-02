@@ -7,17 +7,17 @@ import (
 	"testing"
 )
 
-func assertExitCode(t *testing.T, err error, want int, ctx string) {
+func assertUsageExit2(t *testing.T, err error, ctx string) {
 	t.Helper()
 	if err == nil {
-		t.Fatalf("%s: expected exit %d, got nil", ctx, want)
+		t.Fatalf("%s: expected exit 2, got nil", ctx)
 	}
 	var exitErr *exec.ExitError
 	if !errors.As(err, &exitErr) {
 		t.Fatalf("%s: expected *exec.ExitError, got %T: %v", ctx, err, err)
 	}
-	if exitErr.ExitCode() != want {
-		t.Errorf("%s: exit code = %d, want %d", ctx, exitErr.ExitCode(), want)
+	if exitErr.ExitCode() != 2 {
+		t.Errorf("%s: exit code = %d, want 2", ctx, exitErr.ExitCode())
 	}
 }
 
@@ -28,7 +28,7 @@ func TestSquadEdit_LifecycleScopeExitConditionAndExitCodes(t *testing.T) {
 	// Partial --exit-* on create exits 2.
 	_, _, err := runAPS(t, home, "squad", "create", "Bad Enabler",
 		"--type", "enabling", "--domain", "ci", "--exit-criteria", "only criteria")
-	assertExitCode(t, err, 2, "create with partial --exit-*")
+	assertUsageExit2(t, err, "create with partial --exit-*")
 
 	// Create enabling squad with scope and exit condition.
 	mustAPS(t, home, "squad", "create", "Enable CI",
@@ -64,11 +64,11 @@ func TestSquadEdit_LifecycleScopeExitConditionAndExitCodes(t *testing.T) {
 
 	// 0-flag edit exits 2.
 	_, _, err = runAPS(t, home, "squad", "edit", "enable-ci")
-	assertExitCode(t, err, 2, "edit with 0 flags")
+	assertUsageExit2(t, err, "edit with 0 flags")
 
 	// Partial --exit-* on edit exits 2.
 	_, _, err = runAPS(t, home, "squad", "edit", "enable-ci", "--exit-criteria", "partial")
-	assertExitCode(t, err, 2, "edit with partial --exit-*")
+	assertUsageExit2(t, err, "edit with partial --exit-*")
 
 	// Valid edit updates fields and preserves created_at and members.
 	editOut := mustAPS(t, home, "squad", "edit", "enable-ci",
