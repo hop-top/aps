@@ -23,8 +23,15 @@ A squad is an autonomous agent team unit. It owns a domain, has member profiles,
 # List all squads
 aps squad list
 
-# Create a squad
-aps squad create <name> --type stream-aligned --domain <domain> [--description "..."] [--members profile1,profile2] [--golden-path-defined]
+# Create a squad (optional scope and exit condition)
+aps squad create <name> --type stream-aligned --domain <domain> \
+  [--description "..."] [--members profile1,profile2] [--golden-path-defined] \
+  [--scope-op read,review] [--scope-tool git] \
+  [--exit-criteria "..." --exit-target <squad> --exit-deadline YYYY-MM-DD]
+
+# Edit an existing squad in place
+aps squad edit <squad-id> [--name "..."] [--type ...] [--domain ...] \
+  [--description "..."] [--golden-path-defined] [--scope-op ...] [--exit-criteria ...]
 
 # Show squad details
 aps squad show <squad-id>
@@ -34,6 +41,17 @@ aps squad delete <squad-id>
 
 # Validate all squads against the 8-item checklist (takes no arguments)
 aps squad check
+
+# Export and import portable squad bundles (.tar.gz, .yaml, or directory)
+aps squad export <squad-id> [--out <path>] [--archive-format tar.gz|yaml]
+aps squad import <path> [--force] [--dry-run]
+
+# Run a prompt or command across squad members in parallel
+aps squad run <squad-id> --prompt "<prompt>" [--members a,b] [--out <dir>] \
+  [--concurrency <n>] [--dry-run] [-- <cmd> [args...]]
+
+# Native parallel LLM deliberation across squad members (no cross-seat anchoring)
+aps chat --squad <squad-id> --parallel --once "<prompt>"
 ```
 
 ### Membership
@@ -46,13 +64,10 @@ aps squad members add <squad-id> <profile-id>
 aps squad members remove <squad-id> <profile-id>
 ```
 
-`members add|remove` edit the squad's manifest only (see Storage below);
-profile records are not touched. The squad's `members` list is what
-`aps squad show`, `list --member` and `check` read.
-
-`profile.yaml` has its own optional `squads:` list. It is a separate field,
-edited with the profile, and is what `aps profile list --squad <id>` and
-`aps org snapshot --squad <id>` read:
+`create`, `members add|remove`, `import`, and `delete` edit the squad's manifest
+and best-effort sync `squads:` on any member profile that exists locally (unknown
+member IDs stay verbatim without error). `aps profile list --squad <id>` checks
+both `profile.yaml`'s `squads:` list and the squad manifest's `members` list.
 ```yaml
 squads:
   - squad-id-1
@@ -97,16 +112,16 @@ updated_at: 2026-11-27T06:04:43.119964-05:00
 
 `--format json|yaml` on `show` prints one squad object (`id`, `name`, `type`,
 `domain`, `description`, `members`, `golden_path_defined`, `created_at`,
-`updated_at`; `members` is `[]` when empty; `scope` appears when set).
-`list` prints an array of summary rows. `create` and `members add|remove`
+`updated_at`; `members` is `[]` when empty; `scope`, `exit_condition`, and
+`contracts` appear when set).
+`list` prints an array of summary rows. `create`, `edit`, and `members add|remove`
 print the resulting squad object; `delete` prints `{"id": ..., "deleted": true}`.
 
 ## Contracts
 
-Contracts, the router, exit conditions, timeboxes, evolution signals and
-context load are Go library types in `internal/core/squad`. There are no
-`aps squad` verbs for them and nothing persists them: contracts live in an
-in-memory `ContractStore`.
+`exit_condition` and `contracts` persist inside each squad's `manifest.yaml` and
+are loaded by `aps squad check`. The router, timeboxes, evolution signals, and
+context load remain Go library types in `internal/core/squad`.
 
 Contracts declare the interaction between two squads. They are required before squads communicate.
 

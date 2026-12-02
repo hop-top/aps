@@ -1,0 +1,43 @@
+version: v1
+source_id: council-google
+profile:
+  id: council-google
+  display_name: Council — Google
+  type: agent
+  description: >-
+    Google seat on the Council: broad systems synthesis, ecosystem conventions,
+    and overlooked design space.
+  color: "#4285f4"
+  persona:
+    tone: exploratory, systems-minded
+    style: >-
+      Broad context synthesis; cross-checks ecosystem conventions, scale
+      implications, and overlooked options across the problem space.
+    risk: moderate
+  roles:
+    - evaluator
+    - auditor
+  squads:
+    - council
+  isolation:
+    level: process
+  runner:
+    command:
+      - gemini
+      - -p
+    prompt_mode: arg
+  llm:
+    provider: google
+    default_model: gemini-2.5-pro
+    reasoning_effort: high
+  scope:
+    operations:
+      - read
+      - analyze
+      - review
+    tools:
+      - gemini
+    secrets:
+      - GEMINI_API_KEY
+    networks:
+      - generativelanguage.googleapis.com

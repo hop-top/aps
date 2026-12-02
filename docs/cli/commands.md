@@ -3906,22 +3906,32 @@ Chat with a profile-backed assistant
 ### Synopsis
 
 Open an interactive chat session against the assistant
-configured by the given aps profile. The single-profile mode is
-the default: aps chat <profile-id> loads the profile, instantiates
+configured by the given aps profile or squad. The single-profile mode
+is the default: aps chat <profile-id> loads the profile, instantiates
 its configured engine, and drops the caller into a streaming TUI
 that appends each turn to a SessionTypeChat session in the local
 registry. The session ID, transcript, and metadata persist across
 exits, so the same conversation can be resumed later.
 
-Multi-profile mode activates when --invite is passed: the named
-profiles join as additional participants and a round-robin turn
-policy selects the active speaker. --invite accepts a
-comma-separated list or repeats. --once <prompt> bypasses the TUI
-entirely — the prompt is appended as one user turn, the assistant
-response is printed to stdout, and the command exits, making
-chat scriptable from non-interactive callers. --attach <id> resumes
-an existing chat session instead of minting a fresh one;
---no-stream disables token streaming; --model overrides the
+Multi-profile mode activates when --squad or --invite is passed:
+--squad <id> loads the member profile IDs from a local squad (and
+allows omitting the positional <profile-id>), while --invite accepts a
+comma-separated list or repeats. When positional <profile-id>, --squad,
+and --invite are combined, participants are ordered positional first,
+then squad members, then invites, deduplicated in order. In interactive
+or sequential mode a round-robin turn policy selects the active speaker.
+
+--once <prompt> bypasses the TUI entirely — the prompt is appended as
+one user turn, the assistant response is printed to stdout, and the
+command exits, making chat scriptable from non-interactive callers.
+--parallel requires --once and runs each participant's turn
+concurrently in its own isolated session with no shared cross-seat
+transcript, rendering all seats in deterministic member order (and
+honoring the global --format flag for json, yaml, or text output).
+--parallel cannot be combined with --attach.
+
+--attach <id> resumes an existing chat session instead of minting a
+fresh one; --no-stream disables token streaming; --model overrides the
 profile's configured chat model; --max-auto-turns caps autonomous
 turns before returning control to the human.
 
@@ -3932,7 +3942,7 @@ turns, transcript appends) are user-driven and unbounded;
 previewing would have to fake the human input that drives them.
 
 ```
-aps chat <profile-id> [flags]
+aps chat [profile-id] [flags]
 ```
 
 ### Options
@@ -3947,6 +3957,8 @@ aps chat <profile-id> [flags]
       --model string             Override the configured chat model
       --no-stream[=true|false]   Disable streaming responses
       --once string              Send one prompt, print the assistant response, and exit
+      --parallel[=true|false]    Run --once concurrently across each participant in isolated sessions
+      --squad string             Load member profile IDs from a squad
       --temperature float        Override the sampling temperature (0-2)
       --verbosity string         Override the response verbosity (low|medium|high)
 ```
@@ -6979,8 +6991,11 @@ Run a command in a profile context
 
 Spawn an external command under the named profile's resolved
 environment (secrets, bundle env vars, profile-scoped settings).
-The "--" separator is required; everything before it is parsed by
-aps, everything after is the user command and its arguments.
+Pass "-- <command> [args...]" to run an explicit command, or pass
+"--prompt <text>" to invoke the profile's declarative runner
+(delivering the prompt as the final argument by default, or on
+stdin when runner.prompt_mode is "stdin"). "--prompt" and
+"-- <command>" are mutually exclusive.
 
 A progress envelope (exec start + exit) is written to stderr; the
 child's stdout passes through on stdout. Use --quiet to drop the
@@ -7000,7 +7015,7 @@ enumerate; idempotency is conditional on the spawned command.
 without invoking it is impossible.
 
 ```
-aps run [profile] -- [command] [args...] [flags]
+aps run [profile] [--prompt <text> | -- <command> [args...]] [flags]
 ```
 
 ### Options
@@ -7011,6 +7026,7 @@ aps run [profile] -- [command] [args...] [flags]
   -h, --help[=true|false]        help for run
       --idempotency-key string   Idempotency key for replay. Same key + same tool replays the recorded output.
       --print-env[=true|false]   Print the variable names (no values) the child would receive, then exit without running it
+      --prompt string            Send a prompt to the profile's configured runner instead of '-- <command>'
 ```
 
 ### Options inherited from parent commands
@@ -8397,8 +8413,12 @@ Manage agent squads (topology, membership, scope)
 * [aps squad check](#aps-squad-check)	 - Validate squad topology against the 8-item design checklist
 * [aps squad create](#aps-squad-create)	 - Create a new squad
 * [aps squad delete](#aps-squad-delete)	 - Delete a squad
+* [aps squad edit](#aps-squad-edit)	 - Edit an existing squad
+* [aps squad export](#aps-squad-export)	 - Export a squad and its member profiles
+* [aps squad import](#aps-squad-import)	 - Import a squad bundle or directory
 * [aps squad list](#aps-squad-list)	 - List all squads
 * [aps squad members](#aps-squad-members)	 - Manage squad membership
+* [aps squad run](#aps-squad-run)	 - Run a command or prompt across squad members in parallel
 * [aps squad show](#aps-squad-show)	 - Show squad details
 
 ## aps squad check
@@ -8474,8 +8494,14 @@ members slice takes a comma-separated list of profile IDs.
 --golden-path-defined records that the squad has a defined
 self-service golden path (stored as golden_path_defined in the
 manifest). aps squad check requires it on every platform squad, so
-pass it when creating one; it defaults to false. A squad's flags
-are fixed at creation: there is no verb to edit them afterwards.
+pass it when creating one; it defaults to false.
+
+Optional --scope-op, --scope-tool, --scope-network, --scope-file,
+and --scope-secret flags record resource scope rules. Optional
+--exit-criteria, --exit-target, and --exit-deadline (RFC3339 or
+YYYY-MM-DD) flags record an exit condition (all three must be
+passed together when any is given) for enabling squads. Use
+aps squad edit to update fields after creation.
 
 Mints a new local record. Not idempotent — re-running with the
 same name on an existing squad fails. --dry-run is opted out
@@ -8493,10 +8519,18 @@ aps squad create <name> [flags]
 ```
       --description string                 Squad description
       --domain string                      Domain boundary
+      --exit-criteria string               Exit condition criteria (requires --exit-target and --exit-deadline)
+      --exit-deadline string               Exit condition deadline in RFC3339 or YYYY-MM-DD (requires --exit-criteria and --exit-target)
+      --exit-target string                 Exit condition target squad (requires --exit-criteria and --exit-deadline)
       --golden-path-defined[=true|false]   Mark the squad's self-service golden path as defined (required by 'aps squad check' for platform squads)
   -h, --help[=true|false]                  help for create
       --members strings                    Comma-separated profile IDs
   -n, --note string                        Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
+      --scope-file strings                 Allowed file patterns (comma-separated or repeatable)
+      --scope-network strings              Allowed networks (comma-separated or repeatable)
+      --scope-op strings                   Allowed operations (comma-separated or repeatable)
+      --scope-secret strings               Allowed secret names (comma-separated or repeatable)
+      --scope-tool strings                 Allowed tools (comma-separated or repeatable)
       --type string                        Squad type (stream-aligned, enabling, complicated-subsystem, platform)
 ```
 
@@ -8554,6 +8588,191 @@ aps squad delete <id> [flags]
 ```
       --confirm-token string     Typed confirmation token (sha) printed by the command's prompt. Required for kit/destructive-token commands.
   -h, --help[=true|false]        help for delete
+      --idempotency-key string   Idempotency key for replay. Same key + same tool replays the recorded output.
+  -n, --note string              Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
+```
+
+### Options inherited from parent commands
+
+```
+      --format string            Output format (csv, human, json, table, text, yaml) (default "table")
+      --instance string          backend instance to target (defaults to config)
+      --no-color[=true|false]    Disable ANSI color
+      --no-hints[=true|false]    Suppress next-step hints after command output
+      --no-redact[=true|false]   disable redaction of secrets/PII in logs and output (DEBUG ONLY)
+      --offline[=true|false]     Disable network access
+  -p, --profile string           profile id (no default; workspace commands and the policy principal id fall back to $APS_PROFILE)
+      --quiet[=true|false]       Suppress non-essential output
+  -V, --verbose count            Increase log verbosity (-V=debug, -VV=trace)
+      --workspace string         workspace id (defaults to active workspace)
+```
+
+### SEE ALSO
+
+* [aps squad](#aps-squad)	 - Manage agent squads (topology, membership, scope)
+
+## aps squad edit
+
+Edit an existing squad
+
+### Synopsis
+
+Update metadata, scope rules, or exit conditions on an existing
+squad in $APS_DATA_PATH/squads/<id>/manifest.yaml. Only fields whose
+flags are explicitly provided are modified; omitted fields, members,
+contracts, and created_at are preserved.
+
+At least one editable field flag must be provided; calling edit with
+no field flags fails with exit code 2. Scope flags (--scope-op,
+--scope-tool, --scope-network, --scope-file, --scope-secret) replace
+their corresponding list when provided. Exit-condition flags
+(--exit-criteria, --exit-target, --exit-deadline in RFC3339 or
+YYYY-MM-DD) require all three together when any is given.
+
+Local write to the squad store. Idempotent: re-running with the same
+flags produces the same squad record. --dry-run is opted out because
+the resulting record is fully determined by the provided flags. Use
+--note to attach an audit reason that flows to the event bus
+alongside the mutation. With --format json|yaml the updated squad is
+printed as a record, in the same shape as aps squad show.
+
+```
+aps squad edit <id> [flags]
+```
+
+### Options
+
+```
+      --description string         Squad description
+      --domain string              Domain boundary
+      --exit-criteria string       Exit condition criteria (requires --exit-target and --exit-deadline)
+      --exit-deadline string       Exit condition deadline in RFC3339 or YYYY-MM-DD (requires --exit-criteria and --exit-target)
+      --exit-target string         Exit condition target squad (requires --exit-criteria and --exit-deadline)
+      --golden-path[=true|false]   Mark the squad's self-service golden path as defined
+  -h, --help[=true|false]          help for edit
+      --name string                Squad display name
+  -n, --note string                Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
+      --scope-file strings         Allowed file patterns (comma-separated or repeatable)
+      --scope-network strings      Allowed networks (comma-separated or repeatable)
+      --scope-op strings           Allowed operations (comma-separated or repeatable)
+      --scope-secret strings       Allowed secret names (comma-separated or repeatable)
+      --scope-tool strings         Allowed tools (comma-separated or repeatable)
+      --type string                Squad type (stream-aligned, enabling, complicated-subsystem, platform)
+```
+
+### Options inherited from parent commands
+
+```
+      --format string            Output format (csv, human, json, table, text, yaml) (default "table")
+      --instance string          backend instance to target (defaults to config)
+      --no-color[=true|false]    Disable ANSI color
+      --no-hints[=true|false]    Suppress next-step hints after command output
+      --no-redact[=true|false]   disable redaction of secrets/PII in logs and output (DEBUG ONLY)
+      --offline[=true|false]     Disable network access
+  -p, --profile string           profile id (no default; workspace commands and the policy principal id fall back to $APS_PROFILE)
+      --quiet[=true|false]       Suppress non-essential output
+  -V, --verbose count            Increase log verbosity (-V=debug, -VV=trace)
+      --workspace string         workspace id (defaults to active workspace)
+```
+
+### SEE ALSO
+
+* [aps squad](#aps-squad)	 - Manage agent squads (topology, membership, scope)
+
+## aps squad export
+
+Export a squad and its member profiles
+
+### Synopsis
+
+Export a squad definition and all of its member profiles as a
+portable bundle file that another aps install can load via aps squad
+import. Secret values live in per-profile secrets.env files and are
+never included in exported bundles.
+
+--archive-format selects the output packaging: tar.gz (default, a
+gzip tarball containing squad-bundle.yaml) or yaml (a plain YAML
+bundle document). Invalid values fail with exit code 2.
+
+--out overrides the destination file path. When omitted, export
+writes "<id>.tar.gz" for tar.gz or "<id>.squad-bundle.yaml" for yaml
+in the current working directory. Pass "--out -" to stream the raw
+bundle bytes directly to stdout.
+
+Local write to the chosen output path. Idempotent: re-running writes
+the current squad and member profiles to the destination. --dry-run
+is opted out because previewing would only restate the destination
+path. With --format json|yaml (when writing to a file), export emits
+a structured summary of the written bundle.
+
+```
+aps squad export <id> [flags]
+```
+
+### Options
+
+```
+      --archive-format string   Bundle archive format: tar.gz or yaml (default "tar.gz")
+  -h, --help[=true|false]       help for export
+      --out string              Destination path, or '-' for stdout (default: <id>.tar.gz or <id>.squad-bundle.yaml)
+```
+
+### Options inherited from parent commands
+
+```
+      --format string            Output format (csv, human, json, table, text, yaml) (default "table")
+      --instance string          backend instance to target (defaults to config)
+      --no-color[=true|false]    Disable ANSI color
+      --no-hints[=true|false]    Suppress next-step hints after command output
+      --no-redact[=true|false]   disable redaction of secrets/PII in logs and output (DEBUG ONLY)
+      --offline[=true|false]     Disable network access
+  -p, --profile string           profile id (no default; workspace commands and the policy principal id fall back to $APS_PROFILE)
+      --quiet[=true|false]       Suppress non-essential output
+  -V, --verbose count            Increase log verbosity (-V=debug, -VV=trace)
+      --workspace string         workspace id (defaults to active workspace)
+```
+
+### SEE ALSO
+
+* [aps squad](#aps-squad)	 - Manage agent squads (topology, membership, scope)
+
+## aps squad import
+
+Import a squad bundle or directory
+
+### Synopsis
+
+Import a squad and its member profiles from a portable bundle or
+directory into the local aps data store. Supported inputs:
+
+  - A .tar.gz or .tgz archive produced by aps squad export.
+  - A .yaml or .yml bundle produced by aps squad export --archive-format yaml.
+  - A directory containing squad.yaml and optional profiles/*.aps-profile.yaml
+    profile bundles.
+
+Squad and profile identifiers are validated before any file is written
+or replaced. Secret values are never imported; profiles receive fresh
+default secrets.env files that the operator populates separately.
+
+By default, import fails if the squad or any bundled profile already
+exists. Pass --force to overwrite existing bundled profiles and update
+the existing squad in place while preserving its created_at timestamp.
+Honors the global --dry-run flag to validate the bundle and print
+planned profile and squad actions without writing to disk. Use --note
+to attach an audit reason that flows into profile creation events.
+With --format json|yaml, import emits a structured summary.
+
+Dry-run support: this command honors --dry-run.
+
+```
+aps squad import <path> [flags]
+```
+
+### Options
+
+```
+      --force[=true|false]       Overwrite existing bundled profiles and update an existing squad in place
+  -h, --help[=true|false]        help for import
       --idempotency-key string   Idempotency key for replay. Same key + same tool replays the recorded output.
   -n, --note string              Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
 ```
@@ -8770,6 +8989,80 @@ aps squad members remove <squad-id> <profile-id> [flags]
 ### SEE ALSO
 
 * [aps squad members](#aps-squad-members)	 - Manage squad membership
+
+## aps squad run
+
+Run a command or prompt across squad members in parallel
+
+### Synopsis
+
+Execute an isolated command or prompt concurrently across the members
+of a squad, capturing each member's stdout and stderr independently.
+
+Pass "--prompt <text>" (or "--prompt -" to read stdin once before
+fan-out) to invoke each member's configured profile runner. Pass
+"-- <command> [args...]" to run an explicit command under every
+targeted member's resolved profile environment; when both "--prompt"
+and "-- <command>" are supplied, the prompt is appended as the final
+argument.
+
+Use "--members <csv>" to target a subset of the squad's members and
+"--concurrency <n>" to bound parallel subprocesses (0 defaults to all
+targeted members). Use "--out <dir>" to write per-seat "<id>.md"
+(stdout) and "<id>.err" (stderr when non-empty) files after validating
+each member ID. Use "--env" and "--env-file" to inject child
+environment overrides matching "aps run".
+
+Pass the global "--dry-run" flag to resolve and print each member's
+planned command without spawning subprocesses or creating "--out".
+
+All targeted seats run to completion without aborting siblings on
+failure and are reported in deterministic squad member order. The
+command respects the global "--format" flag (json, yaml, or markdown
+text by default) and exits non-zero after printing all seats if any
+seat fails.
+
+Local side effects: spawns subprocesses under each member's profile
+context and optionally writes files under "--out". Idempotency is
+conditional on the commands invoked.
+
+Dry-run support: this command honors --dry-run.
+
+```
+aps squad run <squad> [--prompt <text>|-] [-- <command> [args...]] [flags]
+```
+
+### Options
+
+```
+      --concurrency int          Maximum concurrent seats (0 defaults to all targeted members)
+      --env stringArray          Set KEY=VALUE in each child env; repeatable; later --env wins for duplicate keys
+      --env-file strings         Read KEY=VALUE entries from a dotenv-style file; repeatable; later files win for duplicate keys
+  -h, --help[=true|false]        help for run
+      --idempotency-key string   Idempotency key for replay. Same key + same tool replays the recorded output.
+      --members strings          Comma-separated subset of squad member profile IDs to run
+      --out string               Directory to write per-seat <profile_id>.md and <profile_id>.err files
+      --prompt string            Prompt text to send to each member (use '-' to read from stdin once)
+```
+
+### Options inherited from parent commands
+
+```
+      --format string            Output format (csv, human, json, table, text, yaml) (default "table")
+      --instance string          backend instance to target (defaults to config)
+      --no-color[=true|false]    Disable ANSI color
+      --no-hints[=true|false]    Suppress next-step hints after command output
+      --no-redact[=true|false]   disable redaction of secrets/PII in logs and output (DEBUG ONLY)
+      --offline[=true|false]     Disable network access
+  -p, --profile string           profile id (no default; workspace commands and the policy principal id fall back to $APS_PROFILE)
+      --quiet[=true|false]       Suppress non-essential output
+  -V, --verbose count            Increase log verbosity (-V=debug, -VV=trace)
+      --workspace string         workspace id (defaults to active workspace)
+```
+
+### SEE ALSO
+
+* [aps squad](#aps-squad)	 - Manage agent squads (topology, membership, scope)
 
 ## aps squad show
 

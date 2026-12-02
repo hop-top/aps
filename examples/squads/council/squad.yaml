@@ -1,0 +1,21 @@
+id: council
+name: Council
+type: enabling
+domain: advisory
+description: >-
+  Three-seat frontier-model advisory council (Anthropic, OpenAI, Google)
+  summoned in parallel to surface blind spots and avoid single-model bias.
+members:
+  - council-anthropic
+  - council-openai
+  - council-google
+scope:
+  operations:
+    - read
+    - analyze
+    - review
+exit_condition:
+  squad_id: council
+  target_squad: core
+  criteria: Architecture review and blind-spot rubric adopted by stream teams
+  deadline: 2027-01-01T00:00:00Z
