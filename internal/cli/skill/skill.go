@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 	kitcli "hop.top/kit/go/console/cli"
@@ -436,70 +435,6 @@ func skillScriptRunError(skillName, scriptName string, err error) error {
 		}
 	}
 	return fmt.Errorf("run skill %q script %q: %w", skillName, scriptName, err)
-}
-
-// newStatsCmd creates the 'skill stats' command.
-func newStatsCmd() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "stats",
-		Short: "Show skill usage statistics",
-		Long: `Show recorded skill invocation telemetry for the active
-profile: total invocations, completions, and failures across all
-skills, then a per-skill breakdown (invocations, completions,
-failures, success rate, average duration in ms). The telemetry
-store is populated by aps skill run as it tracks invocation,
-completion, and failure events.
-
-The --profile global selects which profile's telemetry to read.
-Prints "No skill usage recorded yet." when the store is empty.
-Read-only: idempotent.`,
-		RunE: func(_ *cobra.Command, _ []string) error {
-			// --profile is a persistent global (T-0648).
-			profileID := globals.Profile()
-			// Load telemetry
-			cfg := skills.DefaultConfig()
-			telemetry, err := skills.NewTelemetry(&cfg.Telemetry)
-			if err != nil {
-				return fmt.Errorf("failed to initialize telemetry: %w", err)
-			}
-
-			// Get stats
-			stats, err := telemetry.GetStats(profileID, time.Time{})
-			if err != nil {
-				return fmt.Errorf("failed to get stats: %w", err)
-			}
-
-			if stats.TotalInvocations == 0 {
-				fmt.Println("No skill usage recorded yet.")
-				return nil
-			}
-
-			fmt.Printf("Total Invocations: %d\n", stats.TotalInvocations)
-			fmt.Printf("Total Completions: %d\n", stats.TotalCompletions)
-			fmt.Printf("Total Failures:    %d\n", stats.TotalFailures)
-			fmt.Println()
-
-			fmt.Println("By Skill:")
-			for skillName, skillStats := range stats.BySkill {
-				fmt.Printf("  %s:\n", skillName)
-				fmt.Printf("    Invocations: %d\n", skillStats.Invocations)
-				fmt.Printf("    Completions: %d\n", skillStats.Completions)
-				fmt.Printf("    Failures:    %d\n", skillStats.Failures)
-				fmt.Printf("    Success Rate: %.1f%%\n", skillStats.SuccessRate()*100)
-				if skillStats.Completions > 0 {
-					fmt.Printf("    Avg Duration: %.1fms\n", skillStats.AverageDurationMs())
-				}
-				fmt.Println()
-			}
-
-			return nil
-		},
-	}
-
-	kitcli.SetSideEffect(cmd, kitcli.SideEffectRead)
-	kitcli.SetIdempotency(cmd, kitcli.IdempotencyYes)
-
-	return cmd
 }
 
 // newSuggestCmd creates the 'skill suggest' command.
