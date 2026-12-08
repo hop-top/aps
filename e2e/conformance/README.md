@@ -86,6 +86,14 @@ rollup. Grading is measurement, not a gate: the target fails only when
 a cassette cannot be graded at all. Set `STRICT=1` to also fail on
 `fail` verdicts.
 
+A verdict file is written only by a grade that succeeded in the
+current run. If a grade fails, the scenario's previous verdict is
+removed (never read), the scenario is left out of the rollup, and the
+target exits 1 with `MEASUREMENT FAILURE`, so a stale committed `pass`
+can not stand in for a broken measurement. The rubrics under
+`scenarios/` are tracked in git; a checkout without them cannot record
+or grade.
+
 ## Badge
 
 `.12fc.json` at the repo root — the shields.io endpoint behind the

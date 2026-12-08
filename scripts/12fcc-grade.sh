@@ -16,14 +16,26 @@
 #   - e2e/conformance/verdicts/<scenario-id>.json  (full tier-3 trace)
 #   - stdout: verdict + factor tables
 #
+# A verdict file is written only by a grade that succeeded in this run:
+# each grade lands in a temp file and is moved into place on success.
+# A scenario whose grade failed has its previous (committed) verdict
+# removed, never read, and is left out of the rollup, so a stale pass
+# can not survive a broken measurement.
+#
 # Exit code: 0 when every cassette was graded (verdicts may still be
 # fail — grading is measurement, not a gate). STRICT=1 additionally
-# fails when any verdict is not pass. An ungradable verdict or a
-# transport error always fails: that means measurement itself broke.
+# fails when any verdict is not pass. A failed grade, an ungradable
+# verdict or a transport error always fails (exit 1): that means
+# measurement itself broke.
+#
+# Env:
+#   APS_12FCC_CONF: conformance dir to grade (cassettes/, scenarios/,
+#     verdicts/). Defaults to e2e/conformance in this repo; tests point
+#     it at a temp copy.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-CONF="$REPO_ROOT/e2e/conformance"
+CONF="${APS_12FCC_CONF:-$REPO_ROOT/e2e/conformance}"
 KIT_BIN="${KIT_BIN:-kit}"
 STRICT="${STRICT:-0}"
 TIER=3
@@ -93,9 +105,11 @@ mkdir -p "$VERDICTS"
 
 overall=0
 strict_fail=0
+graded=()
 for dir in "$CONF"/cassettes/*/; do
   sid="$(basename "$dir")"
   out="$VERDICTS/$sid.json"
+  tmpout="$TMP/$sid.verdict.json"
   echo "==> grading $sid (tier $TIER)"
   set +e
   "$KIT_BIN" conformance grade "$dir" \
@@ -103,16 +117,27 @@ for dir in "$CONF"/cassettes/*/; do
     --token "$TOKEN" \
     --tier "$TIER" \
     --format json \
-    --no-hints -o "$out" >/dev/null 2>"$TMP/$sid.err"
+    --no-hints -o "$tmpout" >/dev/null 2>"$TMP/$sid.err"
   rc=$?
   set -e
-  if [ ! -s "$out" ]; then
+  # Whatever happens next, a previous verdict must not stand in for
+  # this run's result.
+  rm -f "$out"
+  verdict=""
+  if [ -s "$tmpout" ]; then
+    verdict="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("verdict",""))' "$tmpout" 2>/dev/null || true)"
+  fi
+  # kit gates on the verdict: a `fail` verdict exits non-zero but still
+  # writes the verdict. Any other non-zero exit, or a missing/unparseable
+  # verdict, is a failed grade.
+  if [ -z "$verdict" ] || { [ "$rc" -ne 0 ] && [ "$verdict" != "fail" ]; }; then
     echo "ERROR: no verdict returned for $sid (grade exit $rc):" >&2
     cat "$TMP/$sid.err" >&2
     overall=1
     continue
   fi
-  verdict="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("verdict","?"))' "$out")"
+  mv "$tmpout" "$out"
+  graded+=("$sid.json")
   echo "    verdict: $verdict"
   case "$verdict" in
     pass) ;;
@@ -122,13 +147,12 @@ for dir in "$CONF"/cassettes/*/; do
 done
 
 echo
-python3 - "$VERDICTS" <<'PYEOF'
+python3 - "$VERDICTS" ${graded[@]+"${graded[@]}"} <<'PYEOF'
 import json, os, sys
 vdir = sys.argv[1]
 rows, factors = [], {}
-for name in sorted(os.listdir(vdir)):
-    if not name.endswith(".json"):
-        continue
+# Only verdicts graded in this run; anything else in vdir is not evidence.
+for name in sorted(sys.argv[2:]):
     r = json.load(open(os.path.join(vdir, name)))
     rows.append((r.get("scenario_id", name), r.get("verdict", "?")))
     for f in r.get("facets", []):
