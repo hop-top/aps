@@ -1,0 +1,51 @@
+schema_version: "1"
+scenario_id: status-json
+description: >-
+  Implicit state is inspectable as structured data: the active profile,
+  workspace, build version, and event-bus wiring all surface as typed
+  rows on stdout, and the report exits clean even when the bus is
+  disabled.
+binary: aps
+factor_coverage: [3, 8, 11]
+tier: 3
+story_ref:
+  story_id: aps.conformance.status-json
+  story_path: stories/status-json.yaml
+  content_hash: "sha256:f54088ba71110e19b3c621e10a0a9a7b7efbcf4fe378b8bd81ef945a34020e35"
+steps:
+  - id: status_json
+    invoke: ["aps", "status", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+assertions:
+  - id: stdout-is-json
+    kind: stream_discipline_pass
+    on: status_json
+    factor: 3
+  - id: profile-state-inspectable
+    kind: output_field_equals
+    on: status_json
+    factor: 8
+    path: '#(key=="profile").value'
+    value: "(none)"
+  - id: workspace-state-inspectable
+    kind: output_field_equals
+    on: status_json
+    factor: 8
+    path: '#(key=="workspace").value'
+    value: "(none)"
+  - id: version-state-inspectable
+    kind: output_field_present
+    on: status_json
+    factor: 8
+    path: '#(key=="version").value'
+  - id: bus-state-inspectable
+    kind: output_field_equals
+    on: status_json
+    factor: 8
+    path: '#(key=="bus").value'
+    value: "disabled"
+  - id: exits-zero
+    kind: exit_code_equals
+    on: status_json
+    factor: 11
+    value: 0

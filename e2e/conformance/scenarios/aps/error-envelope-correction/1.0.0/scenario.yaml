@@ -1,0 +1,70 @@
+schema_version: "1"
+scenario_id: error-envelope-correction
+description: >-
+  Flawed invocations yield structured, corrective errors with
+  class-accurate exit codes: usage for a mistyped subcommand and an
+  undeclared output format, not-found for a profile that does not
+  exist. Each envelope echoes the failing input and names the fix.
+binary: aps
+factor_coverage: [4, 11]
+tier: 3
+story_ref:
+  story_id: aps.conformance.error-envelope-correction
+  story_path: stories/error-envelope-correction.yaml
+  content_hash: "sha256:07d8c81992f0261c74882dbde773b4bdaeb3315c33c0d1fdf73a8a04c6801107"
+steps:
+  - id: unknown_subcommand
+    invoke: ["aps", "profile", "frobnicate", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+  - id: missing_profile
+    invoke: ["aps", "profile", "show", "ghost", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+  - id: undeclared_format
+    invoke: ["aps", "status", "--format", "xml"]
+    capture: [exit_code, stdout, stderr]
+assertions:
+  # --- mistyped subcommand: usage class, corrective pointer ---
+  - id: unknown-command-has-code
+    kind: stderr_contains
+    on: unknown_subcommand
+    factor: 4
+    value: '"code"'
+  - id: unknown-command-offers-correction
+    kind: stderr_contains
+    on: unknown_subcommand
+    factor: 4
+    value: '"suggested_fix"'
+  - id: unknown-command-echoes-input
+    kind: stderr_contains
+    on: unknown_subcommand
+    factor: 4
+    value: "frobnicate"
+  - id: unknown-command-usage-class
+    kind: exit_code_class
+    on: unknown_subcommand
+    factor: 11
+    classes: [USAGE]
+
+  # --- missing profile: not-found class, echoes the id ---
+  - id: missing-profile-echoes-input
+    kind: stderr_contains
+    on: missing_profile
+    factor: 4
+    value: "ghost"
+  - id: missing-profile-not-found-class
+    kind: exit_code_class
+    on: missing_profile
+    factor: 11
+    classes: [NOT_FOUND]
+
+  # --- undeclared format: refused loudly, names the accepted set ---
+  - id: undeclared-format-refused
+    kind: stderr_contains
+    on: undeclared_format
+    factor: 4
+    value: "json"
+  - id: undeclared-format-usage-class
+    kind: exit_code_class
+    on: undeclared_format
+    factor: 11
+    classes: [USAGE]
