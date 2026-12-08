@@ -202,3 +202,43 @@ func TestProfileListSquadFilter(t *testing.T) {
 		t.Fatalf("--squad alpha after delete = %v, want empty", got)
 	}
 }
+
+func TestProfileListSquadFilter_ComposedAndSubSquad(t *testing.T) {
+	isolateAPSData(t)
+	for _, p := range []core.Profile{
+		{ID: "alice", DisplayName: "Alice"},
+		{ID: "bob", DisplayName: "Bob"},
+		{ID: "carol", DisplayName: "Carol"},
+	} {
+		if err := core.CreateProfile(p.ID, p); err != nil {
+			t.Fatalf("create profile %q: %v", p.ID, err)
+		}
+	}
+
+	mgr := coresquad.NewDefaultManager()
+	if err := mgr.Create(coresquad.Squad{
+		ID: "base", Name: "Base", Type: coresquad.SquadTypeStream, Domain: "d",
+		Members: []string{"bob", "carol"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := mgr.Create(coresquad.Squad{
+		ID: "exec", Name: "Exec", Type: coresquad.SquadTypeStream, Domain: "d",
+		Members: []string{"alice"},
+		SubSquads: []coresquad.Squad{
+			{ID: "pod", Name: "Pod", Type: coresquad.SquadTypeStream, Domain: "d", Members: []string{"bob"}},
+		},
+		SquadRefs: []coresquad.SquadRef{
+			{Squad: "base", Include: []string{"carol"}},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := strings.Join(runProfileListWithSquad(t, "exec"), ","); got != "alice,bob,carol" {
+		t.Fatalf("--squad exec = %q, want alice,bob,carol", got)
+	}
+	if got := strings.Join(runProfileListWithSquad(t, "exec/pod"), ","); got != "bob" {
+		t.Fatalf("--squad exec/pod = %q, want bob", got)
+	}
+}

@@ -171,7 +171,7 @@ func runExport(w io.Writer, format, id, outPath, archiveFormat string) error {
 		}
 	}
 
-	s, err := defaultManager.Get(id)
+	resolved, err := defaultManager.Resolve(id)
 	if err != nil {
 		return fmt.Errorf("get squad %q: %w", id, err)
 	}
@@ -210,8 +210,8 @@ func runExport(w io.Writer, format, id, outPath, archiveFormat string) error {
 		return fmt.Errorf("write squad bundle %q: %w", outPath, err)
 	}
 
-	profiles := make([]string, len(s.Members))
-	copy(profiles, s.Members)
+	profiles := make([]string, len(resolved.EffectiveMembers))
+	copy(profiles, resolved.EffectiveMembers)
 	if structured(format) {
 		return renderStructured(w, format, exportResult{
 			SquadID:       id,
@@ -328,6 +328,9 @@ func loadDirImportPlan(dirPath string, force bool) (*importPlan, error) {
 		return nil, fmt.Errorf("validate squad manifest %q: squad name is required", squadPath)
 	}
 	if err := s.Type.Validate(); err != nil {
+		return nil, fmt.Errorf("validate squad manifest %q: %w", squadPath, err)
+	}
+	if err := s.ValidateComposition(); err != nil {
 		return nil, fmt.Errorf("validate squad manifest %q: %w", squadPath, err)
 	}
 	if s.ExitCondition != nil && s.ExitCondition.SquadID == "" {
@@ -571,6 +574,11 @@ func renderImportResult(w io.Writer, format string, plan *importPlan, squad *cor
 
 	if structured(format) {
 		rec := newSquadRecord(squad)
+		if !dryRun {
+			if resolved, err := defaultManager.Resolve(squad.ID); err == nil {
+				rec = newResolvedSquadRecord(defaultManager, resolved)
+			}
+		}
 		return renderStructured(w, format, importResult{
 			Source:      plan.source,
 			DryRun:      dryRun,

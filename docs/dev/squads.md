@@ -20,21 +20,24 @@ A squad is an autonomous agent team unit. It owns a domain, has member profiles,
 ### Managing Squads
 
 ```bash
-# List all squads
-aps squad list
+# List all squads (pass --include-subs to include inline <parent>/<sub-id> rows)
+aps squad list [--member <profile-id>] [--role <type>] [--include-subs]
 
-# Create a squad (optional scope and exit condition)
+# Create a squad (optional composition refs, scope, and exit condition)
 aps squad create <name> --type stream-aligned --domain <domain> \
-  [--description "..."] [--members profile1,profile2] [--golden-path-defined] \
+  [--description "..."] [--members profile1,profile2] \
+  [--ref <squad-or-path>[:include=p1,p2][:exclude=p3,p4]] [--golden-path-defined] \
   [--scope-op read,review] [--scope-tool git] \
   [--exit-criteria "..." --exit-target <squad> --exit-deadline YYYY-MM-DD]
 
 # Edit an existing squad in place
 aps squad edit <squad-id> [--name "..."] [--type ...] [--domain ...] \
-  [--description "..."] [--golden-path-defined] [--scope-op ...] [--exit-criteria ...]
+  [--description "..."] [--golden-path] \
+  [--add-ref <spec>] [--remove-ref <target>] [--clear-refs] \
+  [--scope-op ...] [--exit-criteria ...]
 
-# Show squad details
-aps squad show <squad-id>
+# Show squad or inline sub-squad details
+aps squad show <squad-id-or-path>
 
 # Delete a squad
 aps squad delete <squad-id>
@@ -46,12 +49,12 @@ aps squad check
 aps squad export <squad-id> [--out <path>] [--archive-format tar.gz|yaml]
 aps squad import <path> [--force] [--dry-run]
 
-# Run a prompt or command across squad members in parallel
-aps squad run <squad-id> --prompt "<prompt>" [--members a,b] [--out <dir>] \
+# Run a prompt or command across effective squad members in parallel
+aps squad run <squad-id-or-path> --prompt "<prompt>" [--members a,b] [--out <dir>] \
   [--concurrency <n>] [--dry-run] [-- <cmd> [args...]]
 
-# Native parallel LLM deliberation across squad members (no cross-seat anchoring)
-aps chat --squad <squad-id> --parallel --once "<prompt>"
+# Native parallel LLM deliberation across effective squad members (no cross-seat anchoring)
+aps chat --squad <squad-id-or-path> --parallel --once "<prompt>"
 ```
 
 ### Membership
@@ -112,10 +115,69 @@ updated_at: 2026-11-27T06:04:43.119964-05:00
 
 `--format json|yaml` on `show` prints one squad object (`id`, `name`, `type`,
 `domain`, `description`, `members`, `golden_path_defined`, `created_at`,
-`updated_at`; `members` is `[]` when empty; `scope`, `exit_condition`, and
-`contracts` appear when set).
-`list` prints an array of summary rows. `create`, `edit`, and `members add|remove`
-print the resulting squad object; `delete` prints `{"id": ..., "deleted": true}`.
+`updated_at`; `members` carries resolved effective profile IDs and is `[]` when
+empty; `direct_members`, `sub_squads`, `squad_refs`, `scope`, `exit_condition`,
+and `contracts` appear when set).
+`list` prints an array of summary rows using effective member counts. `create`,
+`edit`, and `members add|remove` print the resulting squad object; `delete`
+prints `{"id": ..., "deleted": true}`.
+
+## Composition: Sub-Squads and Squad References
+
+Squads can be composed from inline nested sub-squads (`sub_squads`) and
+references to independent squads (`squad_refs`):
+
+```yaml
+id: exec-squad
+name: Exec Squad
+type: stream-aligned
+domain: org
+members:
+  - ceo
+sub_squads:
+  - id: eng-pod
+    name: Eng Pod
+    type: stream-aligned
+    domain: engineering
+    members:
+      - lead
+      - dev1
+    scope:
+      operations: [read]
+squad_refs:
+  - squad: security-review
+    include: [sec-lead, auditor]
+    exclude: [auditor]
+```
+
+- **Canonical addressing**: top-level squads are addressed as `<id>` and inline
+  sub-squads at arbitrary depth as `<parent>/<sub-id>` (for example,
+  `exec-squad/eng-pod` or `exec-squad/eng-pod/runtime`). Commands such as
+  `aps squad show`, `aps squad run`, `aps chat --squad`, and
+  `aps profile list --squad` accept either form.
+- **Effective members**: resolved deterministically in order — direct `members`,
+  then each inline `sub_squads` entry recursively, then each `squad_refs` entry
+  with selectors applied — deduplicated preserving first-seen order.
+- **Selectors (`include` / `exclude`)**:
+  - `include` projects specific profiles from the referenced squad's effective
+    members in the listed order and fails closed if any listed profile is not an
+    effective member of the target squad.
+  - `exclude` drops listed profiles from the referenced squad (excluding an
+    absent profile is a no-op).
+  - CLI ref syntax: `<squad-id-or-path>[:include=p1,p2][:exclude=p3,p4]`
+    (repeatable via `--ref` on `create` and `--add-ref` on `edit`; remove with
+    `--remove-ref <target>` or `--clear-refs`).
+- **Scope containment**: an inline sub-squad's effective scope is the
+  least-privilege intersection (`IntersectScopes`) of all ancestor scopes and
+  its own `scope`.
+- **DAG & cycle safety**: diamond reference graphs succeed and deduplicate
+  members cleanly; reference cycles (such as `a -> a`, `a -> b -> a`, or
+  `a/sub -> a`) fail with a `CycleError` on resolution, creation/edit, and
+  `aps squad check`.
+- **Validation**: `aps squad check` resolves every squad and inline sub-squad
+  before running the 8-item topology checklist, failing non-zero on missing
+  targets, invalid `include` selectors, or cycles, and using effective members
+  for `stream-independent`.
 
 ## Contracts
 
@@ -259,8 +321,9 @@ A squad is **well-scoped** when `coordination_ratio < 0.5`. If most context is c
 
 | File | Purpose |
 |------|---------|
-| `internal/core/squad/types.go` | Core types: `Squad`, `SquadType` |
+| `internal/core/squad/types.go` | Core types: `Squad`, `SquadRef`, `SquadType` |
 | `internal/core/squad/manager.go` | CRUD and membership: `Create`, `Get`, `List`, `AddMember`, `GetSquadsForProfile` |
+| `internal/core/squad/resolve.go` | Canonical lookup, recursive composition resolution, selectors, cycle detection, scope intersection |
 | `internal/core/squad/contract.go` | Contract type and validation |
 | `internal/core/squad/router.go` | Domain-aware routing: `Router.Route()` |
 | `internal/core/squad/exit_condition.go` | `ExitCondition`, `IsComplete()`, `IsOverdue()` |
@@ -268,7 +331,8 @@ A squad is **well-scoped** when `coordination_ratio < 0.5`. If most context is c
 | `internal/core/squad/evolution.go` | `EvolutionMonitor`, signals, thresholds |
 | `internal/core/squad/checklist.go` | `ValidateTopology()` → `[]CheckResult` |
 | `internal/core/squad/context_load.go` | `ContextLoad`, `CoordinationRatio()`, `IsWellScoped()` |
-| `internal/core/squad/export.go` | Tarball bundle helpers (library only; no CLI verb) |
+| `internal/core/squad/export.go` | Tarball/YAML bundle export and import helpers |
 | `internal/cli/squad/cmd.go` | CLI entry points |
+| `internal/cli/squad/refs.go` | `--ref` / `--add-ref` / `--remove-ref` spec parser and edit helpers |
 | `internal/cli/squad/check.go` | `aps squad check` |
 | `internal/cli/squad/create.go` | `aps squad create` |

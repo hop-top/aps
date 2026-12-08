@@ -127,6 +127,9 @@ func reportMembership(w io.Writer, format, squadID, line string) error {
 		}
 		return nil
 	}
+	if resolved, err := defaultManager.Resolve(squadID); err == nil {
+		return renderStructured(w, format, newResolvedSquadRecord(defaultManager, resolved))
+	}
 	s, err := defaultManager.Get(squadID)
 	if err != nil {
 		return fmt.Errorf("read back squad: %w", err)

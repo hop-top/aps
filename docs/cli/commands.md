@@ -8499,6 +8499,10 @@ self-service golden path (stored as golden_path_defined in the
 manifest). aps squad check requires it on every platform squad, so
 pass it when creating one; it defaults to false.
 
+Optional --ref flags compose the squad from existing squads or
+inline sub-squads using <id-or-path>[:include=p1,p2][:exclude=p3,p4]
+syntax (repeatable); references are validated before writing.
+
 Optional --scope-op, --scope-tool, --scope-network, --scope-file,
 and --scope-secret flags record resource scope rules. Optional
 --exit-criteria, --exit-target, and --exit-deadline (RFC3339 or
@@ -8529,6 +8533,7 @@ aps squad create <name> [flags]
   -h, --help[=true|false]                  help for create
       --members strings                    Comma-separated profile IDs
   -n, --note string                        Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
+      --ref stringArray                    Reference another squad (<id-or-path>[:include=p1,p2][:exclude=p3,p4]); repeatable
       --scope-file strings                 Allowed file patterns (comma-separated or repeatable)
       --scope-network strings              Allowed networks (comma-separated or repeatable)
       --scope-op strings                   Allowed operations (comma-separated or repeatable)
@@ -8620,17 +8625,20 @@ Edit an existing squad
 
 ### Synopsis
 
-Update metadata, scope rules, or exit conditions on an existing
-squad in $APS_DATA_PATH/squads/<id>/manifest.yaml. Only fields whose
-flags are explicitly provided are modified; omitted fields, members,
-contracts, and created_at are preserved.
+Update metadata, references, scope rules, or exit conditions on an
+existing squad in $APS_DATA_PATH/squads/<id>/manifest.yaml. Only fields
+whose flags are explicitly provided are modified; omitted fields,
+members, sub-squads, contracts, and created_at are preserved.
 
 At least one editable field flag must be provided; calling edit with
-no field flags fails with exit code 2. Scope flags (--scope-op,
---scope-tool, --scope-network, --scope-file, --scope-secret) replace
-their corresponding list when provided. Exit-condition flags
-(--exit-criteria, --exit-target, --exit-deadline in RFC3339 or
-YYYY-MM-DD) require all three together when any is given.
+no field flags fails with exit code 2. Reference flags (--add-ref
+<id-or-path>[:include=p1,p2][:exclude=p3,p4], --remove-ref <target>,
+--clear-refs) update squad_refs and validate against cycles and missing
+targets before persisting. Scope flags (--scope-op, --scope-tool,
+--scope-network, --scope-file, --scope-secret) replace their
+corresponding list when provided. Exit-condition flags (--exit-criteria,
+--exit-target, --exit-deadline in RFC3339 or YYYY-MM-DD) require all
+three together when any is given.
 
 Local write to the squad store. Idempotent: re-running with the same
 flags produces the same squad record. --dry-run is opted out because
@@ -8646,6 +8654,8 @@ aps squad edit <id> [flags]
 ### Options
 
 ```
+      --add-ref stringArray        Add or update a squad reference (<id-or-path>[:include=p1,p2][:exclude=p3,p4]); repeatable
+      --clear-refs[=true|false]    Remove all squad references
       --description string         Squad description
       --domain string              Domain boundary
       --exit-criteria string       Exit condition criteria (requires --exit-target and --exit-deadline)
@@ -8655,6 +8665,7 @@ aps squad edit <id> [flags]
   -h, --help[=true|false]          help for edit
       --name string                Squad display name
   -n, --note string                Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
+      --remove-ref stringArray     Remove a squad reference by target ID or path; repeatable
       --scope-file strings         Allowed file patterns (comma-separated or repeatable)
       --scope-network strings      Allowed networks (comma-separated or repeatable)
       --scope-op strings           Allowed operations (comma-separated or repeatable)
@@ -8807,9 +8818,9 @@ List all squads
 
 List every squad in the local squad store. Each row reports
 the squad ID, name, team-topology type (stream-aligned, enabling,
-complicated-subsystem, platform), domain boundary, member count,
-and a truncated member-ID list (first three IDs plus "+N" when the
-squad has more).
+complicated-subsystem, platform), domain boundary, effective member
+count, and a truncated effective member-ID list (first three IDs plus
+"+N" when the squad has more).
 
 The output respects the global --format flag (table|json|yaml): json
 and yaml emit an array of rows (id, name, type, domain, member_count,
@@ -8817,8 +8828,9 @@ members), [] when nothing matches. Squads whose manifest cannot be
 read are skipped and named on stderr.
 
 Local filter flags: --member selects squads containing a given
-profile ID, and --role selects by team-topology type. Read-only:
-no state mutation. Idempotent.
+effective profile ID, --role selects by team-topology type, and
+--include-subs also includes inline sub-squads (<parent>/<sub-id>).
+Read-only: no state mutation. Idempotent.
 
 ```
 aps squad list [flags]
@@ -8827,9 +8839,10 @@ aps squad list [flags]
 ### Options
 
 ```
-  -h, --help[=true|false]   help for list
-      --member string       Filter to squads containing this profile ID
-      --role string         Filter by squad type (stream-aligned, enabling, complicated-subsystem, platform)
+  -h, --help[=true|false]           help for list
+      --include-subs[=true|false]   Include inline sub-squads (<parent>/<sub-id>) in the listing
+      --member string               Filter to squads containing this profile ID
+      --role string                 Filter by squad type (stream-aligned, enabling, complicated-subsystem, platform)
 ```
 
 ### Options inherited from parent commands
@@ -9073,24 +9086,26 @@ Show squad details
 
 ### Synopsis
 
-Print the full record for a single squad — ID, name,
-team-topology type, domain boundary, description, the complete
-member ID list (no truncation, unlike aps squad list), and the
-created/updated timestamps. The squad is looked up by ID in
-$APS_DATA_PATH/squads/<id>/manifest.yaml; an unknown ID is a
-"squad not found" error, and a manifest that cannot be read is an
-error naming the file.
+Print the full record for a single squad or inline sub-squad
+(<parent>/<sub-id>) — canonical ID, name, team-topology type, domain
+boundary, description, resolved effective member ID list (no
+truncation, unlike aps squad list), composition metadata when present,
+effective scope, and created/updated timestamps. Squads are stored in
+$APS_DATA_PATH/squads/<id>/manifest.yaml; an unknown ID or sub-squad
+path is a "squad not found" error, and a manifest that cannot be read
+is an error naming the file.
 
 The output respects the global --format flag: json and yaml emit
 the squad record alone, as one object (id, name, type, domain,
 description, members, golden_path_defined, created_at, updated_at;
-members is a list of profile IDs, [] when empty); any other format
-prints the text view.
+members is a list of resolved effective profile IDs, [] when empty,
+with direct_members, sub_squads, and squad_refs added when composed);
+any other format prints the text view.
 
 Read-only: no state mutation. Idempotent.
 
 ```
-aps squad show <id> [flags]
+aps squad show <id-or-path> [flags]
 ```
 
 ### Options

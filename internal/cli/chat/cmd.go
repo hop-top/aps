@@ -183,11 +183,11 @@ func resolveChatParticipants(profileID string, opts Options) ([]string, error) {
 	var squadMembers []string
 	squadID := strings.TrimSpace(opts.Squad)
 	if squadID != "" {
-		s, err := coresquad.NewDefaultManager().Get(squadID)
+		resolved, err := coresquad.NewDefaultManager().Resolve(squadID)
 		if err != nil {
 			return nil, fmt.Errorf("load squad %s: %w", squadID, err)
 		}
-		squadMembers = s.Members
+		squadMembers = resolved.EffectiveMembers
 	}
 	participantIDs, err := ResolveParticipants(profileID, squadMembers, opts.Invite)
 	if err != nil {

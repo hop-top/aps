@@ -50,6 +50,9 @@ func ValidateExportBundle(bundle *ExportBundle) error {
 	if err := bundle.Squad.Type.Validate(); err != nil {
 		return err
 	}
+	if err := bundle.Squad.ValidateComposition(); err != nil {
+		return err
+	}
 
 	seen := make(map[string]struct{}, len(bundle.Profiles))
 	for i, p := range bundle.Profiles {
@@ -77,18 +80,18 @@ func ValidateExportBundle(bundle *ExportBundle) error {
 // portable ExportBundle. Secret values live in per-profile secrets.env files
 // and are never included in exported bundles.
 func BuildExportBundle(mgr *Manager, squadID string) (*ExportBundle, error) {
-	s, err := mgr.Get(squadID)
+	resolved, err := mgr.Resolve(squadID)
 	if err != nil {
 		return nil, err
 	}
 
 	bundle := &ExportBundle{
-		Squad:      *s,
-		Profiles:   make([]*core.Profile, 0, len(s.Members)),
+		Squad:      resolved.Squad,
+		Profiles:   make([]*core.Profile, 0, len(resolved.EffectiveMembers)),
 		ExportedAt: time.Now().UTC(),
 	}
 
-	for _, profileID := range s.Members {
+	for _, profileID := range resolved.EffectiveMembers {
 		profile, err := core.LoadProfile(profileID)
 		if err != nil {
 			return nil, fmt.Errorf("load member profile %s: %w", profileID, err)

@@ -57,7 +57,21 @@ func runCheck(w, errw io.Writer, format string) error {
 		return fmt.Errorf("list squads: %w", err)
 	}
 
-	topology := coresquad.Topology{Squads: squads}
+	resolvedSquads := make([]coresquad.Squad, len(squads))
+	for i, s := range squads {
+		resolved, err := defaultManager.Resolve(s.ID)
+		if err != nil {
+			return fmt.Errorf("resolve squad %q: %w", s.ID, err)
+		}
+		if err := resolveInlineSubSquads(s.ID, s.SubSquads); err != nil {
+			return err
+		}
+		cp := s
+		cp.Members = resolved.EffectiveMembers
+		resolvedSquads[i] = cp
+	}
+
+	topology := coresquad.Topology{Squads: resolvedSquads}
 
 	var contracts []coresquad.Contract
 	var exitConditions []coresquad.ExitCondition
@@ -110,6 +124,19 @@ func runCheck(w, errw io.Writer, format string) error {
 
 	if passed < len(results) {
 		return fmt.Errorf("%d/%d checks failed", len(results)-passed, len(results))
+	}
+	return nil
+}
+
+func resolveInlineSubSquads(parentPath string, subs []coresquad.Squad) error {
+	for i := range subs {
+		subPath := parentPath + "/" + subs[i].ID
+		if _, err := defaultManager.Resolve(subPath); err != nil {
+			return fmt.Errorf("resolve squad %q: %w", subPath, err)
+		}
+		if err := resolveInlineSubSquads(subPath, subs[i].SubSquads); err != nil {
+			return err
+		}
 	}
 	return nil
 }
