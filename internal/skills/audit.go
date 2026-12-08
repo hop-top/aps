@@ -13,6 +13,14 @@ import (
 	"hop.top/aps/internal/logging"
 )
 
+// Audit event types recorded by AuditLogger.
+const (
+	AuditEventAllowed   = "skill_exec_allowed"
+	AuditEventDenied    = "skill_exec_denied"
+	AuditEventCompleted = "skill_exec_completed"
+	AuditEventFailed    = "skill_exec_failed"
+)
+
 // AuditEvent captures a skill execution security decision or outcome.
 type AuditEvent struct {
 	Timestamp      time.Time `json:"timestamp"`

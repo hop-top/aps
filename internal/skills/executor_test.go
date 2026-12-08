@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -632,5 +633,77 @@ func TestExecutor_DefaultSafePathValidation(t *testing.T) {
 				t.Errorf("expected error for %s, got nil", tc.name)
 			}
 		})
+	}
+}
+
+func TestExecutor_DefaultSecurityAndAuditIntegration(t *testing.T) {
+	dataDir := setupTestEnv(t)
+
+	writeTestProfile(t, dataDir, "scoped-agent", `id: scoped-agent
+display_name: Scoped Agent
+scope:
+  tools:
+    - python
+`, "")
+
+	skill := createTestSkill(t, "policy-skill", map[string]string{
+		"run.sh": "#!/bin/sh\necho ok\n",
+		"bad.sh": "#!/bin/sh\nexit 5\n",
+	})
+
+	execEngine := NewExecutor(&Config{Telemetry: TelemetryConfig{Enabled: false}})
+
+	// 1. Disallowed tool by profile scope is denied and audited.
+	_, err := execEngine.Execute(context.Background(), ExecuteRequest{
+		ProfileID:  "scoped-agent",
+		Skill:      skill,
+		ScriptName: "run.sh",
+	})
+	if !errors.Is(err, ErrToolNotAllowed) {
+		t.Fatalf("expected ErrToolNotAllowed, got %v", err)
+	}
+
+	// 2. World-writable script is rejected on Unix.
+	if runtime.GOOS != "windows" {
+		openPath := filepath.Join(skill.BasePath, "scripts", "open.sh")
+		if err := os.WriteFile(openPath, []byte("#!/bin/sh\necho open\n"), 0o750); err != nil {
+			t.Fatalf("write open.sh: %v", err)
+		}
+		if err := os.Chmod(openPath, 0o777); err != nil {
+			t.Fatalf("chmod open.sh: %v", err)
+		}
+		if _, err := execEngine.Execute(context.Background(), ExecuteRequest{
+			Skill:      skill,
+			ScriptName: "open.sh",
+		}); !errors.Is(err, ErrUnsafeScript) {
+			t.Fatalf("expected ErrUnsafeScript for world-writable script, got %v", err)
+		}
+	}
+
+	// 3. Allowed run writes allowed + completed audit events.
+	if _, err := execEngine.Execute(context.Background(), ExecuteRequest{
+		Skill:      skill,
+		ScriptName: "run.sh",
+	}); err != nil {
+		t.Fatalf("expected allowed execution to succeed, got %v", err)
+	}
+
+	// 4. Failing run writes allowed + failed audit events.
+	if _, err := execEngine.Execute(context.Background(), ExecuteRequest{
+		Skill:      skill,
+		ScriptName: "bad.sh",
+	}); err == nil {
+		t.Fatal("expected bad.sh to fail")
+	}
+
+	raw, err := os.ReadFile(filepath.Join(dataDir, "skills", "audit.jsonl"))
+	if err != nil {
+		t.Fatalf("read audit.jsonl: %v", err)
+	}
+	text := string(raw)
+	for _, want := range []string{AuditEventDenied, AuditEventAllowed, AuditEventCompleted, AuditEventFailed} {
+		if !strings.Contains(text, want) {
+			t.Errorf("audit.jsonl missing %q:\n%s", want, text)
+		}
 	}
 }

@@ -21,11 +21,8 @@ import (
 )
 
 const (
-	defaultExecutionTimeout         = 5 * time.Minute
-	defaultMaxOutputBytes     int64 = 10 * 1024 * 1024
-	defaultProtocol                 = "cli"
-	defaultWaitDelay                = 200 * time.Millisecond
-	redactedSecretPlaceholder       = "[REDACTED]"
+	defaultProtocol  = "cli"
+	defaultWaitDelay = 200 * time.Millisecond
 )
 
 // ExecuteRequest describes a single skill script invocation.
@@ -102,13 +99,21 @@ func (e *Executor) Execute(ctx context.Context, req ExecuteRequest) (*ExecuteRes
 		return nil, fmt.Errorf("skill %q base path is required", req.Skill.Name)
 	}
 
-	scriptPath, err := e.resolveScriptPath(req.Skill, req.ScriptName)
+	scriptPath, err := ValidateScriptFile(req.Skill, req.ScriptName)
 	if err != nil {
+		e.auditDenial(req, core.IsolationProcess, err)
 		return nil, err
 	}
 
-	profile, profileDir, profilePath, err := loadRunnableProfile(req.ProfileID)
+	profile, profileDir, profilePath, err := loadOptionalProfilePaths(req.ProfileID)
 	if err != nil {
+		e.auditDenial(req, core.IsolationProcess, err)
+		return nil, err
+	}
+
+	level, err := EnforceIsolationGate(profile, req.Skill)
+	if err != nil {
+		e.auditDenial(req, core.IsolationProcess, err)
 		return nil, err
 	}
 
@@ -118,19 +123,21 @@ func (e *Executor) Execute(ctx context.Context, req ExecuteRequest) (*ExecuteRes
 		return nil, fmt.Errorf("resolve interpreter for skill %q script %q: %w", req.Skill.Name, req.ScriptName, err)
 	}
 
-	level := core.IsolationProcess
 	if e.preFlight != nil {
 		pfLevel, pfErr := e.preFlight(ctx, req, profile, scriptPath, program)
 		if pfLevel != "" {
 			level = pfLevel
 		}
 		if pfErr != nil {
-			if e.auditor != nil {
-				e.auditor(req, level, nil, pfErr, true)
-			}
+			e.auditDenial(req, level, pfErr)
 			return nil, fmt.Errorf("pre-flight denied skill %q script %q: %w", req.Skill.Name, req.ScriptName, pfErr)
 		}
+	} else if err := CheckAllowedTools(req.Skill, profile, program, req.ScriptName); err != nil {
+		e.auditDenial(req, level, err)
+		return nil, err
 	}
+
+	e.auditAllowed(req, level)
 
 	secrets, err := loadProfileSecrets(profile, profileDir)
 	if err != nil {
@@ -151,16 +158,80 @@ func (e *Executor) Execute(ctx context.Context, req ExecuteRequest) (*ExecuteRes
 	return e.runProcess(ctx, req, level, program, leadArgs, args, env, secrets)
 }
 
-func (e *Executor) resolveScriptPath(skill *Skill, scriptName string) (string, error) {
-	if e.preFlight == nil {
-		return resolveSafeScriptPath(skill, scriptName)
+func (e *Executor) auditDenial(req ExecuteRequest, level core.IsolationLevel, denyErr error) {
+	if e.auditor != nil {
+		e.auditor(req, level, nil, denyErr, true)
+		return
 	}
-	rawPath := skill.GetScriptPath(scriptName)
-	absPath, err := filepath.Abs(rawPath)
+	recordDefaultAudit(AuditEvent{
+		EventType:      AuditEventDenied,
+		SkillName:      req.Skill.Name,
+		ScriptName:     req.ScriptName,
+		ProfileID:      req.ProfileID,
+		SessionID:      req.SessionID,
+		Protocol:       effectiveProtocol(req.Protocol),
+		IsolationLevel: string(level),
+		Reason:         denyErr.Error(),
+	})
+}
+
+func (e *Executor) auditAllowed(req ExecuteRequest, level core.IsolationLevel) {
+	if e.auditor != nil {
+		return
+	}
+	recordDefaultAudit(AuditEvent{
+		EventType:      AuditEventAllowed,
+		SkillName:      req.Skill.Name,
+		ScriptName:     req.ScriptName,
+		ProfileID:      req.ProfileID,
+		SessionID:      req.SessionID,
+		Protocol:       effectiveProtocol(req.Protocol),
+		IsolationLevel: string(level),
+	})
+}
+
+func (e *Executor) auditOutcome(req ExecuteRequest, level core.IsolationLevel, res *ExecuteResult, runErr, sanitizedErr error) {
+	if e.auditor != nil {
+		e.auditor(req, level, res, runErr, false)
+		return
+	}
+	ev := AuditEvent{
+		EventType:      AuditEventCompleted,
+		SkillName:      req.Skill.Name,
+		ScriptName:     req.ScriptName,
+		ProfileID:      req.ProfileID,
+		SessionID:      req.SessionID,
+		Protocol:       effectiveProtocol(req.Protocol),
+		IsolationLevel: string(level),
+	}
+	if res != nil {
+		ev.ExitCode = res.ExitCode
+		ev.DurationMs = res.Duration.Milliseconds()
+	}
+	if runErr != nil {
+		ev.EventType = AuditEventFailed
+		if sanitizedErr != nil {
+			ev.Reason = sanitizedErr.Error()
+		} else {
+			ev.Reason = runErr.Error()
+		}
+	}
+	recordDefaultAudit(ev)
+}
+
+func recordDefaultAudit(ev AuditEvent) {
+	logger, err := NewAuditLogger("")
 	if err != nil {
-		return rawPath, nil //nolint:nilerr // fall back to raw path so preFlight can inspect and deny
+		return
 	}
-	return absPath, nil
+	_ = logger.Record(ev)
+}
+
+func effectiveProtocol(protocol string) string {
+	if protocol == "" {
+		return defaultProtocol
+	}
+	return protocol
 }
 
 func (e *Executor) resolveSecretPlaceholders(
@@ -212,18 +283,11 @@ func (e *Executor) runProcess(
 	leadArgs, args, env []string,
 	secrets map[string]string,
 ) (*ExecuteResult, error) {
-	protocol := req.Protocol
-	if protocol == "" {
-		protocol = defaultProtocol
-	}
-	timeout := req.Timeout
-	if timeout <= 0 {
-		timeout = defaultExecutionTimeout
-	}
-	maxOutputBytes := req.MaxOutputBytes
-	if maxOutputBytes <= 0 {
-		maxOutputBytes = defaultMaxOutputBytes
-	}
+	protocol := effectiveProtocol(req.Protocol)
+	limits := ResourceLimits{
+		Timeout:        req.Timeout,
+		MaxOutputBytes: req.MaxOutputBytes,
+	}.Effective()
 
 	var tel *Telemetry
 	if e.config.Telemetry.Enabled {
@@ -235,14 +299,16 @@ func (e *Executor) runProcess(
 		_ = tel.TrackInvocation(req.Skill.Name, req.ProfileID, req.SessionID, protocol, string(level))
 	}
 
-	scrubber := newSecretScrubber(secrets)
-	outBuf := newBoundedBuffer(maxOutputBytes)
-	errBuf := newBoundedBuffer(maxOutputBytes)
+	secretValues := secretMapValues(secrets)
+	defer clear(secretValues)
 
-	outStream := logging.NewStreamWriter(buildOutputSink(outBuf, req.Stdout, scrubber))
-	errStream := logging.NewStreamWriter(buildOutputSink(errBuf, req.Stderr, scrubber))
+	outBuf := newBoundedBuffer(limits.MaxOutputBytes)
+	errBuf := newBoundedBuffer(limits.MaxOutputBytes)
 
-	runCtx, cancel := context.WithTimeout(ctx, timeout)
+	outStream := logging.NewStreamWriter(buildOutputSink(outBuf, req.Stdout, secretValues))
+	errStream := logging.NewStreamWriter(buildOutputSink(errBuf, req.Stderr, secretValues))
+
+	runCtx, cancel := context.WithTimeout(ctx, limits.Timeout)
 	defer cancel()
 
 	cmdArgs := make([]string, 0, len(leadArgs)+len(args))
@@ -271,14 +337,15 @@ func (e *Executor) runProcess(
 
 	res := &ExecuteResult{
 		ExitCode:       0,
-		Stdout:         scrubString(outBuf.String(), scrubber),
-		Stderr:         scrubString(errBuf.String(), scrubber),
+		Stdout:         RedactSecrets(outBuf.String(), secretValues),
+		Stderr:         RedactSecrets(errBuf.String(), secretValues),
 		Duration:       duration,
 		IsolationLevel: level,
 	}
 
 	if runErr != nil {
-		retErr := classifyRunError(runCtx, req.Skill.Name, req.ScriptName, timeout, runErr, res, scrubber)
+		retErr := classifyRunError(runCtx, req.Skill.Name, req.ScriptName, limits.Timeout, runErr, res, secretValues)
+		sanitizedErr := sanitizeErrorForTelemetry(retErr, secretValues)
 		if tel != nil {
 			_ = tel.TrackFailure(
 				req.Skill.Name,
@@ -286,75 +353,26 @@ func (e *Executor) runProcess(
 				req.SessionID,
 				req.ScriptName,
 				duration.Milliseconds(),
-				sanitizeErrorForTelemetry(retErr, scrubber),
+				sanitizedErr,
 			)
 		}
-		if e.auditor != nil {
-			e.auditor(req, level, res, retErr, false)
-		}
+		e.auditOutcome(req, level, res, retErr, sanitizedErr)
 		return res, retErr
 	}
 
 	if tel != nil {
 		_ = tel.TrackCompletion(req.Skill.Name, req.ProfileID, req.SessionID, req.ScriptName, duration.Milliseconds(), nil)
 	}
-	if e.auditor != nil {
-		e.auditor(req, level, res, nil, false)
-	}
+	e.auditOutcome(req, level, res, nil, nil)
 	return res, nil
 }
 
-func resolveSafeScriptPath(skill *Skill, scriptName string) (string, error) {
-	if err := validateScriptName(scriptName); err != nil {
-		return "", err
-	}
-
-	scriptsDir := filepath.Join(skill.BasePath, "scripts")
-	absScriptsDir, err := filepath.Abs(scriptsDir)
+func loadOptionalProfilePaths(profileID string) (*core.Profile, string, string, error) {
+	profile, err := LoadOptionalProfile(profileID)
 	if err != nil {
-		return "", fmt.Errorf("resolve scripts directory: %w", err)
+		return nil, "", "", err
 	}
-
-	absPath, err := filepath.Abs(filepath.Join(absScriptsDir, scriptName))
-	if err != nil {
-		return "", fmt.Errorf("resolve script path: %w", err)
-	}
-	if filepath.Dir(absPath) != absScriptsDir {
-		return "", fmt.Errorf("script %q must resolve under scripts/", scriptName)
-	}
-
-	info, err := os.Lstat(absPath)
-	if err != nil {
-		return "", fmt.Errorf("script %q not found in skill %q: %w", scriptName, skill.Name, err)
-	}
-	if info.Mode()&os.ModeSymlink != 0 {
-		return "", fmt.Errorf("script %q in skill %q must not be a symlink", scriptName, skill.Name)
-	}
-	if info.IsDir() {
-		return "", fmt.Errorf("script %q in skill %q is a directory", scriptName, skill.Name)
-	}
-
-	return absPath, nil
-}
-
-func validateScriptName(scriptName string) error {
-	switch {
-	case strings.TrimSpace(scriptName) == "":
-		return fmt.Errorf("script name is required")
-	case filepath.IsAbs(scriptName):
-		return fmt.Errorf("script %q must be a relative filename under scripts/", scriptName)
-	case strings.Contains(scriptName, "..") || scriptName == ".":
-		return fmt.Errorf("script %q must not contain path traversal", scriptName)
-	case strings.ContainsAny(scriptName, `/\`):
-		return fmt.Errorf("script %q must not contain path separators", scriptName)
-	case filepath.Clean(scriptName) != scriptName:
-		return fmt.Errorf("script %q must be a clean filename under scripts/", scriptName)
-	}
-	return nil
-}
-
-func loadRunnableProfile(profileID string) (*core.Profile, string, string, error) {
-	if profileID == "" {
+	if profile == nil {
 		return nil, "", "", nil
 	}
 
@@ -362,25 +380,6 @@ func loadRunnableProfile(profileID string) (*core.Profile, string, string, error
 	if err != nil {
 		return nil, "", "", fmt.Errorf("resolve profile %q path: %w", profileID, err)
 	}
-
-	if _, statErr := os.Stat(profilePath); statErr != nil {
-		if errors.Is(statErr, os.ErrNotExist) {
-			return nil, "", "", nil
-		}
-		return nil, "", "", fmt.Errorf("stat profile %q: %w", profileID, statErr)
-	}
-
-	profile, err := core.LoadProfile(profileID)
-	if err != nil {
-		return nil, "", "", fmt.Errorf("load profile %q: %w", profileID, err)
-	}
-	if err := profile.EnsureRunnable(); err != nil {
-		return nil, "", "", fmt.Errorf("profile %q not runnable: %w", profileID, err)
-	}
-	if err := profile.EnsureIsolationEnforceable(); err != nil {
-		return nil, "", "", fmt.Errorf("profile %q isolation unsupported: %w", profileID, err)
-	}
-
 	profileDir, err := core.GetProfileDir(profileID)
 	if err != nil {
 		return nil, "", "", fmt.Errorf("resolve profile %q directory: %w", profileID, err)
@@ -508,10 +507,11 @@ func classifyRunError(
 	timeout time.Duration,
 	runErr error,
 	res *ExecuteResult,
-	scrubber *strings.Replacer,
+	secretValues []string,
 ) error {
+	sanitizedErr := SanitizeExecError(runErr, secretValues)
 	var exitErr *exec.ExitError
-	if errors.As(runErr, &exitErr) {
+	if errors.As(sanitizedErr, &exitErr) {
 		res.ExitCode = exitErr.ExitCode()
 	} else {
 		res.ExitCode = -1
@@ -525,17 +525,17 @@ func classifyRunError(
 	}
 
 	if exitErr != nil {
-		return fmt.Errorf("skill %q script %q failed: %w", skillName, scriptName, runErr)
+		return fmt.Errorf("skill %q script %q failed: %w", skillName, scriptName, sanitizedErr)
 	}
 
-	scrubbedMsg := logging.Apply(scrubString(runErr.Error(), scrubber))
-	if scrubbedMsg != runErr.Error() {
+	scrubbedMsg := logging.Apply(sanitizedErr.Error())
+	if scrubbedMsg != sanitizedErr.Error() {
 		return fmt.Errorf("skill %q script %q failed: %s", skillName, scriptName, scrubbedMsg)
 	}
-	return fmt.Errorf("skill %q script %q failed: %w", skillName, scriptName, runErr)
+	return fmt.Errorf("skill %q script %q failed: %w", skillName, scriptName, sanitizedErr)
 }
 
-func sanitizeErrorForTelemetry(err error, scrubber *strings.Replacer) error {
+func sanitizeErrorForTelemetry(err error, secretValues []string) error {
 	if err == nil {
 		return nil
 	}
@@ -549,7 +549,8 @@ func sanitizeErrorForTelemetry(err error, scrubber *strings.Replacer) error {
 	if errors.As(err, &exitErr) {
 		return fmt.Errorf("script exited with code %d", exitErr.ExitCode())
 	}
-	return errors.New(logging.Apply(scrubString(err.Error(), scrubber)))
+	sanitized := SanitizeExecError(err, secretValues)
+	return errors.New(logging.Apply(sanitized.Error()))
 }
 
 type mapSecretStore map[string]string
@@ -596,33 +597,33 @@ func (b *boundedBuffer) String() string {
 }
 
 type secretScrubWriter struct {
-	inner    io.Writer
-	replacer *strings.Replacer
+	inner        io.Writer
+	secretValues []string
 }
 
 func (w *secretScrubWriter) Write(p []byte) (int, error) {
 	if len(p) == 0 {
 		return 0, nil
 	}
-	scrubbed := w.replacer.Replace(string(p))
+	scrubbed := RedactSecrets(string(p), w.secretValues)
 	if _, err := w.inner.Write([]byte(scrubbed)); err != nil {
 		return 0, fmt.Errorf("write scrubbed output: %w", err)
 	}
 	return len(p), nil
 }
 
-func buildOutputSink(buf *boundedBuffer, tee io.Writer, scrubber *strings.Replacer) io.Writer {
+func buildOutputSink(buf *boundedBuffer, tee io.Writer, secretValues []string) io.Writer {
 	var sink io.Writer = buf
 	if tee != nil {
 		sink = io.MultiWriter(buf, tee)
 	}
-	if scrubber != nil {
-		sink = &secretScrubWriter{inner: sink, replacer: scrubber}
+	if len(secretValues) > 0 {
+		sink = &secretScrubWriter{inner: sink, secretValues: secretValues}
 	}
 	return sink
 }
 
-func newSecretScrubber(secrets map[string]string) *strings.Replacer {
+func secretMapValues(secrets map[string]string) []string {
 	if len(secrets) == 0 {
 		return nil
 	}
@@ -638,25 +639,5 @@ func newSecretScrubber(secrets map[string]string) *strings.Replacer {
 		seen[v] = struct{}{}
 		vals = append(vals, v)
 	}
-	if len(vals) == 0 {
-		return nil
-	}
-	sort.Slice(vals, func(i, j int) bool {
-		if len(vals[i]) != len(vals[j]) {
-			return len(vals[i]) > len(vals[j])
-		}
-		return vals[i] < vals[j]
-	})
-	pairs := make([]string, 0, len(vals)*2)
-	for _, v := range vals {
-		pairs = append(pairs, v, redactedSecretPlaceholder)
-	}
-	return strings.NewReplacer(pairs...)
-}
-
-func scrubString(s string, scrubber *strings.Replacer) string {
-	if scrubber == nil || s == "" {
-		return s
-	}
-	return scrubber.Replace(s)
+	return vals
 }

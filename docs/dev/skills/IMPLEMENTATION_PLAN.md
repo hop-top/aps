@@ -233,71 +233,74 @@ curl -X POST http://localhost:8080/v1/skills/pdf-processing/invoke \
 
 ---
 
-### Phase 5: Execution Engine 🚧 (Days 13-15)
+### Phase 5: Execution Engine ✅ (Days 13-15)
 
-**Status:** Planned
+**Status:** Complete
 
 **Components:**
-- `internal/skills/executor.go` - Skill script execution
+- ✅ `internal/skills/executor.go` - Skill script execution engine (`Executor`, `ExecuteRequest`, `ExecuteResult`, `PreFlightFunc`, `AuditFunc`)
+- ✅ `internal/cli/skill/skill.go` - CLI `aps skill run` wired through `skills.Executor`
 
 **Key Features:**
-- Respect profile isolation level (process/platform/container)
-- Environment variable injection
-- Secret replacement integration
-- Telemetry tracking
-- Output capture (stdout/stderr)
+- Enforces profile runnability (`EnsureRunnable`) and fail-closed isolation gate (`EnsureIsolationEnforceable`)
+- Profile environment hygiene (`envhygiene.Base`) and variable injection
+- Profile secret loading, `${SECRET:KEY}` placeholder replacement, and output/error redaction
+- Bounded output capture and execution timeout via `ResourceLimits.Effective()`
+- Telemetry tracking with effective isolation level and audit logging
 
 **Example:**
 ```go
-executor := skills.NewExecutor(profile, config)
-result, err := executor.Execute(ctx, skill, "extract.py", map[string]interface{}{
-    "file": "document.pdf",
-    "api_key": "${SECRET:API_KEY}",
+executor := skills.NewExecutor(cfg)
+result, err := executor.Execute(ctx, skills.ExecuteRequest{
+    ProfileID:  profileID,
+    Protocol:   "cli",
+    Skill:      skill,
+    ScriptName: "extract.py",
+    Params: map[string]interface{}{
+        "file":    "document.pdf",
+        "api_key": "${SECRET:API_KEY}",
+    },
 })
 ```
 
 **Isolation Mapping:**
-- **Process:** Execute script directly with env vars
-- **Platform:** Execute via SSH in sandbox user
-- **Container:** Execute inside Docker container
+- **Process:** Enforced today — executes script directly with profile env hygiene, secret injection, placeholder replacement, bounded output capture, and output/error redaction
+- **Platform:** Fail-closed — refused before spawn by `EnforceIsolationGate` / `EnsureIsolationEnforceable` until platform sandboxing is implemented
+- **Container:** Fail-closed — refused before spawn by `EnforceIsolationGate` / `EnsureIsolationEnforceable` until container sandboxing is implemented
 
 ---
 
-### Phase 6: Security & Sandboxing 🚧 (Days 16-18)
+### Phase 6: Security & Sandboxing ✅ (Days 16-18)
 
-**Status:** Planned
+**Status:** Complete (process isolation with fail-closed gate for platform/container)
 
-#### Security Considerations
+#### Implemented Security Controls
 
 1. **Script Execution:**
-   - Validate script exists in skill directory
-   - Check file permissions (no SUID/SGID)
-   - Enforce skill isolation level requirements
+   - Validate script name and path stays under `scripts/` (`ValidateScriptName`, `ValidateScriptFile`)
+   - Reject directories, symlinks, SUID/SGID files, and world-writable files on Unix
+   - Fail-closed isolation gate (`EnforceIsolationGate`) refusing `type: human` profiles and unimplemented `platform`/`container` isolation levels on both profiles and skills
 
 2. **Allowed Tools:**
-   - Parse `allowed-tools` from SKILL.md frontmatter
-   - Whitelist tool invocations
-   - Block unapproved system calls
+   - Parse `allowed-tools` from `SKILL.md` frontmatter (`ParseAllowedTools`)
+   - Enforce intersection of skill `allowed-tools` and profile `scope.tools` against resolved interpreter and script name (`CheckAllowedTools`)
 
 3. **Secret Handling:**
-   - Never log secret values
-   - Redact secrets in error messages
-   - Clear secrets from memory after use
+   - Redact loaded secret values from stdout, stderr, and error messages (`RedactSecrets`, `SanitizeExecError`)
+   - Clear loaded secret maps and slices from memory after execution
+   - Redact structured telemetry and audit JSONL logs via `logging.NewJSONLWriter`
 
 4. **Resource Limits:**
-   - CPU/memory limits (via cgroups for container isolation)
-   - Execution timeout
-   - Disk quota
+   - Execution timeout (`DefaultExecutionTimeout`) and bounded output capture (`DefaultMaxOutputBytes`) via `ResourceLimits.Effective()`
 
 5. **Audit Logging:**
-   - Log all skill invocations
-   - Track which profile invoked which skill
-   - Record success/failure with timestamps
+   - Append redacted JSONL audit records (`skill_exec_allowed`, `skill_exec_denied`, `skill_exec_completed`, `skill_exec_failed`) to `<dataDir>/skills/audit.jsonl` with `0700` directory and `0600` file permissions
 
 **Implementation:**
-- `internal/skills/security.go`
-- Integration with existing isolation system
-- Audit log format (JSONL)
+- ✅ `internal/skills/security.go` - Script safety validation, optional profile loading, fail-closed isolation gate, allowed-tools enforcement, secret redaction, error sanitization, resource limits
+- ✅ `internal/skills/audit.go` - Redacted JSONL audit logger (`AuditLogger`, `AuditEvent`)
+- ✅ `internal/cli/skill/skill.go` - `aps skill run` wired through `skills.Executor`
+- ✅ `internal/acp/skills.go` - ACP `skill/invoke` wired through profile loading, script validation, fail-closed isolation gate, interpreter resolution, allowed-tools check, and audit logging
 
 ---
 
@@ -427,9 +430,9 @@ aps action migrate my-action --profile myagent
 - ✅ Telemetry (event logging)
 
 ### Sprint 2 (Weeks 3-4)
-- 🚧 Protocol integration (Agent Protocol, A2A, ACP)
-- 🚧 Execution engine
-- 🚧 Security & sandboxing
+- 🚧 Protocol integration (Agent Protocol, A2A, ACP — `skill/invoke` security-gated)
+- ✅ Execution engine
+- ✅ Security & sandboxing (fail-closed isolation gate, script safety, allowed-tools, audit log)
 - 🚧 Action migration tool
 - 🚧 Documentation & examples
 
