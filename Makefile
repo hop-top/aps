@@ -71,6 +71,7 @@ test-scripts: ## Test script logic (link-check retry, site checks, messenger set
 	@bash scripts/test-setup-telegram.sh
 	@bash scripts/test-12fcc-scenarios-tracked.sh
 	@bash scripts/test-12fcc-grade.sh
+	@bash scripts/test-12fcc-scan-cassettes.sh
 
 # Generated doc regions (cog markers). Marker files are discovered
 # dynamically, so both targets are a green no-op until the first

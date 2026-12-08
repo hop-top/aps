@@ -52,9 +52,11 @@ specific root would churn the committed captures on every re-record.
 Isolation is a claim, so it is checked rather than trusted.
 `scripts/12fcc-scan-cassettes.sh` greps the bytes that are actually
 about to be committed for credential-shaped values, `secrets.env`
-contents, and the recorder's home directory and username. It runs in
-CI on every change (the `cassette-secrets` job) and fails the build on
-any finding. Run it after every re-record:
+contents, and the recorder's home directory and username. The username
+is matched only inside a home path or as the value of a user-like
+field, so a name that is also an ordinary word (hosted CI runs as
+`runner`) does not flag prose. It runs in CI on every change (the
+`cassette-secrets` job) and fails the build on any finding. Run it after every re-record:
 
 ```sh
 make 12fcc-scan

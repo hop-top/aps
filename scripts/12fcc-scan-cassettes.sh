@@ -16,10 +16,13 @@
 # Exit codes:
 #   0  clean
 #   1  findings (printed with file and line)
+# Env:
+#   APS_12FCC_CONF: conformance dir holding cassettes/. Defaults to
+#     e2e/conformance in this repo; tests point it at a temp copy.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-CASSETTES="$REPO_ROOT/e2e/conformance/cassettes"
+CASSETTES="${APS_12FCC_CONF:-$REPO_ROOT/e2e/conformance}/cassettes"
 
 if [ ! -d "$CASSETTES" ]; then
   echo "no cassettes at $CASSETTES; run scripts/12fcc-record.sh first" >&2
@@ -51,17 +54,20 @@ if [ -n "$real_home" ] && [ "$real_home" != "/" ]; then
   done < <(grep -rnaF "$real_home" "$CASSETTES" 2>/dev/null || true)
 fi
 
-# Username match is word-bounded and skips very short names. A bare
-# substring search makes short or common usernames ("root", "ci")
-# match unrelated text — "root" hits the `--root` flag in the recorded
-# toolspec — which would fail the build on a finding that is not a
-# leak. Word boundaries keep a real `/home/<user>/` or `user=<user>`
-# occurrence detected while ignoring those substrings.
+# Username match is positional, not lexical. A username is often an
+# ordinary word: hosted CI runs as "runner", and the recorded toolspec
+# says "the profile's configured runner". Matching the bare word fails
+# the build on prose. A leak puts the name in one of two places, and
+# only those are flagged: a home path (/home/<user>, /Users/<user>) or
+# the value of a user-like field (USER=, "username":, owner:).
 real_user="${USER:-${LOGNAME:-}}"
 if [ -n "$real_user" ] && [ "${#real_user}" -ge 4 ] && [ "$real_user" != "root" ]; then
+  end='([^A-Za-z0-9_-]|$)'
+  in_home="/(home|Users)/${real_user}${end}"
+  in_field="(^|[^A-Za-z0-9_])(USER|user|USERNAME|username|LOGNAME|logname|owner)[\"']?[=:][[:space:]]*[\"']?${real_user}${end}"
   while IFS= read -r hit; do
     report "recorder username: $hit"
-  done < <(grep -rnaE "(^|[^A-Za-z0-9_-])${real_user}([^A-Za-z0-9_-]|$)" "$CASSETTES" 2>/dev/null || true)
+  done < <(grep -rnaE "(${in_home}|${in_field})" "$CASSETTES" 2>/dev/null || true)
 fi
 
 # Anything that looks like a decrypted secrets.env body.
