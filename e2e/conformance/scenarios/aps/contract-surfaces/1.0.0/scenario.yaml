@@ -1,0 +1,82 @@
+schema_version: "1"
+scenario_id: contract-surfaces
+description: >-
+  Declared contracts hold: the tool specification names the command
+  tree and pins its schema version, the capability roster is
+  machine-readable, and the config precedence chain reports each
+  candidate file with its scope and existence.
+binary: aps
+factor_coverage: [1, 5, 8, 11]
+tier: 3
+story_ref:
+  story_id: aps.conformance.contract-surfaces
+  story_path: stories/contract-surfaces.yaml
+  content_hash: "sha256:98b9446ee7edd122dc9094c8ba1f1c974d1ab9957534487be313f7ffa77309eb"
+steps:
+  - id: toolspec_probe
+    invoke: ["aps", "toolspec", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+  - id: capability_roster
+    invoke: ["aps", "capability", "list", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+  - id: config_chain
+    invoke: ["aps", "config", "paths", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+assertions:
+  - id: toolspec-is-json
+    kind: stream_discipline_pass
+    on: toolspec_probe
+    factor: 1
+  - id: toolspec-names-the-tool
+    kind: output_field_equals
+    on: toolspec_probe
+    factor: 1
+    path: "name"
+    value: "aps"
+  # Factor 12 depends on the surface carrying a version an agent can
+  # pin against; assert it is present and stable.
+  - id: toolspec-pins-schema-version
+    kind: output_field_equals
+    on: toolspec_probe
+    factor: 5
+    path: "schema_version"
+    value: "1.0.0"
+  - id: toolspec-declares-commands
+    kind: output_field_present
+    on: toolspec_probe
+    factor: 1
+    path: "commands.0.name"
+  - id: toolspec-declares-error-patterns
+    kind: output_field_present
+    on: toolspec_probe
+    factor: 5
+    path: "error_patterns.0.pattern"
+  - id: toolspec-exits-zero
+    kind: exit_code_equals
+    on: toolspec_probe
+    factor: 11
+    value: 0
+  - id: capability-roster-is-json
+    kind: stream_discipline_pass
+    on: capability_roster
+    factor: 1
+  - id: capability-declares-source
+    kind: output_field_present
+    on: capability_roster
+    factor: 1
+    path: "0.source"
+  # Config discovery is implicit state; the chain makes it inspectable.
+  - id: config-chain-is-json
+    kind: stream_discipline_pass
+    on: config_chain
+    factor: 8
+  - id: config-chain-reports-existence
+    kind: output_field_present
+    on: config_chain
+    factor: 8
+    path: "0.exists"
+  - id: config-chain-exits-zero
+    kind: exit_code_equals
+    on: config_chain
+    factor: 11
+    value: 0

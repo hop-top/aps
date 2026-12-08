@@ -1,0 +1,76 @@
+schema_version: "1"
+scenario_id: profile-lifecycle
+description: >-
+  Provisioning is safe to retry: the first creation succeeds, the
+  reissued creation is refused as a conflict distinct from a generic
+  failure, and the listing afterwards carries exactly one entry — the
+  rejected duplicate changed nothing.
+binary: aps
+factor_coverage: [3, 7, 11]
+tier: 3
+story_ref:
+  story_id: aps.conformance.profile-lifecycle
+  story_path: stories/profile-lifecycle.yaml
+  content_hash: "sha256:87ae03e8ca814c05c48be4a190d32bb2a023c458068af71fdc821e98458e236f"
+steps:
+  - id: create_profile
+    invoke: ["aps", "profile", "create", "demo"]
+    capture: [exit_code, stdout, stderr]
+  - id: create_duplicate
+    invoke: ["aps", "profile", "create", "demo", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+  - id: list_converged
+    invoke: ["aps", "profile", "list", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+  - id: show_structured
+    invoke: ["aps", "profile", "show", "demo", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+assertions:
+  - id: first-create-clean
+    kind: exit_code_equals
+    on: create_profile
+    factor: 11
+    value: 0
+  - id: duplicate-is-conflict-class
+    kind: exit_code_class
+    on: create_duplicate
+    factor: 11
+    classes: [CONFLICT]
+  - id: duplicate-echoes-input
+    kind: stderr_contains
+    on: create_duplicate
+    factor: 7
+    value: "demo"
+  # gjson "#" on a bare array yields its length; equals-1 pins "the
+  # rejected duplicate left exactly one profile".
+  - id: converged-single-entry
+    kind: output_field_equals
+    on: list_converged
+    factor: 7
+    path: "#"
+    value: 1
+  - id: converged-entry-id
+    kind: output_field_equals
+    on: list_converged
+    factor: 7
+    path: "0.id"
+    value: "demo"
+  - id: listing-is-json
+    kind: stream_discipline_pass
+    on: list_converged
+    factor: 3
+  - id: show-is-json
+    kind: stream_discipline_pass
+    on: show_structured
+    factor: 3
+  - id: show-carries-id
+    kind: output_field_equals
+    on: show_structured
+    factor: 3
+    path: "id"
+    value: "demo"
+  - id: show-exits-zero
+    kind: exit_code_equals
+    on: show_structured
+    factor: 11
+    value: 0

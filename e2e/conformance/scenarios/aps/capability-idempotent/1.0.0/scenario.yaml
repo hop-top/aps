@@ -1,0 +1,56 @@
+schema_version: "1"
+scenario_id: capability-idempotent
+description: >-
+  Reissued attachment converges: adding the same capability twice exits
+  clean both times and leaves the profile carrying it exactly once, so
+  a blind retry after an ambiguous failure is safe.
+binary: aps
+factor_coverage: [7, 11]
+tier: 3
+story_ref:
+  story_id: aps.conformance.capability-idempotent
+  story_path: stories/capability-idempotent.yaml
+  content_hash: "sha256:0b740fe72b6c74a0cb95fa9e17a5d9de0d7a957deeec32e2a657a1c9add0d0bf"
+steps:
+  - id: create_profile
+    invoke: ["aps", "profile", "create", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: attach_first
+    invoke: ["aps", "profile", "capability", "add", "worker", "a2a"]
+    capture: [exit_code, stdout, stderr]
+  - id: attach_again
+    invoke: ["aps", "profile", "capability", "add", "worker", "a2a"]
+    capture: [exit_code, stdout, stderr]
+  - id: read_back
+    invoke: ["aps", "profile", "show", "worker", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+assertions:
+  - id: first-attach-clean
+    kind: exit_code_equals
+    on: attach_first
+    factor: 7
+    value: 0
+  - id: reattach-clean
+    kind: exit_code_equals
+    on: attach_again
+    factor: 7
+    value: 0
+  # gjson "#" on the capabilities array yields its length; equals-1
+  # pins "the reissued attachment did not duplicate the entry".
+  - id: capability-recorded-once
+    kind: output_field_equals
+    on: read_back
+    factor: 7
+    path: "capabilities.#"
+    value: 1
+  - id: capability-is-the-one-attached
+    kind: output_field_equals
+    on: read_back
+    factor: 7
+    path: "capabilities.0"
+    value: "a2a"
+  - id: read-back-exits-zero
+    kind: exit_code_equals
+    on: read_back
+    factor: 11
+    value: 0
