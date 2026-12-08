@@ -1513,6 +1513,11 @@
           "description": "Attach to an existing chat session"
         },
         {
+          "name": "--effort",
+          "type": "string",
+          "description": "Override the reasoning effort (minimal|low|medium|high|xhigh)"
+        },
+        {
           "name": "--invite",
           "type": "stringSlice",
           "description": "Invite additional profile IDs (comma-separated or repeatable)"
@@ -1521,6 +1526,11 @@
           "name": "--max-auto-turns",
           "type": "int",
           "description": "Maximum autonomous turns before returning control to the human"
+        },
+        {
+          "name": "--max-tokens",
+          "type": "int",
+          "description": "Override the maximum response tokens"
         },
         {
           "name": "--model",
@@ -1536,6 +1546,26 @@
           "name": "--once",
           "type": "string",
           "description": "Send one prompt, print the assistant response, and exit"
+        },
+        {
+          "name": "--parallel",
+          "type": "bool",
+          "description": "Run --once concurrently across each participant in isolated sessions"
+        },
+        {
+          "name": "--squad",
+          "type": "string",
+          "description": "Load member profile IDs from a squad"
+        },
+        {
+          "name": "--temperature",
+          "type": "float64",
+          "description": "Override the sampling temperature (0-2)"
+        },
+        {
+          "name": "--verbosity",
+          "type": "string",
+          "description": "Override the response verbosity (low|medium|high)"
         }
       ],
       "safety": {
@@ -2219,7 +2249,7 @@
               "name": "--yes",
               "short": "-y",
               "type": "bool",
-              "description": "Skip interactive confirmation"
+              "description": "Skip the yes/no question asked on a terminal (--confirm-token is still required)"
             }
           ],
           "safety": {
@@ -2387,6 +2417,33 @@
           }
         },
         {
+          "name": "secret",
+          "children": [
+            {
+              "name": "delete",
+              "safety": {
+                "level": "dangerous",
+                "requires_confirmation": true
+              }
+            },
+            {
+              "name": "list",
+              "safety": {
+                "level": "safe"
+              }
+            },
+            {
+              "name": "set",
+              "safety": {
+                "level": "safe"
+              }
+            }
+          ],
+          "safety": {
+            "level": "safe"
+          }
+        },
+        {
           "name": "share",
           "flags": [
             {
@@ -2478,6 +2535,16 @@
           "name": "--idempotency-key",
           "type": "string",
           "description": "Idempotency key for replay. Same key + same tool replays the recorded output."
+        },
+        {
+          "name": "--print-env",
+          "type": "bool",
+          "description": "Print the variable names (no values) the child would receive, then exit without running it"
+        },
+        {
+          "name": "--prompt",
+          "type": "string",
+          "description": "Send a prompt to the profile's configured runner instead of '-- \u003ccommand\u003e'"
         }
       ],
       "safety": {
@@ -2526,7 +2593,7 @@
             {
               "name": "--allowed-chat",
               "type": "stringArray",
-              "description": "Allowed Telegram chat ID, repeatable"
+              "description": "Allowed chat ID, repeatable"
             },
             {
               "name": "--allowed-guild",
@@ -2539,14 +2606,29 @@
               "description": "Allowed phone number, repeatable"
             },
             {
+              "name": "--allowed-sender",
+              "type": "stringArray",
+              "description": "Allowed email sender: exact address or *@domain glob (case-insensitive), repeatable"
+            },
+            {
+              "name": "--auth-scheme",
+              "type": "string",
+              "description": "Generic webhook auth scheme: bearer, token, hmac-sha256, ed25519, slack-signing-secret (bearer/token read --auth-token-env; hmac-sha256/ed25519 read --signature-secret-env)"
+            },
+            {
+              "name": "--auth-token-env",
+              "type": "string",
+              "description": "Environment variable holding the generic webhook bearer/token secret"
+            },
+            {
               "name": "--bot-user-id",
               "type": "string",
               "description": "Slack bot user ID used for mention-only routing"
             },
             {
-              "name": "--dedup-ttl",
+              "name": "--contacts",
               "type": "string",
-              "description": "Slack Events API duplicate event retention duration"
+              "description": "Contacts snapshot YAML consulted by --route-table (org:/contact: selectors)"
             },
             {
               "name": "--default-action",
@@ -2561,12 +2643,17 @@
             {
               "name": "--env",
               "type": "stringArray",
-              "description": "Environment binding KEY=VALUE, repeatable"
+              "description": "Environment binding KEY=VALUE, repeatable; VALUE may be a literal or secret:NAME to resolve NAME from the profile secret store, then the environment"
             },
             {
               "name": "--events",
               "type": "string",
               "description": "Comma-separated ticket events to receive"
+            },
+            {
+              "name": "--force",
+              "type": "bool",
+              "description": "Overwrite an existing service with the same ID"
             },
             {
               "name": "--from",
@@ -2577,6 +2664,11 @@
               "name": "--group",
               "type": "string",
               "description": "GitLab group path or ID"
+            },
+            {
+              "name": "--history-turns",
+              "type": "int",
+              "description": "Prior conversation turns attached to each routed action run (0 = default 20)"
             },
             {
               "name": "--jql",
@@ -2597,6 +2689,11 @@
               "name": "--linear-workspace",
               "type": "string",
               "description": "Linear workspace key or ID"
+            },
+            {
+              "name": "--option",
+              "type": "stringArray",
+              "description": "Raw service option KEY=VALUE, repeatable; escape hatch for options without a flag (named flags win on the same key)"
             },
             {
               "name": "--phone-number-id",
@@ -2629,9 +2726,19 @@
               "description": "Require Slack channel messages to mention the bot"
             },
             {
+              "name": "--route-table",
+              "type": "string",
+              "description": "Sender route table YAML for message services (replaces --default-action; relative paths resolve against the services directory)"
+            },
+            {
+              "name": "--signature-secret-env",
+              "type": "string",
+              "description": "Environment variable holding the generic webhook HMAC secret or Ed25519 public key"
+            },
+            {
               "name": "--signing-secret-env",
               "type": "string",
-              "description": "Message provider signing secret environment variable"
+              "description": "WhatsApp provider signing secret environment variable (provider-native signature; for generic webhook auth use --signature-secret-env)"
             },
             {
               "name": "--site",
@@ -2659,6 +2766,11 @@
               "description": "Service type or adapter alias"
             },
             {
+              "name": "--uma-adapter",
+              "type": "string",
+              "description": "uma service adapter: discord.chat, google.mail, http.mail, imap.mail, meta.whatsapp, microsoft.mail, microsoft.teams, relay.messages, slack.chat, smtp.mail, telegram.messages, twilio.sms, twilio.whatsapp"
+            },
+            {
               "name": "--verify-token",
               "type": "string",
               "description": "WhatsApp Cloud webhook verification token"
@@ -2669,19 +2781,61 @@
               "description": "Environment variable holding WhatsApp Cloud verification token"
             },
             {
-              "name": "--webhook-secret-token",
-              "type": "string",
-              "description": "Telegram webhook secret token"
-            },
-            {
-              "name": "--webhook-secret-token-env",
-              "type": "string",
-              "description": "Environment variable holding Telegram webhook secret token"
-            },
-            {
               "name": "--webhook-url",
               "type": "string",
               "description": "Public provider webhook URL used for signature validation"
+            }
+          ],
+          "safety": {
+            "level": "safe"
+          }
+        },
+        {
+          "name": "conversation",
+          "aliases": [
+            "conversations"
+          ],
+          "children": [
+            {
+              "name": "list",
+              "flags": [
+                {
+                  "name": "--limit",
+                  "type": "int",
+                  "description": "Maximum conversations to list (0 = all)"
+                },
+                {
+                  "name": "--platform",
+                  "type": "string",
+                  "description": "Only conversations on this platform (sms, whatsapp, telegram, slack, discord)"
+                },
+                {
+                  "name": "--service",
+                  "type": "string",
+                  "description": "Only conversations recorded by this service ID"
+                }
+              ],
+              "safety": {
+                "level": "safe"
+              }
+            },
+            {
+              "name": "show",
+              "flags": [
+                {
+                  "name": "--limit",
+                  "type": "int",
+                  "description": "Maximum turns to show, newest kept"
+                },
+                {
+                  "name": "--session",
+                  "type": "string",
+                  "description": "Only turns in this session (thread) key"
+                }
+              ],
+              "safety": {
+                "level": "safe"
+              }
             }
           ],
           "safety": {
@@ -3038,6 +3192,26 @@
               "description": "Domain boundary"
             },
             {
+              "name": "--exit-criteria",
+              "type": "string",
+              "description": "Exit condition criteria (requires --exit-target and --exit-deadline)"
+            },
+            {
+              "name": "--exit-deadline",
+              "type": "string",
+              "description": "Exit condition deadline in RFC3339 or YYYY-MM-DD (requires --exit-criteria and --exit-target)"
+            },
+            {
+              "name": "--exit-target",
+              "type": "string",
+              "description": "Exit condition target squad (requires --exit-criteria and --exit-deadline)"
+            },
+            {
+              "name": "--golden-path-defined",
+              "type": "bool",
+              "description": "Mark the squad's self-service golden path as defined (required by 'aps squad check' for platform squads)"
+            },
+            {
               "name": "--members",
               "type": "stringSlice",
               "description": "Comma-separated profile IDs"
@@ -3047,6 +3221,36 @@
               "short": "-n",
               "type": "string",
               "description": "Audit note (recorded against the bus event payload and exposed to policy engine via context.note)"
+            },
+            {
+              "name": "--ref",
+              "type": "stringArray",
+              "description": "Reference another squad (\u003cid-or-path\u003e[:include=p1,p2][:exclude=p3,p4]); repeatable"
+            },
+            {
+              "name": "--scope-file",
+              "type": "stringSlice",
+              "description": "Allowed file patterns (comma-separated or repeatable)"
+            },
+            {
+              "name": "--scope-network",
+              "type": "stringSlice",
+              "description": "Allowed networks (comma-separated or repeatable)"
+            },
+            {
+              "name": "--scope-op",
+              "type": "stringSlice",
+              "description": "Allowed operations (comma-separated or repeatable)"
+            },
+            {
+              "name": "--scope-secret",
+              "type": "stringSlice",
+              "description": "Allowed secret names (comma-separated or repeatable)"
+            },
+            {
+              "name": "--scope-tool",
+              "type": "stringSlice",
+              "description": "Allowed tools (comma-separated or repeatable)"
             },
             {
               "name": "--type",
@@ -3084,8 +3288,149 @@
           }
         },
         {
+          "name": "edit",
+          "flags": [
+            {
+              "name": "--add-ref",
+              "type": "stringArray",
+              "description": "Add or update a squad reference (\u003cid-or-path\u003e[:include=p1,p2][:exclude=p3,p4]); repeatable"
+            },
+            {
+              "name": "--clear-refs",
+              "type": "bool",
+              "description": "Remove all squad references"
+            },
+            {
+              "name": "--description",
+              "type": "string",
+              "description": "Squad description"
+            },
+            {
+              "name": "--domain",
+              "type": "string",
+              "description": "Domain boundary"
+            },
+            {
+              "name": "--exit-criteria",
+              "type": "string",
+              "description": "Exit condition criteria (requires --exit-target and --exit-deadline)"
+            },
+            {
+              "name": "--exit-deadline",
+              "type": "string",
+              "description": "Exit condition deadline in RFC3339 or YYYY-MM-DD (requires --exit-criteria and --exit-target)"
+            },
+            {
+              "name": "--exit-target",
+              "type": "string",
+              "description": "Exit condition target squad (requires --exit-criteria and --exit-deadline)"
+            },
+            {
+              "name": "--golden-path",
+              "type": "bool",
+              "description": "Mark the squad's self-service golden path as defined"
+            },
+            {
+              "name": "--name",
+              "type": "string",
+              "description": "Squad display name"
+            },
+            {
+              "name": "--note",
+              "short": "-n",
+              "type": "string",
+              "description": "Audit note (recorded against the bus event payload and exposed to policy engine via context.note)"
+            },
+            {
+              "name": "--remove-ref",
+              "type": "stringArray",
+              "description": "Remove a squad reference by target ID or path; repeatable"
+            },
+            {
+              "name": "--scope-file",
+              "type": "stringSlice",
+              "description": "Allowed file patterns (comma-separated or repeatable)"
+            },
+            {
+              "name": "--scope-network",
+              "type": "stringSlice",
+              "description": "Allowed networks (comma-separated or repeatable)"
+            },
+            {
+              "name": "--scope-op",
+              "type": "stringSlice",
+              "description": "Allowed operations (comma-separated or repeatable)"
+            },
+            {
+              "name": "--scope-secret",
+              "type": "stringSlice",
+              "description": "Allowed secret names (comma-separated or repeatable)"
+            },
+            {
+              "name": "--scope-tool",
+              "type": "stringSlice",
+              "description": "Allowed tools (comma-separated or repeatable)"
+            },
+            {
+              "name": "--type",
+              "type": "string",
+              "description": "Squad type (stream-aligned, enabling, complicated-subsystem, platform)"
+            }
+          ],
+          "safety": {
+            "level": "safe"
+          }
+        },
+        {
+          "name": "export",
+          "flags": [
+            {
+              "name": "--archive-format",
+              "type": "string",
+              "description": "Bundle archive format: tar.gz or yaml"
+            },
+            {
+              "name": "--out",
+              "type": "string",
+              "description": "Destination path, or '-' for stdout (default: \u003cid\u003e.tar.gz or \u003cid\u003e.squad-bundle.yaml)"
+            }
+          ],
+          "safety": {
+            "level": "safe"
+          }
+        },
+        {
+          "name": "import",
+          "flags": [
+            {
+              "name": "--force",
+              "type": "bool",
+              "description": "Overwrite existing bundled profiles and update an existing squad in place"
+            },
+            {
+              "name": "--idempotency-key",
+              "type": "string",
+              "description": "Idempotency key for replay. Same key + same tool replays the recorded output."
+            },
+            {
+              "name": "--note",
+              "short": "-n",
+              "type": "string",
+              "description": "Audit note (recorded against the bus event payload and exposed to policy engine via context.note)"
+            }
+          ],
+          "safety": {
+            "level": "safe"
+          }
+        },
+        {
           "name": "list",
           "flags": [
+            {
+              "name": "--include-subs",
+              "type": "bool",
+              "description": "Include inline sub-squads (\u003cparent\u003e/\u003csub-id\u003e) in the listing"
+            },
             {
               "name": "--member",
               "type": "string",
@@ -3142,6 +3487,49 @@
                 "level": "dangerous",
                 "requires_confirmation": true
               }
+            }
+          ],
+          "safety": {
+            "level": "safe"
+          }
+        },
+        {
+          "name": "run",
+          "flags": [
+            {
+              "name": "--concurrency",
+              "type": "int",
+              "description": "Maximum concurrent seats (0 defaults to all targeted members)"
+            },
+            {
+              "name": "--env",
+              "type": "stringArray",
+              "description": "Set KEY=VALUE in each child env; repeatable; later --env wins for duplicate keys"
+            },
+            {
+              "name": "--env-file",
+              "type": "stringSlice",
+              "description": "Read KEY=VALUE entries from a dotenv-style file; repeatable; later files win for duplicate keys"
+            },
+            {
+              "name": "--idempotency-key",
+              "type": "string",
+              "description": "Idempotency key for replay. Same key + same tool replays the recorded output."
+            },
+            {
+              "name": "--members",
+              "type": "stringSlice",
+              "description": "Comma-separated subset of squad member profile IDs to run"
+            },
+            {
+              "name": "--out",
+              "type": "string",
+              "description": "Directory to write per-seat \u003cprofile_id\u003e.md and \u003cprofile_id\u003e.err files"
+            },
+            {
+              "name": "--prompt",
+              "type": "string",
+              "description": "Prompt text to send to each member (use '-' to read from stdin once)"
             }
           ],
           "safety": {
@@ -3940,6 +4328,11 @@
       "description": "Request a specific CLI schema version (MAJOR.MINOR) for compatibility-mode filtering."
     },
     {
+      "name": "--autocorrect",
+      "type": "string",
+      "description": "Act on a mistyped flag's correction (off|prompt|read). Default: off (suggest only). read applies it on read-only commands; prompt asks on a TTY."
+    },
+    {
       "name": "--chdir",
       "short": "-C",
       "type": "string",
@@ -4013,8 +4406,8 @@
     },
     {
       "name": "--offline",
-      "type": "string",
-      "description": "disable all network calls"
+      "type": "bool",
+      "description": "Disable network access"
     },
     {
       "name": "--output",
@@ -4031,7 +4424,7 @@
       "name": "--profile",
       "short": "-p",
       "type": "string",
-      "description": "profile id (defaults to active profile)"
+      "description": "profile id (no default; workspace commands and the policy principal id fall back to $APS_PROFILE)"
     },
     {
       "name": "--progress-format",

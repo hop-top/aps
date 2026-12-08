@@ -47,5 +47,6 @@
       "BuildSteps": null,
       "Packages": null
     }
-  }
+  },
+  "env": {}
 }

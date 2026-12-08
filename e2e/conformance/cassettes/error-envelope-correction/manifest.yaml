@@ -1,9 +1,9 @@
 schema_version: "1"
 binary: aps
-binary_version: e47cf73
+binary_version: "2747567"
 recorder: xrr
 recorder_version: 0.1.0-alpha.3
-recorded_at: 2026-08-09T12:29:57Z
+recorded_at: 2026-12-08T22:37:47Z
 scenario_id: aps/error-envelope-correction
 scenario_version: 1.0.0
 story_ref:
