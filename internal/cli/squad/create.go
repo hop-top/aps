@@ -18,6 +18,7 @@ func newCreateCmd() *cobra.Command {
 	var description string
 	var members []string
 	var goldenPath bool
+	var refSpecs []string
 	var scope scopeFlags
 	var exitCond exitFlags
 
@@ -41,6 +42,10 @@ members slice takes a comma-separated list of profile IDs.
 self-service golden path (stored as golden_path_defined in the
 manifest). aps squad check requires it on every platform squad, so
 pass it when creating one; it defaults to false.
+
+Optional --ref flags compose the squad from existing squads or
+inline sub-squads using <id-or-path>[:include=p1,p2][:exclude=p3,p4]
+syntax (repeatable); references are validated before writing.
 
 Optional --scope-op, --scope-tool, --scope-network, --scope-file,
 and --scope-secret flags record resource scope rules. Optional
@@ -68,6 +73,7 @@ is printed as a record, in the same shape as aps squad show.`,
 				domain:        domain,
 				description:   description,
 				members:       members,
+				refSpecs:      refSpecs,
 				goldenPath:    goldenPath,
 				scope:         scope.toRule(),
 				exitCondition: ec,
@@ -79,6 +85,7 @@ is printed as a record, in the same shape as aps squad show.`,
 	cmd.Flags().StringVar(&domain, "domain", "", "Domain boundary")
 	cmd.Flags().StringVar(&description, "description", "", "Squad description")
 	cmd.Flags().StringSliceVar(&members, "members", nil, "Comma-separated profile IDs")
+	cmd.Flags().StringArrayVar(&refSpecs, flagCreateRef, nil, "Reference another squad (<id-or-path>[:include=p1,p2][:exclude=p3,p4]); repeatable")
 	cmd.Flags().BoolVar(&goldenPath, "golden-path-defined", false, "Mark the squad's self-service golden path as defined (required by 'aps squad check' for platform squads)")
 	scope.bind(cmd)
 	exitCond.bind(cmd)
@@ -106,6 +113,7 @@ type createInputs struct {
 	domain        string
 	description   string
 	members       []string
+	refSpecs      []string
 	goldenPath    bool
 	scope         *coresquad.ScopeRule
 	exitCondition *coresquad.ExitCondition
@@ -119,6 +127,11 @@ func runCreate(w io.Writer, format string, in createInputs) error {
 		return fmt.Errorf("validate squad type: %w", err)
 	}
 
+	refs, err := parseSquadRefSpecs(in.refSpecs)
+	if err != nil {
+		return err
+	}
+
 	s := coresquad.Squad{
 		ID:                id,
 		Name:              in.name,
@@ -126,9 +139,16 @@ func runCreate(w io.Writer, format string, in createInputs) error {
 		Domain:            in.domain,
 		Description:       in.description,
 		Members:           in.members,
+		SquadRefs:         refs,
 		GoldenPathDefined: in.goldenPath,
 		Scope:             in.scope,
 		ExitCondition:     in.exitCondition,
+	}
+
+	if len(refs) > 0 {
+		if _, err := defaultManager.ResolveCandidate(s); err != nil {
+			return fmt.Errorf("validate squad refs: %w", err)
+		}
 	}
 
 	if err := defaultManager.Create(s); err != nil {
@@ -139,6 +159,9 @@ func runCreate(w io.Writer, format string, in createInputs) error {
 	}
 
 	if structured(format) {
+		if resolved, err := defaultManager.Resolve(id); err == nil {
+			return renderStructured(w, format, newResolvedSquadRecord(defaultManager, resolved))
+		}
 		created, err := defaultManager.Get(id)
 		if err != nil {
 			return fmt.Errorf("read back squad: %w", err)
@@ -154,6 +177,9 @@ func runCreate(w io.Writer, format string, in createInputs) error {
 	}
 	if len(in.members) > 0 {
 		_, _ = fmt.Fprintf(w, "  Members: %s\n", strings.Join(in.members, ", "))
+	}
+	if len(refs) > 0 {
+		_, _ = fmt.Fprintf(w, "  References: %s\n", formatSquadRefs(refs))
 	}
 
 	return nil

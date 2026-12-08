@@ -30,9 +30,9 @@ func newListCmd() *cobra.Command {
 		Short: "List all squads",
 		Long: `List every squad in the local squad store. Each row reports
 the squad ID, name, team-topology type (stream-aligned, enabling,
-complicated-subsystem, platform), domain boundary, member count,
-and a truncated member-ID list (first three IDs plus "+N" when the
-squad has more).
+complicated-subsystem, platform), domain boundary, effective member
+count, and a truncated effective member-ID list (first three IDs plus
+"+N" when the squad has more).
 
 The output respects the global --format flag (table|json|yaml): json
 and yaml emit an array of rows (id, name, type, domain, member_count,
@@ -40,16 +40,13 @@ members), [] when nothing matches. Squads whose manifest cannot be
 read are skipped and named on stderr.
 
 Local filter flags: --member selects squads containing a given
-profile ID, and --role selects by team-topology type. Read-only:
-no state mutation. Idempotent.`,
+effective profile ID, --role selects by team-topology type, and
+--include-subs also includes inline sub-squads (<parent>/<sub-id>).
+Read-only: no state mutation. Idempotent.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			memberFilter, _ := cmd.Flags().GetString("member")
-			// --role filters by team-topology squad type (stream-aligned,
-			// enabling, complicated-subsystem, platform). The flag name
-			// stays --role per the task spec (T-0431) and matches how
-			// squads are referred to organisationally; the underlying
-			// field is Squad.Type.
 			roleFilter, _ := cmd.Flags().GetString("role")
+			includeSubs, _ := cmd.Flags().GetBool("include-subs")
 
 			// A squad whose manifest cannot be read is left out of the
 			// listing, as profile list does for a damaged profile, but is
@@ -64,15 +61,16 @@ no state mutation. Idempotent.`,
 				return fmt.Errorf("list squads: %w", err)
 			}
 
+			entries := collectListEntries(squads, includeSubs)
 			pred := listing.All(
-				listing.MatchSlice(func(s coresquad.Squad) []string { return s.Members }, memberFilter),
-				listing.MatchString(func(s coresquad.Squad) string { return string(s.Type) }, roleFilter),
+				listing.MatchSlice(func(e squadListEntry) []string { return e.members }, memberFilter),
+				listing.MatchString(func(e squadListEntry) string { return string(e.squad.Type) }, roleFilter),
 			)
-			filtered := listing.Filter(squads, pred)
+			filtered := listing.Filter(entries, pred)
 
 			rows := make([]squadSummaryRow, 0, len(filtered))
-			for _, s := range filtered {
-				rows = append(rows, squadToSummaryRow(s))
+			for _, e := range filtered {
+				rows = append(rows, entryToSummaryRow(e))
 			}
 
 			return listing.RenderList(cmd.OutOrStdout(), formatOf(cmd), rows)
@@ -81,26 +79,67 @@ no state mutation. Idempotent.`,
 
 	cmd.Flags().String("member", "", "Filter to squads containing this profile ID")
 	cmd.Flags().String("role", "", "Filter by squad type (stream-aligned, enabling, complicated-subsystem, platform)")
+	cmd.Flags().Bool("include-subs", false, "Include inline sub-squads (<parent>/<sub-id>) in the listing")
 
-	// T-0648 — kit 0.4 signature annotations.
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectRead)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyYes)
 
 	return cmd
 }
 
+type squadListEntry struct {
+	id      string
+	squad   coresquad.Squad
+	members []string
+}
+
+func collectListEntries(squads []coresquad.Squad, includeSubs bool) []squadListEntry {
+	entries := make([]squadListEntry, 0, len(squads))
+	for _, s := range squads {
+		entries = appendSquadListEntries(entries, s.ID, s, includeSubs)
+	}
+	return entries
+}
+
+func appendSquadListEntries(dst []squadListEntry, canonicalID string, s coresquad.Squad, includeSubs bool) []squadListEntry {
+	members := s.Members
+	if resolved, err := defaultManager.ResolveEffectiveMembers(canonicalID); err == nil {
+		members = resolved
+	}
+	dst = append(dst, squadListEntry{
+		id:      canonicalID,
+		squad:   s,
+		members: members,
+	})
+	if !includeSubs {
+		return dst
+	}
+	for _, sub := range s.SubSquads {
+		dst = appendSquadListEntries(dst, canonicalID+"/"+sub.ID, sub, true)
+	}
+	return dst
+}
+
+func entryToSummaryRow(e squadListEntry) squadSummaryRow {
+	return squadSummaryRow{
+		ID:          e.id,
+		Name:        e.squad.Name,
+		Type:        string(e.squad.Type),
+		Domain:      e.squad.Domain,
+		MemberCount: len(e.members),
+		Members:     truncateSquadMembers(e.members, 3),
+	}
+}
+
 // squadToSummaryRow projects a Squad into the row shape rendered by
 // `aps squad list`. Member list is comma-joined and truncated to 3
 // IDs (+N suffix when more) for table readability.
 func squadToSummaryRow(s coresquad.Squad) squadSummaryRow {
-	return squadSummaryRow{
-		ID:          s.ID,
-		Name:        s.Name,
-		Type:        string(s.Type),
-		Domain:      s.Domain,
-		MemberCount: len(s.Members),
-		Members:     truncateSquadMembers(s.Members, 3),
-	}
+	return entryToSummaryRow(squadListEntry{
+		id:      s.ID,
+		squad:   s,
+		members: s.Members,
+	})
 }
 
 // truncateSquadMembers joins up to max IDs with ", ", appending "+N"

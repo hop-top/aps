@@ -137,9 +137,9 @@ func profileSquadPredicate(squadFlag string) listing.Predicate[core.Profile] {
 		return nil
 	}
 	var squadMembers map[string]struct{}
-	if s, err := coresquad.NewDefaultManager().Get(squadFlag); err == nil && s != nil {
-		squadMembers = make(map[string]struct{}, len(s.Members))
-		for _, m := range s.Members {
+	if resolved, err := coresquad.NewDefaultManager().Resolve(squadFlag); err == nil && resolved != nil {
+		squadMembers = make(map[string]struct{}, len(resolved.EffectiveMembers))
+		for _, m := range resolved.EffectiveMembers {
 			squadMembers[m] = struct{}{}
 		}
 	}

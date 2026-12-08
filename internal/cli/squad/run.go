@@ -197,12 +197,12 @@ func runSquadCommand(cmd *cobra.Command, args []string, in runInputs) error {
 		return usageError(err.Error(), "check --env KEY=VALUE and --env-file paths")
 	}
 
-	s, err := defaultManager.Get(in.squadID)
+	resolved, err := defaultManager.Resolve(in.squadID)
 	if err != nil {
 		return fmt.Errorf("load squad %q: %w", in.squadID, err)
 	}
 
-	targets, err := selectRunMembers(s.Members, in.members)
+	targets, err := selectRunMembers(resolved.EffectiveMembers, in.members)
 	if err != nil {
 		return err
 	}
@@ -229,7 +229,7 @@ func runSquadCommand(cmd *cobra.Command, args []string, in runInputs) error {
 	}
 
 	report := squadRunReport{
-		Squad:   s.ID,
+		Squad:   resolved.CanonicalID,
 		DryRun:  in.dryRun,
 		Results: results,
 	}

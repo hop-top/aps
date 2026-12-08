@@ -238,3 +238,35 @@ func createTestSquad(t *testing.T, id, name string, members []string) {
 	})
 	requireNoError(t, err)
 }
+
+func TestResolveChatParticipants_ComposedAndSubSquad(t *testing.T) {
+	useIsolatedChatEnv(t)
+	mgr := coresquad.NewDefaultManager()
+	requireNoError(t, mgr.Create(coresquad.Squad{
+		ID: "eng", Name: "Eng", Type: coresquad.SquadTypeStream, Domain: "eng",
+		Members: []string{"alice", "bob", "carol"},
+	}))
+	requireNoError(t, mgr.Create(coresquad.Squad{
+		ID: "exec", Name: "Exec", Type: coresquad.SquadTypeStream, Domain: "org",
+		Members: []string{"ceo"},
+		SubSquads: []coresquad.Squad{
+			{ID: "pod", Name: "Pod", Type: coresquad.SquadTypeStream, Domain: "pod", Members: []string{"dana"}},
+		},
+		SquadRefs: []coresquad.SquadRef{
+			{Squad: "eng", Include: []string{"carol", "alice"}},
+		},
+	}))
+
+	gotParent, err := resolveChatParticipants("", Options{Squad: "exec"})
+	requireNoError(t, err)
+	wantParent := []string{"ceo", "dana", "carol", "alice"}
+	if !reflect.DeepEqual(gotParent, wantParent) {
+		t.Fatalf("exec participants = %v, want %v", gotParent, wantParent)
+	}
+
+	gotSub, err := resolveChatParticipants("", Options{Squad: "exec/pod"})
+	requireNoError(t, err)
+	if !reflect.DeepEqual(gotSub, []string{"dana"}) {
+		t.Fatalf("exec/pod participants = %v, want [dana]", gotSub)
+	}
+}

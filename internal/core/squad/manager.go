@@ -271,8 +271,9 @@ func (m *Manager) RemoveMember(squadID, profileID string) error {
 	)
 }
 
-// GetSquadsForProfile returns copies of all squads where the given profile is
-// a member.
+// GetSquadsForProfile returns copies of all top-level squads where the given
+// profile is an effective member, falling back to direct members if an
+// unrelated broken reference prevents resolution.
 func (m *Manager) GetSquadsForProfile(profileID string) []Squad {
 	unlock, err := m.lock()
 	if err != nil {
@@ -280,39 +281,45 @@ func (m *Manager) GetSquadsForProfile(profileID string) []Squad {
 	}
 	defer unlock()
 
+	ids := make([]string, 0, len(m.squads))
+	for id := range m.squads {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+
 	var result []Squad
-	for _, s := range m.squads {
-		for _, member := range s.Members {
-			if member == profileID {
-				result = append(result, cloneSquad(s))
-				break
-			}
+	for _, id := range ids {
+		s := m.squads[id]
+		members := s.Members
+		if resolved, resErr := resolveInMap(m.squads, m.broken, id); resErr == nil {
+			members = resolved.EffectiveMembers
+		}
+		if slices.Contains(members, profileID) {
+			result = append(result, cloneSquad(s))
 		}
 	}
 
 	return result
 }
 
-// IsMember reports whether the given profile is a member of the squad.
-func (m *Manager) IsMember(squadID, profileID string) bool {
+// IsMember reports whether the given profile is an effective member of the
+// squad (accepting top-level IDs or canonical <parent>/<sub-id> paths),
+// falling back to direct members if resolution fails due to a broken reference.
+func (m *Manager) IsMember(idOrPath, profileID string) bool {
 	unlock, err := m.lock()
 	if err != nil {
 		return false
 	}
 	defer unlock()
 
-	s, exists := m.squads[squadID]
-	if !exists {
+	if resolved, resErr := resolveInMap(m.squads, m.broken, idOrPath); resErr == nil {
+		return slices.Contains(resolved.EffectiveMembers, profileID)
+	}
+	s, _, lookupErr := lookupInMap(m.squads, m.broken, idOrPath)
+	if lookupErr != nil {
 		return false
 	}
-
-	for _, member := range s.Members {
-		if member == profileID {
-			return true
-		}
-	}
-
-	return false
+	return slices.Contains(s.Members, profileID)
 }
 
 // GetInheritedConfig returns the configuration a member profile inherits from
@@ -340,10 +347,38 @@ func cloneSquad(s *Squad) Squad {
 	cp := *s
 	cp.Members = make([]string, len(s.Members))
 	copy(cp.Members, s.Members)
+	cp.SubSquads = cloneSubSquads(s.SubSquads)
+	cp.SquadRefs = cloneSquadRefs(s.SquadRefs)
 	cp.Scope = cloneScopeRule(s.Scope)
 	cp.ExitCondition = cloneExitCondition(s.ExitCondition)
 	cp.Contracts = cloneContracts(s.Contracts)
 	return cp
+}
+
+func cloneSubSquads(in []Squad) []Squad {
+	if in == nil {
+		return nil
+	}
+	out := make([]Squad, len(in))
+	for i := range in {
+		out[i] = cloneSquad(&in[i])
+	}
+	return out
+}
+
+func cloneSquadRefs(in []SquadRef) []SquadRef {
+	if in == nil {
+		return nil
+	}
+	out := make([]SquadRef, len(in))
+	for i, r := range in {
+		out[i] = SquadRef{
+			Squad:   r.Squad,
+			Include: slices.Clone(r.Include),
+			Exclude: slices.Clone(r.Exclude),
+		}
+	}
+	return out
 }
 
 func cloneScopeRule(in *ScopeRule) *ScopeRule {
