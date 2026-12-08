@@ -16,8 +16,6 @@ import (
 
 	"hop.top/aps/internal/cli/globals"
 	"hop.top/aps/internal/cli/listing"
-	"hop.top/aps/internal/core"
-	"hop.top/aps/internal/core/envhygiene"
 	"hop.top/aps/internal/core/interp"
 	"hop.top/aps/internal/skills"
 	"hop.top/aps/internal/styles"
@@ -41,7 +39,7 @@ type skillSummaryRow struct {
 
 const skillDescriptionWidth = 60
 
-// NewSkillCmd creates the skill command group
+// NewSkillCmd creates the skill command group.
 func NewSkillCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "skill",
@@ -74,7 +72,7 @@ func newListCmd() *cobra.Command {
 		Use:   "list",
 		Short: "List available skills",
 		Long:  `List all skills available in configured skill directories.`,
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			profileID := globals.Profile()
 			sourceFilter, _ := cmd.Flags().GetString("source")
 
@@ -135,7 +133,7 @@ func buildSkillRows(registry *skills.Registry, profileID string) []skillSummaryR
 	return rows
 }
 
-// newShowCmd creates the 'skill show' command
+// newShowCmd creates the 'skill show' command.
 func newShowCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "show <skill-name>",
@@ -150,7 +148,7 @@ Skill discovery uses the same registry as aps skill list — the
 --profile global selects which profile's configured skill sources
 are scanned. Read-only: no skill content is modified. Idempotent.`,
 		Args: cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(_ *cobra.Command, args []string) error {
 			skillName := args[0]
 
 			// --profile is a persistent global (root.go Globals);
@@ -236,7 +234,7 @@ are scanned. Read-only: no skill content is modified. Idempotent.`,
 	return cmd
 }
 
-// newInstallCmd creates the 'skill install' command
+// newInstallCmd creates the 'skill install' command.
 func newInstallCmd() *cobra.Command {
 	var global bool
 
@@ -280,7 +278,7 @@ func newInstallCmd() *cobra.Command {
 			}
 
 			// Create target directory
-			if err := os.MkdirAll(targetBase, 0755); err != nil {
+			if err := os.MkdirAll(targetBase, 0o750); err != nil {
 				return fmt.Errorf("failed to create target directory: %w", err)
 			}
 
@@ -314,20 +312,20 @@ func newInstallCmd() *cobra.Command {
 	return cmd
 }
 
-// newValidateCmd creates the 'skill validate' command
+// newValidateCmd creates the 'skill validate' command.
 func newValidateCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "validate <path>",
 		Short: "Validate a skill",
 		Long:  `Validate that a skill directory follows the Agent Skills specification.`,
 		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(_ *cobra.Command, args []string) error {
 			skillPath := args[0]
 
 			skill, err := skills.ParseSkill(skillPath)
 			if err != nil {
 				fmt.Printf("✗ Invalid skill: %v\n", err)
-				return err
+				return fmt.Errorf("validate skill %q: %w", skillPath, err)
 			}
 
 			fmt.Println("✓ Valid Agent Skill")
@@ -342,7 +340,7 @@ func newValidateCmd() *cobra.Command {
 	return cmd
 }
 
-// newRunCmd creates the 'skill run' command
+// newRunCmd creates the 'skill run' command.
 func newRunCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "run <skill-name> -- <script> [args...]",
@@ -379,8 +377,8 @@ func runSkillScript(ctx context.Context, profileID string, args []string, dashId
 	}
 
 	scriptName := commandArgs[0]
-	if err := validateSkillScriptName(scriptName); err != nil {
-		return err
+	if err := skills.ValidateScriptName(scriptName); err != nil {
+		return fmt.Errorf("invalid script name %q: %w", scriptName, err)
 	}
 
 	cfg := skills.DefaultConfig()
@@ -393,114 +391,30 @@ func runSkillScript(ctx context.Context, profileID string, args []string, dashId
 	if !found {
 		return fmt.Errorf("skill %q not found: %w", skillName, os.ErrNotExist)
 	}
-	if !skill.HasScript(scriptName) {
-		return fmt.Errorf("script %q not found in skill %q: %w", scriptName, skillName, os.ErrNotExist)
-	}
-
-	scriptPath, err := checkedSkillScriptPath(skill, scriptName)
-	if err != nil {
-		return err
-	}
-
-	start := time.Now()
-	telemetry := newSkillTelemetry(cfg)
-	if telemetry != nil {
-		_ = telemetry.TrackInvocation(skillName, profileID, "", "cli", "process")
-	}
 
 	r := progress.FromContext(ctx)
 	r.Emit(ctx, progress.Event{Phase: "exec", Item: scriptName})
-	err = execSkillScript(ctx, skill, scriptName, scriptPath, commandArgs[1:], profileID, stdin, stdout, stderr)
-	durationMs := time.Since(start).Milliseconds()
+
+	executor := skills.NewExecutor(cfg)
+	_, err := executor.Execute(ctx, skills.ExecuteRequest{
+		ProfileID:  profileID,
+		Protocol:   "cli",
+		Skill:      skill,
+		ScriptName: scriptName,
+		Args:       commandArgs[1:],
+		Stdin:      stdin,
+		Stdout:     stdout,
+		Stderr:     stderr,
+	})
 	if err != nil {
 		okFalse := false
 		r.Emit(ctx, progress.Event{Phase: "exit", Item: scriptName, OK: &okFalse})
-		if telemetry != nil {
-			_ = telemetry.TrackFailure(skillName, profileID, "", scriptName, durationMs, sanitizedSkillScriptError(err))
-		}
 		return skillScriptRunError(skillName, scriptName, err)
 	}
+
 	okTrue := true
 	r.Emit(ctx, progress.Event{Phase: "exit", Item: scriptName, OK: &okTrue})
-
-	if telemetry != nil {
-		_ = telemetry.TrackCompletion(skillName, profileID, "", scriptName, durationMs, nil)
-	}
 	return nil
-}
-
-func validateSkillScriptName(scriptName string) error {
-	switch {
-	case scriptName == "":
-		return fmt.Errorf("script name is required")
-	case filepath.IsAbs(scriptName):
-		return fmt.Errorf("script %q must be a filename under scripts/", scriptName)
-	case filepath.Clean(scriptName) != scriptName:
-		return fmt.Errorf("script %q must be a filename under scripts/", scriptName)
-	case strings.Contains(scriptName, "/") || strings.Contains(scriptName, `\`):
-		return fmt.Errorf("script %q must be a filename under scripts/", scriptName)
-	}
-	return nil
-}
-
-func checkedSkillScriptPath(skill *skills.Skill, scriptName string) (string, error) {
-	scriptsDir := filepath.Join(skill.BasePath, "scripts")
-	scriptPath := skill.GetScriptPath(scriptName)
-	info, err := os.Lstat(scriptPath)
-	if err != nil {
-		return "", fmt.Errorf("script %q not found in skill %q: %w", scriptName, skill.Name, err)
-	}
-	if info.IsDir() {
-		return "", fmt.Errorf("script %q in skill %q is a directory", scriptName, skill.Name)
-	}
-	if info.Mode()&os.ModeSymlink != 0 {
-		return "", fmt.Errorf("script %q in skill %q must not be a symlink", scriptName, skill.Name)
-	}
-
-	absDir, err := filepath.Abs(scriptsDir)
-	if err != nil {
-		return "", fmt.Errorf("resolve scripts directory: %w", err)
-	}
-	absPath, err := filepath.Abs(scriptPath)
-	if err != nil {
-		return "", fmt.Errorf("resolve script path: %w", err)
-	}
-	if filepath.Dir(absPath) != absDir {
-		return "", fmt.Errorf("script %q must resolve under scripts/", scriptName)
-	}
-	return absPath, nil
-}
-
-func execSkillScript(ctx context.Context, skill *skills.Skill, scriptName, scriptPath string, args []string, profileID string, stdin io.Reader, stdout, stderr io.Writer) error {
-	command, commandArgs, err := skillScriptCommand(scriptName, scriptPath, args)
-	if err != nil {
-		return err
-	}
-	cmd := exec.CommandContext(ctx, command, commandArgs...)
-	cmd.Dir = skill.BasePath
-	cmd.Stdin = stdin
-	cmd.Stdout = stdout
-	cmd.Stderr = stderr
-	cmd.Env = append(envhygiene.Base(os.Environ(), skillEnvConfig(profileID)),
-		"APS_PROFILE_ID="+profileID,
-		"APS_SKILL_NAME="+skill.Name,
-		"APS_SKILL_DIR="+skill.BasePath,
-		"APS_SKILL_SCRIPT="+scriptName,
-	)
-	return cmd.Run()
-}
-
-// skillEnvConfig returns the env allowlist config of the profile the
-// script runs under; no profile or an unloadable one gets the default.
-func skillEnvConfig(profileID string) envhygiene.Config {
-	if profileID == "" {
-		return envhygiene.Config{}
-	}
-	p, err := core.LoadProfile(profileID)
-	if err != nil {
-		return envhygiene.Config{}
-	}
-	return p.Env
 }
 
 func skillScriptCommand(scriptName, scriptPath string, args []string) (string, []string, error) {
@@ -524,23 +438,7 @@ func skillScriptRunError(skillName, scriptName string, err error) error {
 	return fmt.Errorf("run skill %q script %q: %w", skillName, scriptName, err)
 }
 
-func sanitizedSkillScriptError(err error) error {
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
-		return fmt.Errorf("script exited with code %d", exitErr.ExitCode())
-	}
-	return err
-}
-
-func newSkillTelemetry(cfg *skills.Config) *skills.Telemetry {
-	telemetry, err := skills.NewTelemetry(&cfg.Telemetry)
-	if err != nil {
-		return nil
-	}
-	return telemetry
-}
-
-// newStatsCmd creates the 'skill stats' command
+// newStatsCmd creates the 'skill stats' command.
 func newStatsCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "stats",
@@ -555,7 +453,7 @@ completion, and failure events.
 The --profile global selects which profile's telemetry to read.
 Prints "No skill usage recorded yet." when the store is empty.
 Read-only: idempotent.`,
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(_ *cobra.Command, _ []string) error {
 			// --profile is a persistent global (T-0648).
 			profileID := globals.Profile()
 			// Load telemetry
@@ -604,13 +502,13 @@ Read-only: idempotent.`,
 	return cmd
 }
 
-// newSuggestCmd creates the 'skill suggest' command
+// newSuggestCmd creates the 'skill suggest' command.
 func newSuggestCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "suggest",
 		Short: "Suggest IDE skill paths to configure",
 		Long:  `Detect IDE/TDE skill directories and suggest adding them to configuration.`,
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(_ *cobra.Command, _ []string) error {
 			// --profile is a persistent global (T-0648).
 			profileID := globals.Profile()
 			paths := skills.NewSkillPaths(profileID)
@@ -644,30 +542,39 @@ func newSuggestCmd() *cobra.Command {
 	return cmd
 }
 
-// copyDir recursively copies a directory
+// copyDir recursively copies a directory.
 func copyDir(src, dst string) error {
-	return filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
+	if err := filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
 		}
 
 		relPath, err := filepath.Rel(src, path)
 		if err != nil {
-			return err
+			return fmt.Errorf("resolve relative path for %q: %w", path, err)
 		}
 
 		dstPath := filepath.Join(dst, relPath)
 
 		if info.IsDir() {
-			return os.MkdirAll(dstPath, info.Mode())
+			if err := os.MkdirAll(dstPath, info.Mode()); err != nil {
+				return fmt.Errorf("create directory %q: %w", dstPath, err)
+			}
+			return nil
 		}
 
 		// Copy file
-		input, err := os.ReadFile(path)
+		input, err := os.ReadFile(path) //nolint:gosec // copying validated skill directory tree
 		if err != nil {
-			return err
+			return fmt.Errorf("read file %q: %w", path, err)
 		}
 
-		return os.WriteFile(dstPath, input, info.Mode())
-	})
+		if err := os.WriteFile(dstPath, input, info.Mode()); err != nil { //nolint:gosec // destination path stays under validated target directory
+			return fmt.Errorf("write file %q: %w", dstPath, err)
+		}
+		return nil
+	}); err != nil {
+		return fmt.Errorf("walk source directory %q: %w", src, err)
+	}
+	return nil
 }

@@ -3,25 +3,33 @@ package acp
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"strings"
 
+	"hop.top/aps/internal/core"
+	"hop.top/aps/internal/core/interp"
 	"hop.top/aps/internal/skills"
 )
 
-// SkillListParams represents parameters for skill/list method
+const (
+	keyTerminalID = "terminalId"
+	keySessionID  = "sessionId"
+)
+
+// SkillListParams represents parameters for skill/list method.
 type SkillListParams struct {
 	ProfileID string `json:"profileId,omitempty"`
 	SessionID string `json:"sessionId,omitempty"`
 }
 
-// SkillGetParams represents parameters for skill/get method
+// SkillGetParams represents parameters for skill/get method.
 type SkillGetParams struct {
 	SkillID   string `json:"skillId"`
 	ProfileID string `json:"profileId,omitempty"`
 	SessionID string `json:"sessionId,omitempty"`
 }
 
-// SkillInvokeParams represents parameters for skill/invoke method
+// SkillInvokeParams represents parameters for skill/invoke method.
 type SkillInvokeParams struct {
 	SkillID   string                 `json:"skillId"`
 	Script    string                 `json:"script"`
@@ -29,7 +37,7 @@ type SkillInvokeParams struct {
 	SessionID string                 `json:"sessionId"`
 }
 
-// SkillSummary represents a brief skill summary for ACP
+// SkillSummary represents a brief skill summary for ACP.
 type SkillSummary struct {
 	ID          string            `json:"id"`
 	Name        string            `json:"name"`
@@ -39,7 +47,7 @@ type SkillSummary struct {
 	Metadata    map[string]string `json:"metadata,omitempty"`
 }
 
-// SkillDetail represents detailed skill information for ACP
+// SkillDetail represents detailed skill information for ACP.
 type SkillDetail struct {
 	ID            string            `json:"id"`
 	Name          string            `json:"name"`
@@ -53,7 +61,7 @@ type SkillDetail struct {
 	BodyContent   string            `json:"bodyContent,omitempty"`
 }
 
-// handleSkillList handles the skill/list method
+// handleSkillList handles the skill/list method.
 func (s *Server) handleSkillList(req *JSONRPCRequest) *JSONRPCResponse {
 	var params SkillListParams
 	if err := parseParams(req.Params, &params); err != nil {
@@ -106,7 +114,7 @@ func (s *Server) handleSkillList(req *JSONRPCRequest) *JSONRPCResponse {
 	return s.successResponse(req.ID, result)
 }
 
-// handleSkillGet handles the skill/get method
+// handleSkillGet handles the skill/get method.
 func (s *Server) handleSkillGet(req *JSONRPCRequest) *JSONRPCResponse {
 	var params SkillGetParams
 	if err := parseParams(req.Params, &params); err != nil {
@@ -166,7 +174,7 @@ func (s *Server) handleSkillGet(req *JSONRPCRequest) *JSONRPCResponse {
 	return s.successResponse(req.ID, detail)
 }
 
-// handleSkillInvoke handles the skill/invoke method
+// handleSkillInvoke handles the skill/invoke method.
 func (s *Server) handleSkillInvoke(req *JSONRPCRequest) *JSONRPCResponse {
 	var params SkillInvokeParams
 	if err := parseParams(req.Params, &params); err != nil {
@@ -211,22 +219,75 @@ func (s *Server) handleSkillInvoke(req *JSONRPCRequest) *JSONRPCResponse {
 		}))
 	}
 
+	denyInvoke := func(level core.IsolationLevel, reason error) *JSONRPCResponse {
+		if level == "" {
+			level = core.IsolationProcess
+		}
+		recordSkillAudit(skills.AuditEvent{
+			EventType:      skills.AuditEventDenied,
+			SkillName:      skill.Name,
+			ScriptName:     params.Script,
+			ProfileID:      session.ProfileID,
+			SessionID:      params.SessionID,
+			Protocol:       "acp",
+			IsolationLevel: string(level),
+			Reason:         reason.Error(),
+		})
+		return s.errorResponse(req.ID, NewErrorResponse(ErrCodePermissionDenied, "skill execution denied", reason.Error()))
+	}
+
+	profile, err := skills.LoadOptionalProfile(session.ProfileID)
+	if err != nil {
+		return denyInvoke("", err)
+	}
+
+	scriptPath, err := skills.ValidateScriptFile(skill, params.Script)
+	if err != nil {
+		return denyInvoke("", err)
+	}
+
+	level, err := skills.EnforceIsolationGate(profile, skill)
+	if err != nil {
+		return denyInvoke("", err)
+	}
+
+	prog, lead, err := interp.Resolve(strings.ToLower(filepath.Ext(params.Script)), scriptPath)
+	if err != nil {
+		return denyInvoke(level, err)
+	}
+
+	if err := skills.CheckAllowedTools(skill, profile, prog, params.Script); err != nil {
+		return denyInvoke(level, err)
+	}
+
 	argsJSON, err := json.Marshal(params.Args)
 	if err != nil {
 		return s.errorResponse(req.ID, NewErrorResponse(ErrCodeInvalidParams, "invalid skill arguments", nil))
 	}
 
+	recordSkillAudit(skills.AuditEvent{
+		EventType:      skills.AuditEventAllowed,
+		SkillName:      skill.Name,
+		ScriptName:     params.Script,
+		ProfileID:      session.ProfileID,
+		SessionID:      params.SessionID,
+		Protocol:       "acp",
+		IsolationLevel: string(level),
+	})
+
+	envMap := map[string]string{
+		"APS_PROFILE_ID":      session.ProfileID,
+		"APS_SESSION_ID":      params.SessionID,
+		"APS_SKILL_ID":        skill.Name,
+		"APS_SKILL_SCRIPT":    params.Script,
+		"APS_SKILL_ARGS_JSON": string(argsJSON),
+	}
+
 	term, err := s.terminalManager.CreateTerminalWithEnv(
-		skill.GetScriptPath(params.Script),
-		nil,
+		prog,
+		lead,
 		skill.BasePath,
-		map[string]string{
-			"APS_PROFILE_ID":      session.ProfileID,
-			"APS_SESSION_ID":      params.SessionID,
-			"APS_SKILL_ID":        skill.Name,
-			"APS_SKILL_SCRIPT":    params.Script,
-			"APS_SKILL_ARGS_JSON": string(argsJSON),
-		},
+		envMap,
 		profileEnvConfig(session.ProfileID),
 	)
 	if err != nil {
@@ -234,17 +295,25 @@ func (s *Server) handleSkillInvoke(req *JSONRPCRequest) *JSONRPCResponse {
 	}
 
 	result := map[string]interface{}{
-		"runId":      fmt.Sprintf("skill_%s", term.ID),
-		"terminalId": term.ID,
-		keyStatus:    term.State(),
-		"skillId":    skill.Name,
-		"script":     params.Script,
-		"sessionId":  params.SessionID,
-		"profileId":  session.ProfileID,
-		"location":   skill.BasePath,
+		"runId":       fmt.Sprintf("skill_%s", term.ID),
+		keyTerminalID: term.ID,
+		keyStatus:     term.State(),
+		"skillId":     skill.Name,
+		"script":      params.Script,
+		keySessionID:  params.SessionID,
+		"profileId":   session.ProfileID,
+		"location":    skill.BasePath,
 	}
 
 	return s.successResponse(req.ID, result)
+}
+
+func recordSkillAudit(ev skills.AuditEvent) {
+	logger, err := skills.NewAuditLogger("")
+	if err != nil {
+		return
+	}
+	_ = logger.Record(ev)
 }
 
 func newSkillRegistry(profileID string) *skills.Registry {
