@@ -8276,7 +8276,10 @@ store is populated by aps skill run as it tracks invocation,
 completion, and failure events.
 
 The --profile global selects which profile's telemetry to read.
-Prints "No skill usage recorded yet." when the store is empty.
+The output respects the global --format flag: json and yaml emit
+a single structured document (with total_invocations 0 and an empty
+by_skill map when no usage is recorded); any other format prints
+the human summary ("No skill usage recorded yet." when empty).
 Read-only: idempotent.
 
 ```

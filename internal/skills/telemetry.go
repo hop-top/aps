@@ -14,31 +14,31 @@ import (
 // TelemetryEvent represents a skill usage event
 type TelemetryEvent struct {
 	// Core fields
-	Timestamp   time.Time `json:"timestamp"`
-	EventType   string    `json:"event_type"` // "skill_invoked", "skill_completed", "skill_failed"
-	SkillName   string    `json:"skill_name"`
-	ProfileID   string    `json:"profile_id"`
-	SessionID   string    `json:"session_id,omitempty"`
-	Duration    *int64    `json:"duration_ms,omitempty"` // For completion/failure events
+	Timestamp time.Time `json:"timestamp"`
+	EventType string    `json:"event_type"` // "skill_invoked", "skill_completed", "skill_failed"
+	SkillName string    `json:"skill_name"`
+	ProfileID string    `json:"profile_id"`
+	SessionID string    `json:"session_id,omitempty"`
+	Duration  *int64    `json:"duration_ms,omitempty"` // For completion/failure events
 
 	// Context
-	Protocol    string    `json:"protocol,omitempty"`    // "agent-protocol", "a2a", "acp"
+	Protocol       string `json:"protocol,omitempty"`        // "agent-protocol", "a2a", "acp"
 	IsolationLevel string `json:"isolation_level,omitempty"` // "process", "platform", "container"
 
 	// Execution details
-	ScriptName  string    `json:"script_name,omitempty"`
-	Success     *bool     `json:"success,omitempty"`
-	ErrorMsg    string    `json:"error,omitempty"`
+	ScriptName string `json:"script_name,omitempty"`
+	Success    *bool  `json:"success,omitempty"`
+	ErrorMsg   string `json:"error,omitempty"`
 
 	// Optional metadata (if enabled in config)
-	Metadata    map[string]interface{} `json:"metadata,omitempty"`
+	Metadata map[string]interface{} `json:"metadata,omitempty"`
 }
 
 // Telemetry handles skill usage tracking
 type Telemetry struct {
-	config   *TelemetryConfig
-	logFile  string
-	enabled  bool
+	config  *TelemetryConfig
+	logFile string
+	enabled bool
 }
 
 // NewTelemetry creates a new telemetry tracker
@@ -170,13 +170,13 @@ func (t *Telemetry) writeEvent(event TelemetryEvent) error {
 // GetStats retrieves usage statistics from the event log
 func (t *Telemetry) GetStats(profileID string, since time.Time) (*UsageStats, error) {
 	if !t.enabled {
-		return &UsageStats{}, nil
+		return &UsageStats{BySkill: make(map[string]*SkillStats)}, nil
 	}
 
 	// Read and parse event log
 	f, err := os.Open(t.logFile)
 	if os.IsNotExist(err) {
-		return &UsageStats{}, nil
+		return &UsageStats{BySkill: make(map[string]*SkillStats)}, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to open telemetry log: %w", err)
@@ -229,18 +229,18 @@ func (t *Telemetry) GetStats(profileID string, since time.Time) (*UsageStats, er
 
 // UsageStats represents aggregated usage statistics
 type UsageStats struct {
-	TotalInvocations int64                  `json:"total_invocations"`
-	TotalCompletions int64                  `json:"total_completions"`
-	TotalFailures    int64                  `json:"total_failures"`
-	BySkill          map[string]*SkillStats `json:"by_skill"`
+	TotalInvocations int64                  `json:"total_invocations" yaml:"total_invocations"`
+	TotalCompletions int64                  `json:"total_completions" yaml:"total_completions"`
+	TotalFailures    int64                  `json:"total_failures" yaml:"total_failures"`
+	BySkill          map[string]*SkillStats `json:"by_skill" yaml:"by_skill"`
 }
 
 // SkillStats represents statistics for a single skill
 type SkillStats struct {
-	Invocations     int64 `json:"invocations"`
-	Completions     int64 `json:"completions"`
-	Failures        int64 `json:"failures"`
-	TotalDurationMs int64 `json:"total_duration_ms"`
+	Invocations     int64 `json:"invocations" yaml:"invocations"`
+	Completions     int64 `json:"completions" yaml:"completions"`
+	Failures        int64 `json:"failures" yaml:"failures"`
+	TotalDurationMs int64 `json:"total_duration_ms" yaml:"total_duration_ms"`
 }
 
 func (us *UsageStats) getOrCreateSkillStats(skillName string) *SkillStats {
