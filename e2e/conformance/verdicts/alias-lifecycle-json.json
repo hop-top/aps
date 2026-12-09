@@ -1,0 +1,75 @@
+{
+  "scenario_id": "alias-lifecycle-json",
+  "schema_version": "1",
+  "verdict": "pass",
+  "scored_at": "2026-12-09T03:03:48.248612Z",
+  "grader_version": "1.0.0",
+  "rules_version": "2026.05.12.1",
+  "tier": 3,
+  "facets": [
+    {
+      "factor": 3,
+      "status": "pass"
+    },
+    {
+      "factor": 11,
+      "status": "pass"
+    }
+  ],
+  "assertions": [
+    {
+      "id": "add-is-json",
+      "kind": "stream_discipline_pass",
+      "factor": 3,
+      "status": "pass",
+      "expected": "stream discipline OK"
+    },
+    {
+      "id": "alias-named",
+      "kind": "output_field_equals",
+      "factor": 3,
+      "status": "pass",
+      "observed": "ll",
+      "expected": "ll"
+    },
+    {
+      "id": "alias-target",
+      "kind": "output_field_equals",
+      "factor": 3,
+      "status": "pass",
+      "observed": "profile list",
+      "expected": "profile list"
+    },
+    {
+      "id": "add-exits-zero",
+      "kind": "exit_code_equals",
+      "factor": 11,
+      "status": "pass",
+      "observed": 0,
+      "expected": 0
+    },
+    {
+      "id": "delete-is-json",
+      "kind": "stream_discipline_pass",
+      "factor": 3,
+      "status": "pass",
+      "expected": "stream discipline OK"
+    },
+    {
+      "id": "deleted-alias-named",
+      "kind": "output_field_equals",
+      "factor": 3,
+      "status": "pass",
+      "observed": "ll",
+      "expected": "ll"
+    },
+    {
+      "id": "delete-exits-zero",
+      "kind": "exit_code_equals",
+      "factor": 11,
+      "status": "pass",
+      "observed": 0,
+      "expected": 0
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+schema_version: "1"
+binary: aps
+binary_version: 3033c97
+recorder: xrr
+recorder_version: 0.1.0-alpha.3
+recorded_at: 2026-12-09T03:03:14Z
+scenario_id: aps/webhook-toggle-json
+scenario_version: 1.0.0
+story_ref:
+  story_id: aps.conformance.webhook-toggle-json
+  story_path: story.yaml
+  content_hash: sha256:10554c9691571201f0995eba145c8b053e1e3ba76694f22a764f42365f2274c9
+steps:
+  - id: create_profile
+    cassette_dir: steps/create_profile/cassette
+    captures: steps/create_profile
+  - id: toggle_webhook
+    cassette_dir: steps/toggle_webhook/cassette
+    captures: steps/toggle_webhook

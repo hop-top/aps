@@ -1,0 +1,19 @@
+schema_version: "1"
+binary: aps
+binary_version: 3033c97
+recorder: xrr
+recorder_version: 0.1.0-alpha.3
+recorded_at: 2026-12-09T03:03:08Z
+scenario_id: aps/identity-init-json
+scenario_version: 1.0.0
+story_ref:
+  story_id: aps.conformance.identity-init-json
+  story_path: story.yaml
+  content_hash: sha256:46c9c100af7b44c35bd167d1a79edaca5dba037da0724e2ffba0dbb0766cf3a9
+steps:
+  - id: create_profile
+    cassette_dir: steps/create_profile/cassette
+    captures: steps/create_profile
+  - id: init_identity
+    cassette_dir: steps/init_identity/cassette
+    captures: steps/init_identity

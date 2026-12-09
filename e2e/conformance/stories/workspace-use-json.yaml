@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/hop-top/kit/main/contracts/story-schema.json
+schema_version: "1"
+story_id: aps.conformance.workspace-use-json
+title: Select the active workspace and read the result as a document
+binary: aps
+intent: |
+  An agent joins a shared workspace and makes it the default for later calls. The JSON result confirms which workspace is active and how many agents are online.
+steps:
+  - id: create_profile
+    intent: |
+      Create the profile the command acts on.
+    invoke: ["aps", "profile", "create", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: create_workspace
+    intent: |
+      Create the workspace the agent will use.
+    invoke: ["aps", "workspace", "create", "team", "--profile", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: use_workspace
+    intent: |
+      Make the workspace active and ask for the result as JSON.
+    invoke: ["aps", "workspace", "use", "team", "--profile", "worker", "--format", "json"]
+    capture: [exit_code, stdout, stderr]

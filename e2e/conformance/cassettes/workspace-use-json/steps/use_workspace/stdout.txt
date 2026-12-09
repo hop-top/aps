@@ -1,0 +1,5 @@
+{
+  "active": true,
+  "agents_online": 1,
+  "workspace": "team"
+}

@@ -1,0 +1,8 @@
+{
+  "workspace_id": "team",
+  "mode": "allow-list",
+  "allow_devices": [
+    "device1"
+  ],
+  "deny_devices": []
+}

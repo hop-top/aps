@@ -1,0 +1,55 @@
+schema_version: "1"
+scenario_id: org-snapshot-json
+description: >-
+  The global --format json renders the organigram snapshot as one document with nodes and edges, instead of the default tree drawing.
+binary: aps
+factor_coverage: [3, 11]
+tier: 3
+story_ref:
+  story_id: aps.conformance.org-snapshot-json
+  story_path: stories/org-snapshot-json.yaml
+  content_hash: "sha256:93bce05da84aeebffbf7f718d02835d19df74be812edc5d77892304e6c6af38d"
+steps:
+  - id: create_profile
+    invoke: ["aps", "profile", "create", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: create_report
+    invoke: ["aps", "profile", "create", "dev", "--reports-to", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: snapshot_org
+    invoke: ["aps", "org", "snapshot", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+assertions:
+  - id: snapshot-is-json
+    kind: stream_discipline_pass
+    on: snapshot_org
+    factor: 3
+  - id: snapshot-scope
+    kind: output_field_equals
+    on: snapshot_org
+    factor: 3
+    path: "scope.type"
+    value: "all"
+  - id: snapshot-nodes
+    kind: output_field_equals
+    on: snapshot_org
+    factor: 3
+    path: "nodes.#"
+    value: 2
+  - id: snapshot-edge-manager
+    kind: output_field_equals
+    on: snapshot_org
+    factor: 3
+    path: "edges.0.manager"
+    value: "worker"
+  - id: snapshot-edge-report
+    kind: output_field_equals
+    on: snapshot_org
+    factor: 3
+    path: "edges.0.report"
+    value: "dev"
+  - id: snapshot-exits-zero
+    kind: exit_code_equals
+    on: snapshot_org
+    factor: 11
+    value: 0

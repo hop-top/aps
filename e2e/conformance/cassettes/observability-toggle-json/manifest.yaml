@@ -1,0 +1,19 @@
+schema_version: "1"
+binary: aps
+binary_version: 3033c97
+recorder: xrr
+recorder_version: 0.1.0-alpha.3
+recorded_at: 2026-12-09T03:03:08Z
+scenario_id: aps/observability-toggle-json
+scenario_version: 1.0.0
+story_ref:
+  story_id: aps.conformance.observability-toggle-json
+  story_path: story.yaml
+  content_hash: sha256:70b9eb5dd427b06ac199f8e8e39f19a62038e3ffca7c7f04d1b8d7d5670fa815
+steps:
+  - id: create_profile
+    cassette_dir: steps/create_profile/cassette
+    captures: steps/create_profile
+  - id: toggle_observability
+    cassette_dir: steps/toggle_observability/cassette
+    captures: steps/toggle_observability

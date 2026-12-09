@@ -1,0 +1,44 @@
+schema_version: "1"
+scenario_id: identity-init-json
+description: >-
+  Initialising an identity prints one document naming the profile, its decentralised identifier, and the key location, and exits clean.
+binary: aps
+factor_coverage: [3, 11]
+tier: 3
+story_ref:
+  story_id: aps.conformance.identity-init-json
+  story_path: stories/identity-init-json.yaml
+  content_hash: "sha256:46c9c100af7b44c35bd167d1a79edaca5dba037da0724e2ffba0dbb0766cf3a9"
+steps:
+  - id: create_profile
+    invoke: ["aps", "profile", "create", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: init_identity
+    invoke: ["aps", "identity", "init", "--profile", "worker", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+assertions:
+  - id: init-is-json
+    kind: stream_discipline_pass
+    on: init_identity
+    factor: 3
+  - id: identity-profile
+    kind: output_field_equals
+    on: init_identity
+    factor: 3
+    path: "profile"
+    value: "worker"
+  - id: identity-did-reported
+    kind: output_field_present
+    on: init_identity
+    factor: 3
+    path: "did"
+  - id: identity-key-path-reported
+    kind: output_field_present
+    on: init_identity
+    factor: 3
+    path: "key_path"
+  - id: init-exits-zero
+    kind: exit_code_equals
+    on: init_identity
+    factor: 11
+    value: 0

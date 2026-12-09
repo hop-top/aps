@@ -129,6 +129,20 @@ As of the captures in `cassettes/` (see `verdicts/` for full facets):
 | `profile-lifecycle` | pass | F3 F7 F11 |
 | `capability-idempotent` | pass | F7 F11 |
 | `delete-confirm-gate` | pass | F6 F10 F11 |
+| `a2a-toggle-json` | pass | F3 F11 |
+| `acp-toggle-json` | pass | F3 F11 |
+| `adapter-create-json` | pass | F3 F11 |
+| `alias-lifecycle-json` | pass | F3 F11 |
+| `bundle-create-json` | pass | F3 F11 |
+| `capability-enable-json` | pass | F3 F7 F11 |
+| `identity-init-json` | pass | F3 F11 |
+| `observability-toggle-json` | pass | F3 F11 |
+| `org-snapshot-json` | pass | F3 F11 |
+| `policy-set-json` | pass | F3 F8 F11 |
+| `service-add-json` | pass | F3 F11 |
+| `squad-create-json` | pass | F3 F11 |
+| `webhook-toggle-json` | pass | F3 F11 |
+| `workspace-use-json` | pass | F3 F8 F11 |
 
 Factor rollup: every graded factor (F1, F3–F8, F10, F11) passes. The
 behaviors carrying the verdicts:
@@ -157,6 +171,24 @@ behaviors carrying the verdicts:
   mistyped subcommand and an undeclared `--format`, NOT_FOUND=3 for a
   missing profile, CONFLICT=4 for a duplicate create, UNAUTHORIZED=5
   for an unconfirmed destructive command.
+
+The `*-json` scenarios cover one write verb per command group under
+`--format json` and assert the success document's fields, not only the
+exit code: capability, bundle, workspace, adapter, service, policy,
+identity, a2a, acp, webhook, observability, squad, and alias; `org`
+has no write verb, so `org-snapshot-json` covers its structured read.
+Groups with no offline write scenario: session (no session can be
+created without tmux and a live agent; delete is confirm-gated),
+skill (install needs a skill directory the recorder cannot stage),
+directory (register and delete need a directory endpoint), action
+(run needs an action script in the profile), contact (needs a
+contacts adapter backend). Setup steps stay in the story so each
+scenario is self-contained.
+
+Three captures carry a value that changes on every re-record
+(`adapter-create-json` created_at, `identity-init-json` did,
+`org-snapshot-json` captured_at); their assertions pin field
+presence, not those values.
 
 If a regression re-introduces a defect, re-record and re-grade; the
 scenario library encodes the spec-correct expectation, so the verdict

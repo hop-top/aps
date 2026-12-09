@@ -1,0 +1,16 @@
+schema_version: "1"
+binary: aps
+binary_version: 3033c97
+recorder: xrr
+recorder_version: 0.1.0-alpha.3
+recorded_at: 2026-12-09T03:03:00Z
+scenario_id: aps/adapter-create-json
+scenario_version: 1.0.0
+story_ref:
+  story_id: aps.conformance.adapter-create-json
+  story_path: story.yaml
+  content_hash: sha256:19b4cbe6022268c823d113fedbc4a62a8dc06f8f90ca6c84096ce467f64d183e
+steps:
+  - id: create_adapter
+    cassette_dir: steps/create_adapter/cassette
+    captures: steps/create_adapter

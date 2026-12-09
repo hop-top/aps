@@ -1,0 +1,64 @@
+{
+  "scenario_id": "policy-set-json",
+  "schema_version": "1",
+  "verdict": "pass",
+  "scored_at": "2026-12-09T03:03:50.389512Z",
+  "grader_version": "1.0.0",
+  "rules_version": "2026.05.12.1",
+  "tier": 3,
+  "facets": [
+    {
+      "factor": 3,
+      "status": "pass"
+    },
+    {
+      "factor": 8,
+      "status": "pass"
+    },
+    {
+      "factor": 11,
+      "status": "pass"
+    }
+  ],
+  "assertions": [
+    {
+      "id": "set-is-json",
+      "kind": "stream_discipline_pass",
+      "factor": 3,
+      "status": "pass",
+      "expected": "stream discipline OK"
+    },
+    {
+      "id": "policy-workspace",
+      "kind": "output_field_equals",
+      "factor": 8,
+      "status": "pass",
+      "observed": "team",
+      "expected": "team"
+    },
+    {
+      "id": "policy-mode",
+      "kind": "output_field_equals",
+      "factor": 8,
+      "status": "pass",
+      "observed": "allow-list",
+      "expected": "allow-list"
+    },
+    {
+      "id": "policy-allowed-device",
+      "kind": "output_field_equals",
+      "factor": 8,
+      "status": "pass",
+      "observed": "device1",
+      "expected": "device1"
+    },
+    {
+      "id": "set-exits-zero",
+      "kind": "exit_code_equals",
+      "factor": 11,
+      "status": "pass",
+      "observed": 0,
+      "expected": 0
+    }
+  ]
+}

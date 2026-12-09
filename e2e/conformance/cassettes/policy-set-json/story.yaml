@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/hop-top/kit/main/contracts/story-schema.json
+schema_version: "1"
+story_id: aps.conformance.policy-set-json
+title: Set a workspace policy and read the result as a document
+binary: aps
+intent: |
+  An administrator restricts a workspace to named devices and needs the effective policy back as typed fields to confirm the change landed.
+steps:
+  - id: create_profile
+    intent: |
+      Create the profile the command acts on.
+    invoke: ["aps", "profile", "create", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: set_policy
+    intent: |
+      Restrict the workspace to one device and ask for the result as JSON.
+    invoke: ["aps", "policy", "set", "--mode", "allow-list", "--add-allow", "device1", "--workspace", "team", "--profile", "worker", "--format", "json"]
+    capture: [exit_code, stdout, stderr]

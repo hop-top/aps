@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/hop-top/kit/main/contracts/story-schema.json
+schema_version: "1"
+story_id: aps.conformance.capability-enable-json
+title: Enable a capability and read the change as a document
+binary: aps
+intent: |
+  An agent enables a built-in capability on a profile and needs to tell a real change from a no-op retry. The JSON result carries a changed flag, so a blind retry is observable and safe.
+steps:
+  - id: create_profile
+    intent: |
+      Create the profile the command acts on.
+    invoke: ["aps", "profile", "create", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: enable_first
+    intent: |
+      Enable the capability for the first time.
+    invoke: ["aps", "capability", "enable", "worker", "a2a", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+  - id: enable_again
+    intent: |
+      Reissue the identical enable, standing in for a retry.
+    invoke: ["aps", "capability", "enable", "worker", "a2a", "--format", "json"]
+    capture: [exit_code, stdout, stderr]

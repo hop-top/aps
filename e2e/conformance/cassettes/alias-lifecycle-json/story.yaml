@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/hop-top/kit/main/contracts/story-schema.json
+schema_version: "1"
+story_id: aps.conformance.alias-lifecycle-json
+title: Add and delete an alias and read each result as a document
+binary: aps
+intent: |
+  An agent defines a command shortcut and later removes it. Each call returns the alias it touched as a typed field.
+steps:
+  - id: add_alias
+    intent: |
+      Add the alias and ask for the result as JSON.
+    invoke: ["aps", "alias", "add", "ll", "profile", "list", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+  - id: delete_alias
+    intent: |
+      Delete the alias and ask for the result as JSON.
+    invoke: ["aps", "alias", "delete", "ll", "--format", "json"]
+    capture: [exit_code, stdout, stderr]

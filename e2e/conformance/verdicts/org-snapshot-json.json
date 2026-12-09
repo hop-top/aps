@@ -1,0 +1,68 @@
+{
+  "scenario_id": "org-snapshot-json",
+  "schema_version": "1",
+  "verdict": "pass",
+  "scored_at": "2026-12-09T03:03:50.319831Z",
+  "grader_version": "1.0.0",
+  "rules_version": "2026.05.12.1",
+  "tier": 3,
+  "facets": [
+    {
+      "factor": 3,
+      "status": "pass"
+    },
+    {
+      "factor": 11,
+      "status": "pass"
+    }
+  ],
+  "assertions": [
+    {
+      "id": "snapshot-is-json",
+      "kind": "stream_discipline_pass",
+      "factor": 3,
+      "status": "pass",
+      "expected": "stream discipline OK"
+    },
+    {
+      "id": "snapshot-scope",
+      "kind": "output_field_equals",
+      "factor": 3,
+      "status": "pass",
+      "observed": "all",
+      "expected": "all"
+    },
+    {
+      "id": "snapshot-nodes",
+      "kind": "output_field_equals",
+      "factor": 3,
+      "status": "pass",
+      "observed": 2,
+      "expected": 2
+    },
+    {
+      "id": "snapshot-edge-manager",
+      "kind": "output_field_equals",
+      "factor": 3,
+      "status": "pass",
+      "observed": "worker",
+      "expected": "worker"
+    },
+    {
+      "id": "snapshot-edge-report",
+      "kind": "output_field_equals",
+      "factor": 3,
+      "status": "pass",
+      "observed": "dev",
+      "expected": "dev"
+    },
+    {
+      "id": "snapshot-exits-zero",
+      "kind": "exit_code_equals",
+      "factor": 11,
+      "status": "pass",
+      "observed": 0,
+      "expected": 0
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+schema_version: "1"
+binary: aps
+binary_version: 3033c97
+recorder: xrr
+recorder_version: 0.1.0-alpha.3
+recorded_at: 2026-12-09T03:03:00Z
+scenario_id: aps/acp-toggle-json
+scenario_version: 1.0.0
+story_ref:
+  story_id: aps.conformance.acp-toggle-json
+  story_path: story.yaml
+  content_hash: sha256:7ffa9e64ae1fb4912bb5878ebeafcd69f0a3b70e1033847709cb5f30e3f8c91a
+steps:
+  - id: create_profile
+    cassette_dir: steps/create_profile/cassette
+    captures: steps/create_profile
+  - id: toggle_acp
+    cassette_dir: steps/toggle_acp/cassette
+    captures: steps/toggle_acp

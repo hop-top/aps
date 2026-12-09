@@ -1,0 +1,63 @@
+schema_version: "1"
+scenario_id: service-add-json
+description: >-
+  Adding a service prints one document naming the saved service and its validation state, and exits clean.
+binary: aps
+factor_coverage: [3, 11]
+tier: 3
+story_ref:
+  story_id: aps.conformance.service-add-json
+  story_path: stories/service-add-json.yaml
+  content_hash: "sha256:507deec14f5454a0a998ba1c4914e9c907daee64eef6dddbc1b2116ee0df9143"
+steps:
+  - id: create_profile
+    invoke: ["aps", "profile", "create", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: add_service
+    invoke: ["aps", "service", "add", "hook1", "--type", "webhook", "--profile", "worker", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+assertions:
+  - id: add-is-json
+    kind: stream_discipline_pass
+    on: add_service
+    factor: 3
+  - id: service-identified
+    kind: output_field_equals
+    on: add_service
+    factor: 3
+    path: "id"
+    value: "hook1"
+  - id: service-typed
+    kind: output_field_equals
+    on: add_service
+    factor: 3
+    path: "type"
+    value: "webhook"
+  - id: service-profile
+    kind: output_field_equals
+    on: add_service
+    factor: 3
+    path: "profile"
+    value: "worker"
+  - id: service-config-valid
+    kind: output_field_equals
+    on: add_service
+    factor: 3
+    path: "config_valid"
+    value: true
+  - id: service-saved-for-real
+    kind: output_field_equals
+    on: add_service
+    factor: 3
+    path: "dry_run"
+    value: false
+  - id: service-path-reported
+    kind: output_field_present
+    on: add_service
+    factor: 3
+    path: "saved"
+  - id: add-exits-zero
+    kind: exit_code_equals
+    on: add_service
+    factor: 11
+    value: 0

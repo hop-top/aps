@@ -1,0 +1,16 @@
+schema_version: "1"
+binary: aps
+binary_version: 3033c97
+recorder: xrr
+recorder_version: 0.1.0-alpha.3
+recorded_at: 2026-12-09T03:03:01Z
+scenario_id: aps/bundle-create-json
+scenario_version: 1.0.0
+story_ref:
+  story_id: aps.conformance.bundle-create-json
+  story_path: story.yaml
+  content_hash: sha256:1018409c08ef937aa873f8252c65cccf3522deb0d5315423d7f170c8eb839175
+steps:
+  - id: create_bundle
+    cassette_dir: steps/create_bundle/cassette
+    captures: steps/create_bundle

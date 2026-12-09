@@ -1,0 +1,22 @@
+schema_version: "1"
+binary: aps
+binary_version: 3033c97
+recorder: xrr
+recorder_version: 0.1.0-alpha.3
+recorded_at: 2026-12-09T03:03:01Z
+scenario_id: aps/capability-enable-json
+scenario_version: 1.0.0
+story_ref:
+  story_id: aps.conformance.capability-enable-json
+  story_path: story.yaml
+  content_hash: sha256:29b83e2f6ce8e2cf60947153cbd3ff72dd86d855d0871074736f12f6e81cc93d
+steps:
+  - id: create_profile
+    cassette_dir: steps/create_profile/cassette
+    captures: steps/create_profile
+  - id: enable_first
+    cassette_dir: steps/enable_first/cassette
+    captures: steps/enable_first
+  - id: enable_again
+    cassette_dir: steps/enable_again/cassette
+    captures: steps/enable_again

@@ -1,0 +1,16 @@
+schema_version: "1"
+binary: aps
+binary_version: 3033c97
+recorder: xrr
+recorder_version: 0.1.0-alpha.3
+recorded_at: 2026-12-09T03:03:13Z
+scenario_id: aps/squad-create-json
+scenario_version: 1.0.0
+story_ref:
+  story_id: aps.conformance.squad-create-json
+  story_path: story.yaml
+  content_hash: sha256:1cfe15bd09915497df01b32b218e417054cf39be07496e45ba3b0c9ff3299b91
+steps:
+  - id: create_squad
+    cassette_dir: steps/create_squad/cassette
+    captures: steps/create_squad

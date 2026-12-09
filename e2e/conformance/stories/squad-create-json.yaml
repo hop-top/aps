@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/hop-top/kit/main/contracts/story-schema.json
+schema_version: "1"
+story_id: aps.conformance.squad-create-json
+title: Create a squad and read the record as a document
+binary: aps
+intent: |
+  A team lead records a platform squad and needs the stored record back as typed fields to confirm its identity, type, and domain.
+steps:
+  - id: create_squad
+    intent: |
+      Create the squad and ask for the record as JSON.
+    invoke: ["aps", "squad", "create", "core", "--type", "platform", "--domain", "eng", "--golden-path-defined", "--format", "json"]
+    capture: [exit_code, stdout, stderr]

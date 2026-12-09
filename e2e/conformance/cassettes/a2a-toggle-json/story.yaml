@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/hop-top/kit/main/contracts/story-schema.json
+schema_version: "1"
+story_id: aps.conformance.a2a-toggle-json
+title: Toggle the A2A server and read the state as a document
+binary: aps
+intent: |
+  An agent switches the a2a capability on for a profile and needs the resulting state, including whether it is now enabled, as typed fields.
+steps:
+  - id: create_profile
+    intent: |
+      Create the profile the command acts on.
+    invoke: ["aps", "profile", "create", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: toggle_a2a
+    intent: |
+      Toggle the capability and ask for the state as JSON.
+    invoke: ["aps", "a2a", "toggle", "--profile", "worker", "--format", "json"]
+    capture: [exit_code, stdout, stderr]

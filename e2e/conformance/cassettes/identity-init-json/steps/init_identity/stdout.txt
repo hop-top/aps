@@ -1,0 +1,5 @@
+{
+  "profile": "worker",
+  "did": "did:key:z6Mkfi27L6MzU1osKVJx5Nf6aVwLCubhczXg6MMUoAL5NhDd",
+  "key_path": "/tmp/aps-12fcc-record/identity-init-json/data/profiles/worker/identity.key"
+}

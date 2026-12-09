@@ -1,0 +1,19 @@
+schema_version: "1"
+binary: aps
+binary_version: 3033c97
+recorder: xrr
+recorder_version: 0.1.0-alpha.3
+recorded_at: 2026-12-09T03:03:13Z
+scenario_id: aps/service-add-json
+scenario_version: 1.0.0
+story_ref:
+  story_id: aps.conformance.service-add-json
+  story_path: story.yaml
+  content_hash: sha256:507deec14f5454a0a998ba1c4914e9c907daee64eef6dddbc1b2116ee0df9143
+steps:
+  - id: create_profile
+    cassette_dir: steps/create_profile/cassette
+    captures: steps/create_profile
+  - id: add_service
+    cassette_dir: steps/add_service/cassette
+    captures: steps/add_service

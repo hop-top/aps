@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/hop-top/kit/main/contracts/story-schema.json
+schema_version: "1"
+story_id: aps.conformance.webhook-toggle-json
+title: Toggle the webhook receiver and read the state as a document
+binary: aps
+intent: |
+  An agent switches the webhook capability on for a profile and needs the resulting state, including whether it is now enabled, as typed fields.
+steps:
+  - id: create_profile
+    intent: |
+      Create the profile the command acts on.
+    invoke: ["aps", "profile", "create", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: toggle_webhook
+    intent: |
+      Toggle the capability and ask for the state as JSON.
+    invoke: ["aps", "webhook", "toggle", "--profile", "worker", "--format", "json"]
+    capture: [exit_code, stdout, stderr]

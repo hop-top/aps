@@ -1,0 +1,46 @@
+schema_version: "1"
+scenario_id: policy-set-json
+description: >-
+  Setting an access policy prints one document with the resulting mode and device lists, and exits clean.
+binary: aps
+factor_coverage: [3, 8, 11]
+tier: 3
+story_ref:
+  story_id: aps.conformance.policy-set-json
+  story_path: stories/policy-set-json.yaml
+  content_hash: "sha256:b3e9c66edf2adf5baf07c5690c99b6cfd4fdc9740a2c65d52a1b845d06656b11"
+steps:
+  - id: create_profile
+    invoke: ["aps", "profile", "create", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: set_policy
+    invoke: ["aps", "policy", "set", "--mode", "allow-list", "--add-allow", "device1", "--workspace", "team", "--profile", "worker", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+assertions:
+  - id: set-is-json
+    kind: stream_discipline_pass
+    on: set_policy
+    factor: 3
+  - id: policy-workspace
+    kind: output_field_equals
+    on: set_policy
+    factor: 8
+    path: "workspace_id"
+    value: "team"
+  - id: policy-mode
+    kind: output_field_equals
+    on: set_policy
+    factor: 8
+    path: "mode"
+    value: "allow-list"
+  - id: policy-allowed-device
+    kind: output_field_equals
+    on: set_policy
+    factor: 8
+    path: "allow_devices.0"
+    value: "device1"
+  - id: set-exits-zero
+    kind: exit_code_equals
+    on: set_policy
+    factor: 11
+    value: 0

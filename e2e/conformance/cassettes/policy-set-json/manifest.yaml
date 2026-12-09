@@ -1,0 +1,19 @@
+schema_version: "1"
+binary: aps
+binary_version: 3033c97
+recorder: xrr
+recorder_version: 0.1.0-alpha.3
+recorded_at: 2026-12-09T03:03:10Z
+scenario_id: aps/policy-set-json
+scenario_version: 1.0.0
+story_ref:
+  story_id: aps.conformance.policy-set-json
+  story_path: story.yaml
+  content_hash: sha256:b3e9c66edf2adf5baf07c5690c99b6cfd4fdc9740a2c65d52a1b845d06656b11
+steps:
+  - id: create_profile
+    cassette_dir: steps/create_profile/cassette
+    captures: steps/create_profile
+  - id: set_policy
+    cassette_dir: steps/set_policy/cassette
+    captures: steps/set_policy

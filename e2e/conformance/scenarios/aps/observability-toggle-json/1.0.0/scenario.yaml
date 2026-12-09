@@ -1,0 +1,45 @@
+schema_version: "1"
+scenario_id: observability-toggle-json
+description: >-
+  Toggling the observability capability prints one document with the resulting state for the profile, and exits clean.
+binary: aps
+factor_coverage: [3, 11]
+tier: 3
+story_ref:
+  story_id: aps.conformance.observability-toggle-json
+  story_path: stories/observability-toggle-json.yaml
+  content_hash: "sha256:70b9eb5dd427b06ac199f8e8e39f19a62038e3ffca7c7f04d1b8d7d5670fa815"
+steps:
+  - id: create_profile
+    invoke: ["aps", "profile", "create", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: toggle_observability
+    invoke: ["aps", "observability", "toggle", "--profile", "worker", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+assertions:
+  - id: toggle-is-json
+    kind: stream_discipline_pass
+    on: toggle_observability
+    factor: 3
+  - id: toggle-profile
+    kind: output_field_equals
+    on: toggle_observability
+    factor: 3
+    path: "profile"
+    value: "worker"
+  - id: toggle-enabled
+    kind: output_field_equals
+    on: toggle_observability
+    factor: 3
+    path: "enabled"
+    value: true
+  - id: toggle-reports-exporter
+    kind: output_field_present
+    on: toggle_observability
+    factor: 3
+    path: "exporter"
+  - id: toggle-exits-zero
+    kind: exit_code_equals
+    on: toggle_observability
+    factor: 11
+    value: 0
