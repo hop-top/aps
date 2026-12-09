@@ -88,7 +88,7 @@ aps workspace activity <workspace-id> [flags]
       --exclude string        Exclude event type category
   -f, --follow[=true|false]   Follow the activity log (live tail)
   -h, --help[=true|false]     help for activity
-      --json[=true|false]     JSON output
+      --json[=true|false]     Output as JSON (same as --format json; --format wins when both are given)
   -n, --limit int             Maximum number of events to display (default 50)
       --since string          Show events since duration (e.g. 1h, 30m, 7d) (default "24h")
   -t, --type string           Filter by event type: profile, action, device, workspace, conflict
@@ -133,7 +133,7 @@ aps workspace agents [flags]
 ```
       --cap string          Capability name to match
   -h, --help[=true|false]   help for agents
-      --json[=true|false]   Output as JSON
+      --json[=true|false]   Output as JSON (same as --format json; --format wins when both are given)
       --task string         Task description for fuzzy matching
 ```
 
@@ -174,7 +174,7 @@ aps workspace archive [workspace] [flags]
 ```
       --force[=true|false]   Skip confirmation
   -h, --help[=true|false]    help for archive
-      --json[=true|false]    Output as JSON
+      --json[=true|false]    Output as JSON (same as --format json; --format wins when both are given)
   -n, --note string          Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
 ```
 
@@ -220,7 +220,7 @@ aps workspace audit [workspace] [flags]
       --actor string        Filter by actor (agent ID)
       --event string        Filter by event type (supports glob, e.g. task.*)
   -h, --help[=true|false]   help for audit
-      --json[=true|false]   Output as JSON
+      --json[=true|false]   Output as JSON (same as --format json; --format wins when both are given)
       --limit int           Maximum results (default 25)
       --since string        Show events since duration (e.g. 1h, 24h)
 ```
@@ -263,7 +263,7 @@ aps workspace caps [flags]
 ```
       --agent string        Filter by agent profile ID
   -h, --help[=true|false]   help for caps
-      --json[=true|false]   Output as JSON
+      --json[=true|false]   Output as JSON (same as --format json; --format wins when both are given)
 ```
 
 ### Options inherited from parent commands
@@ -396,7 +396,7 @@ aps workspace conflicts resolve <conflict-id> [flags]
       --choice string        Event ID to choose as winner (for manual strategy)
       --force[=true|false]   Skip confirmation prompt
   -h, --help[=true|false]    help for resolve
-      --json[=true|false]    JSON output
+      --json[=true|false]    Output as JSON (same as --format json; --format wins when both are given)
       --strategy string      Resolution strategy: lww, manual (default "lww")
 ```
 
@@ -435,7 +435,7 @@ aps workspace conflicts show <conflict-id> [flags]
 
 ```
   -h, --help[=true|false]   help for show
-      --json[=true|false]   JSON output
+      --json[=true|false]   Output as JSON (same as --format json; --format wins when both are given)
 ```
 
 #### Options inherited from parent commands
@@ -477,7 +477,7 @@ aps workspace create <name> [flags]
 ```
       --description string         Workspace description
   -h, --help[=true|false]          help for create
-      --json[=true|false]          Output as JSON
+      --json[=true|false]          Output as JSON (same as --format json; --format wins when both are given)
   -n, --note string                Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
       --resolution-policy string   Conflict resolution policy (default "priority")
 ```
@@ -584,7 +584,7 @@ aps workspace ctx delete <key> [flags]
       --force[=true|false]       Skip confirmation
   -h, --help[=true|false]        help for delete
       --idempotency-key string   Idempotency key for replay. Same key + same tool replays the recorded output.
-      --json[=true|false]        Output as JSON
+      --json[=true|false]        Output as JSON (same as --format json; --format wins when both are given)
   -n, --note string              Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
 ```
 
@@ -634,7 +634,7 @@ aps workspace ctx get <key> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-      --json[=true|false]   Output as JSON
+      --json[=true|false]   Output as JSON (same as --format json; --format wins when both are given)
 ```
 
 #### Options inherited from parent commands
@@ -682,7 +682,7 @@ aps workspace ctx history <key> [flags]
 
 ```
   -h, --help[=true|false]   help for history
-      --json[=true|false]   Output as JSON
+      --json[=true|false]   Output as JSON (same as --format json; --format wins when both are given)
       --limit int           Maximum results (default 25)
 ```
 
@@ -768,7 +768,7 @@ aps workspace ctx set <key> <value> [flags]
 
 ```
   -h, --help[=true|false]      help for set
-      --json[=true|false]      Output as JSON
+      --json[=true|false]      Output as JSON (same as --format json; --format wins when both are given)
   -n, --note string            Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
       --private[=true|false]   Scope variable to the current profile (default: shared workspace-wide)
 ```
@@ -810,7 +810,7 @@ aps workspace join <workspace> [flags]
 
 ```
   -h, --help[=true|false]   help for join
-      --json[=true|false]   Output as JSON
+      --json[=true|false]   Output as JSON (same as --format json; --format wins when both are given)
   -n, --note string         Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
 ```
 
@@ -852,7 +852,7 @@ aps workspace leave [workspace] [flags]
 ```
       --force[=true|false]   Skip confirmation
   -h, --help[=true|false]    help for leave
-      --json[=true|false]    Output as JSON
+      --json[=true|false]    Output as JSON (same as --format json; --format wins when both are given)
   -n, --note string          Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
 ```
 
@@ -932,7 +932,7 @@ aps workspace members [workspace] [flags]
 
 ```
   -h, --help[=true|false]   help for members
-      --json[=true|false]   Output as JSON
+      --json[=true|false]   Output as JSON (same as --format json; --format wins when both are given)
 ```
 
 ### Options inherited from parent commands
@@ -982,7 +982,7 @@ aps workspace policy [workspace] [flags]
 
 ```
   -h, --help[=true|false]   help for policy
-      --json[=true|false]   Output as JSON
+      --json[=true|false]   Output as JSON (same as --format json; --format wins when both are given)
       --key string          Resource key for override (use with --set)
   -n, --note string         Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
       --set string          Set default resolution strategy
@@ -1035,7 +1035,7 @@ aps workspace remove <agent> [workspace] [flags]
       --force[=true|false]       Skip confirmation
   -h, --help[=true|false]        help for remove
       --idempotency-key string   Idempotency key for replay. Same key + same tool replays the recorded output.
-      --json[=true|false]        Output as JSON
+      --json[=true|false]        Output as JSON (same as --format json; --format wins when both are given)
   -n, --note string              Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
 ```
 
@@ -1078,7 +1078,7 @@ aps workspace role <agent> [role] [workspace] [flags]
 
 ```
   -h, --help[=true|false]   help for role
-      --json[=true|false]   Output as JSON
+      --json[=true|false]   Output as JSON (same as --format json; --format wins when both are given)
   -n, --note string         Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
 ```
 
@@ -1126,7 +1126,7 @@ aps workspace send <recipient> [flags]
   -h, --help[=true|false]        help for send
       --idempotency-key string   Idempotency key for replay. Same key + same tool replays the recorded output.
       --input string             Task input (JSON string, @file, or - for stdin)
-      --json[=true|false]        Output as JSON
+      --json[=true|false]        Output as JSON (same as --format json; --format wins when both are given)
   -n, --note string              Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
       --set strings              Set key=value input pairs
       --timeout string           Task timeout (e.g. 5m, 1h)
@@ -1167,7 +1167,7 @@ aps workspace show [workspace] [flags]
 
 ```
   -h, --help[=true|false]   help for show
-      --json[=true|false]   Output as JSON
+      --json[=true|false]   Output as JSON (same as --format json; --format wins when both are given)
 ```
 
 ### Options inherited from parent commands
@@ -1213,7 +1213,7 @@ aps workspace sync <workspace-id> [flags]
       --device string            Device ID to sync (defaults to current device)
   -h, --help[=true|false]        help for sync
       --idempotency-key string   Idempotency key for replay. Same key + same tool replays the recorded output.
-      --json[=true|false]        JSON output
+      --json[=true|false]        Output as JSON (same as --format json; --format wins when both are given)
   -n, --note string              Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
 ```
 
@@ -1252,7 +1252,7 @@ aps workspace task <task-id> [flags]
 
 ```
   -h, --help[=true|false]   help for task
-      --json[=true|false]   Output as JSON
+      --json[=true|false]   Output as JSON (same as --format json; --format wins when both are given)
 ```
 
 ### Options inherited from parent commands
@@ -1291,7 +1291,7 @@ aps workspace tasks [workspace] [flags]
 ```
       --agent string        Filter by agent (sender or recipient)
   -h, --help[=true|false]   help for tasks
-      --json[=true|false]   Output as JSON
+      --json[=true|false]   Output as JSON (same as --format json; --format wins when both are given)
       --limit int           Maximum results (default 25)
       --status string       Filter by status (submitted, working, completed, failed, cancelled)
 ```

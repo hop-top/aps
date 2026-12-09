@@ -24,6 +24,9 @@ reference), so rerunning overwrites existing files with identical
 content for the same binary. --dry-run is opted out because the
 preview would have to list the same files the command writes.
 
+With --format json or yaml, prints one document (path) instead of
+the confirmation line.
+
 Idempotent overwrite: safe to rerun. No network calls.
 
 ```

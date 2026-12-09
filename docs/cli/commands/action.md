@@ -99,7 +99,10 @@ Payload sources are mutually exclusive: --payload-file reads the
 named file into the action's stdin; --payload-stdin streams the
 current process stdin through. Without either flag aps inherits
 stdin directly. The inherited --dry-run global previews the
-resolved action path without executing.
+resolved action path without executing; with --format json or yaml
+the preview is one document (profile, action, path, dry_run). A real
+run streams the script's own stdout and stderr and prints no
+document.
 
 Mutating: invokes an opaque user-supplied script whose side effects
 aps cannot enumerate. Idempotency is conditional on the action.
@@ -148,6 +151,9 @@ Show the resolved metadata for a single action under the named
 profile: id, title, inferred runtime type, on-disk path, and whether
 the action declares stdin input. Useful before invoking aps action
 run to confirm what will execute.
+
+Output respects the global --format flag: json and yaml emit one
+document (id, title, type, path, accepts_stdin).
 
 Read-only: loads the action record from the profile's actions/
 directory and prints it. Idempotent.
