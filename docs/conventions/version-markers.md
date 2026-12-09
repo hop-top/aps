@@ -45,7 +45,7 @@ tag=$(git describe --tags --abbrev=0 --match 'aps/v*')
 git grep -l '<surface>' "$tag" -- docs internal   # empty output = unreleased
 ```
 
-Generated pages (`docs/cli/commands.md`, cog regions) carry no callout; they
+Generated pages (`docs/cli/commands.md`, `docs/cli/commands/*.md`, cog regions) carry no callout; they
 render from the tree they are built on.
 
 ## Who converts or removes

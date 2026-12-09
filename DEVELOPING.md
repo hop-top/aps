@@ -61,9 +61,20 @@ The source of truth is metadata in code:
 
 The site's `reference/cli.md` embeds a generated global-flags block and
 top-level command table (`climd --top`); the full reference is
-`docs/cli/commands.md` (`climd`). Hand-written `aps ...` examples on site
+`docs/cli/commands.md` (`climd --index`: group table and root command) plus
+one `docs/cli/commands/<group>.md` per top-level command with all its
+subcommands (`climd --group <group>`). Hand-written `aps ...` examples on site
 pages are checked against the command tree by `make lint-docs`; mark an
 illustrative line with a trailing `# docs-check: skip`.
+
+Adding a top-level command: `make docs-gen` first creates the missing
+`docs/cli/commands/<group>.md` stub (cog block only; existing files are
+never overwritten), then fills it. `make docs-check` fails when a
+top-level command has no page or a page matches no command, and prints
+the stub to create. Hidden and deprecated commands are not listed, and
+a page for one is reported as an orphan. The cog blocks call a `climd`
+binary that the make targets build once (`CLIMD_BIN`); run directly,
+they fall back to `go run`.
 
 To change a generated table: edit the metadata (or the renderer), then
 `make docs-gen`, and commit both. Editing the rendered region by hand
