@@ -429,7 +429,7 @@ input, prints the plan (including that conflict) and writes nothing.`,
 				"color":        config.Color,
 				"force":        force,
 			}, effects...)
-			return err
+			return dryrun.Wrap(err)
 		}
 
 		if force {
@@ -557,7 +557,7 @@ from the profile id and overwrite the existing value when set.
 			map[string]any{"id": id, "fields": dedupeStrings(fields)},
 			dryrun.Effect("update", "profile:"+id, true, "set "+strings.Join(dedupeStrings(fields), ", ")),
 		); done {
-			return err
+			return dryrun.Wrap(err)
 		}
 
 		// T-1291 — attach --note to ctx BEFORE the save so the
@@ -772,7 +772,7 @@ func previewCapabilityChange(cmd *cobra.Command, profileID, capName string, add 
 		plan.Warnings = []string{"'" + capName + "' not on '" + profileID + "'; nothing to change"}
 	}
 	_, err = dryrun.PreviewWith(cmd, plan)
-	return err
+	return dryrun.Wrap(err)
 }
 
 var profileRemoveCapCmd = &cobra.Command{

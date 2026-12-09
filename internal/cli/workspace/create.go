@@ -50,7 +50,7 @@ prints the plan and creates nothing.`,
 					map[string]any{"name": name, "owner": profile, "description": description, "resolution_policy": policy},
 					dryrun.Effect("create", "workspace:"+name, true, "owned by "+profile+"; undo with: aps workspace remove"),
 				)
-				return err
+				return dryrun.Wrap(err)
 			}
 
 			// Interactive prompts when flags not provided and stdin is a

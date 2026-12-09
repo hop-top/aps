@@ -13,6 +13,8 @@
 package dryrun
 
 import (
+	"errors"
+
 	"github.com/spf13/cobra"
 	kitcli "hop.top/kit/go/console/cli"
 )
@@ -30,10 +32,31 @@ func PreviewWith(cmd *cobra.Command, plan kitcli.Plan) (bool, error) {
 	if !kitcli.IsDryRun(cmd) {
 		return false, nil
 	}
-	return true, kitcli.RenderPlan(cmd, plan)
+	return true, Wrap(kitcli.RenderPlan(cmd, plan))
 }
 
 // Effect builds a plan effect. Detail is optional.
 func Effect(kind, target string, reversible bool, detail string) kitcli.Effect {
 	return kitcli.Effect{Kind: kind, Target: target, Reversible: reversible, Detail: detail}
+}
+
+// planError marks an error already wrapped by Wrap so a second Wrap on
+// the way up the call chain adds no second prefix.
+type planError struct{ err error }
+
+func (e *planError) Error() string { return "dry-run plan: " + e.err.Error() }
+func (e *planError) Unwrap() error { return e.err }
+
+// Wrap adds the dry-run context to err and keeps the cause reachable
+// through errors.Is and errors.As, so typed errors keep their class.
+// It returns nil for nil and leaves an already wrapped error alone.
+func Wrap(err error) error {
+	if err == nil {
+		return nil
+	}
+	var pe *planError
+	if errors.As(err, &pe) {
+		return err
+	}
+	return &planError{err: err}
 }

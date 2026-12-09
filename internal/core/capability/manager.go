@@ -44,7 +44,7 @@ func PlanInstall(name string) (string, error) {
 	return dest, nil
 }
 
-// Install creates a new capability from a source (local copy for now)
+// Install creates a new capability from a source (local copy for now).
 func Install(name, source string) error {
 	dest, err := PlanInstall(name)
 	if err != nil {
@@ -82,7 +82,7 @@ func Install(name, source string) error {
 // path the symlink would be created at, or the error Link would return.
 // It touches nothing on disk.
 func PlanLink(name, target string) (Capability, string, error) {
-	cap, err := LoadCapability(name)
+	capRec, err := LoadCapability(name)
 	if err != nil {
 		return Capability{}, "", err
 	}
@@ -101,12 +101,12 @@ func PlanLink(name, target string) (Capability, string, error) {
 	if _, err := os.Lstat(resolvedTarget); err == nil {
 		return Capability{}, "", fmt.Errorf("target '%s' already exists", resolvedTarget)
 	}
-	return cap, resolvedTarget, nil
+	return capRec, resolvedTarget, nil
 }
 
-// Link creates a symlink to the capability
+// Link creates a symlink to the capability.
 func Link(name, target string) error {
-	cap, resolvedTarget, err := PlanLink(name, target)
+	capRec, resolvedTarget, err := PlanLink(name, target)
 	if err != nil {
 		return err
 	}
@@ -117,12 +117,12 @@ func Link(name, target string) error {
 	}
 
 	// Create symlink: Target -> Capability Path
-	if err := os.Symlink(cap.Path, resolvedTarget); err != nil {
+	if err := os.Symlink(capRec.Path, resolvedTarget); err != nil {
 		return err
 	}
 
-	cap.Links[resolvedTarget] = cap.Path
-	return saveMetadata(cap)
+	capRec.Links[resolvedTarget] = capRec.Path
+	return saveMetadata(capRec)
 }
 
 // Delete removes a capability.
@@ -157,7 +157,7 @@ func Delete(name string) error {
 func PlanAdopt(target, name string) (absTarget, dest string, err error) {
 	absTarget, err = filepath.Abs(target)
 	if err != nil {
-		return "", "", err
+		return "", "", fmt.Errorf("resolving %q: %w", target, err)
 	}
 	if _, err := os.Stat(absTarget); err != nil {
 		return "", "", fmt.Errorf("target '%s' does not exist", absTarget)

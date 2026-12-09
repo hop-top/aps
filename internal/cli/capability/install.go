@@ -39,13 +39,13 @@ destination and the copy) and installs nothing.`,
 			}
 			dest, err := capability.PlanInstall(name)
 			if err != nil {
-				return err
+				return fmt.Errorf("install: %w", err)
 			}
 			if done, err := dryrun.Preview(cmd,
-				map[string]any{"name": name, "source": args[0]},
+				map[string]any{argName: name, "source": args[0]},
 				dryrun.Effect("create", "capability:"+name, true, "copy "+args[0]+" to "+dest+"; undo with: aps capability delete "+name),
 			); done {
-				return err
+				return dryrun.Wrap(err)
 			}
 			ctx := cmd.Context()
 			r := progress.FromContext(ctx)

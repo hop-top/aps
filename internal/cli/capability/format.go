@@ -123,6 +123,9 @@ type pairDoc struct {
 	Changed    bool   `json:"changed"    yaml:"changed"`
 }
 
+// argName is the key of the capability name in a dry-run plan.
+const argName = "name"
+
 // deleteDoc is the document of a successful `capability delete`.
 type deleteDoc struct {
 	Name    string `json:"name"    yaml:"name"`

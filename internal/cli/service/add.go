@@ -476,5 +476,5 @@ func previewAdd(cmd *cobra.Command, id string, opts addOptions, resolved core.Re
 		plan.Warnings = append(plan.Warnings, "service config is invalid: a real run saves nothing and fails")
 	}
 	_, err := dryrun.PreviewWith(cmd, plan)
-	return err
+	return dryrun.Wrap(err)
 }

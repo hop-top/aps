@@ -37,18 +37,18 @@ symlink back and the new record) and touches nothing.`,
 			}
 			absTarget, dest, err := capability.PlanAdopt(args[0], name)
 			if err != nil {
-				return err
+				return fmt.Errorf("adopt: %w", err)
 			}
 			if done, err := dryrun.Preview(cmd,
-				map[string]any{"path": args[0], "name": name},
+				map[string]any{"path": args[0], argName: name},
 				dryrun.Effect("move", absTarget, true, "into "+dest),
 				dryrun.Effect("create", absTarget, true, "symlink back to the moved path"),
 				dryrun.Effect("create", "capability:"+name, true, "undo with: aps capability delete "+name+" --force"),
 			); done {
-				return err
+				return dryrun.Wrap(err)
 			}
 			if err := capability.Adopt(args[0], name); err != nil {
-				return err
+				return fmt.Errorf("adopt: %w", err)
 			}
 			return docOut(cmd,
 				func() (any, error) {

@@ -47,10 +47,10 @@ the token. Idempotent on already-absent records.`,
 			}
 
 			if done, err := dryrun.Preview(cmd,
-				map[string]any{"name": name, "force": force, "links": len(cap.Links)},
+				map[string]any{argName: name, "force": force, "links": len(cap.Links)},
 				dryrun.Effect("delete", "capability:"+name, false, "removes "+cap.Path+" and its symlinks"),
 			); done {
-				return err
+				return dryrun.Wrap(err)
 			}
 
 			if err := capability.Delete(name); err != nil {

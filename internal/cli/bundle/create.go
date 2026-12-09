@@ -68,7 +68,7 @@ func runCreate(cmd *cobra.Command, name string, force bool) error {
 		map[string]any{"name": name, "force": force},
 		dryrun.Effect("create", dest, !force, "scaffold bundle file"),
 	); done {
-		return err
+		return dryrun.Wrap(err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
