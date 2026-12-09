@@ -13,7 +13,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func isolateStore(t *testing.T) string {
+func isolateStore(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("APS_DATA_PATH", filepath.Join(dir, "data"))
@@ -23,7 +23,6 @@ func isolateStore(t *testing.T) string {
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(dir, "cache"))
 	t.Setenv("HOME", filepath.Join(dir, "home"))
 	t.Setenv("EDITOR", "true")
-	return dir
 }
 
 // runBundle runs `aps bundle <args>` in-process under a root that

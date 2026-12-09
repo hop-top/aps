@@ -206,7 +206,7 @@ func runAddMapping(opts linkOpts) error {
 	err = messengerManager.AddMapping(opts.deviceName, opts.profileID, channelID, action)
 	if err != nil {
 		if msgtypes.IsMappingConflict(err) {
-			fmt.Fprintf(noteWriter(opts.jsonOut), "Error: %s\n", err)
+			_, _ = fmt.Fprintf(noteWriter(opts.jsonOut), "Error: %s\n", err)
 			return err
 		}
 		return err

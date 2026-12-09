@@ -33,15 +33,15 @@ Example:
 				return renderDoc(w, format, verifyDoc{DID: did, Resolved: true, DIDDocument: plain(doc)})
 			}
 
-			fmt.Fprintf(w, "DID: %s\n", did)
-			fmt.Fprintf(w, "Resolved: true\n")
+			_, _ = fmt.Fprintf(w, "DID: %s\n", did)
+			_, _ = fmt.Fprintf(w, "Resolved: true\n")
 
 			data, err := json.MarshalIndent(doc, "", "  ")
 			if err != nil {
 				return fmt.Errorf("failed to format DID document: %w", err)
 			}
 
-			fmt.Fprintf(w, "\nDID Document:\n%s\n", string(data))
+			_, _ = fmt.Fprintf(w, "\nDID Document:\n%s\n", string(data))
 
 			return nil
 		},

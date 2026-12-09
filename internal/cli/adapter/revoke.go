@@ -101,15 +101,15 @@ func runRevoke(deviceID, profileID string, force, dryRun, revokeAll, jsonOut, qu
 
 	if !force {
 		nw := noteWriter(jsonOut)
-		fmt.Fprintf(nw, "  Device: %s\n", device.AdapterName)
-		fmt.Fprintf(nw, "  Status: %s\n\n", device.Status)
+		_, _ = fmt.Fprintf(nw, "  Device: %s\n", device.AdapterName)
+		_, _ = fmt.Fprintf(nw, "  Status: %s\n\n", device.Status)
 
 		confirmed, err := prompt.Confirm("Revoke this device?")
 		if err != nil {
 			return err
 		}
 		if !confirmed {
-			fmt.Fprintln(nw, "  Cancelled.")
+			_, _ = fmt.Fprintln(nw, "  Cancelled.")
 			if jsonOut {
 				return emitDoc(map[string]any{
 					"device_id": deviceID,
@@ -184,9 +184,9 @@ func revokeAllDevices(registry *mobile.Registry, profileID string, force, dryRun
 
 	if !force {
 		nw := noteWriter(jsonOut)
-		fmt.Fprintf(nw, "  Revoke ALL %d devices for profile '%s'?\n\n", len(active), profileID)
+		_, _ = fmt.Fprintf(nw, "  Revoke ALL %d devices for profile '%s'?\n\n", len(active), profileID)
 		for _, d := range active {
-			fmt.Fprintf(nw, "    %s  %s (%s)\n", dimStyle.Render(string(d.AdapterID)), d.AdapterName, d.Status)
+			_, _ = fmt.Fprintf(nw, "    %s  %s (%s)\n", dimStyle.Render(d.AdapterID), d.AdapterName, d.Status)
 		}
 
 		confirmed, err := prompt.Confirm(
@@ -195,7 +195,7 @@ func revokeAllDevices(registry *mobile.Registry, profileID string, force, dryRun
 			return err
 		}
 		if !confirmed {
-			fmt.Fprintln(nw, "  Cancelled.")
+			_, _ = fmt.Fprintln(nw, "  Cancelled.")
 			if jsonOut {
 				return emitDoc(map[string]any{"revoked": 0, "profile": profileID})
 			}

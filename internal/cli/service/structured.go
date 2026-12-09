@@ -14,6 +14,7 @@ import (
 	"hop.top/aps/internal/cli/globals"
 	"hop.top/aps/internal/core"
 	msgtypes "hop.top/aps/internal/core/messenger"
+	"hop.top/aps/internal/core/msgroute"
 	"hop.top/aps/internal/logging"
 )
 
@@ -157,28 +158,33 @@ func newShowDoc(service *core.ServiceConfig) showDoc {
 		if err != nil {
 			doc.RoutingError = err.Error()
 		} else {
-			rd := &routingDoc{File: table.Source(), Routes: []routeDoc{}}
-			if service.Routing.Contacts != nil {
-				src := strings.TrimSpace(service.Routing.Contacts.Path)
-				if src == "" {
-					src = "inline"
-				}
-				rd.Contacts, rd.Count = src, len(table.Contacts())
-			} else if c := table.Contacts(); len(c) > 0 {
-				rd.Contacts, rd.Count = table.Source(), len(c)
-			}
-			routes := table.Routes()
-			for i, r := range routes {
-				rd.Routes = append(rd.Routes, routeDoc{
-					Match: r.Match, Profile: r.Profile, Action: r.Action,
-					Terminal: i == len(routes)-1,
-				})
-			}
-			doc.Routing = rd
+			doc.Routing = newRoutingDoc(service, table)
 		}
 	}
 	doc.Auth = newAuthDoc(service)
 	return doc
+}
+
+// newRoutingDoc mirrors the human routing block for a loaded table.
+func newRoutingDoc(service *core.ServiceConfig, table *msgroute.Table) *routingDoc {
+	rd := &routingDoc{File: table.Source(), Routes: []routeDoc{}}
+	if service.Routing.Contacts != nil {
+		src := strings.TrimSpace(service.Routing.Contacts.Path)
+		if src == "" {
+			src = "inline"
+		}
+		rd.Contacts, rd.Count = src, len(table.Contacts())
+	} else if c := table.Contacts(); len(c) > 0 {
+		rd.Contacts, rd.Count = table.Source(), len(c)
+	}
+	routes := table.Routes()
+	for i, r := range routes {
+		rd.Routes = append(rd.Routes, routeDoc{
+			Match: r.Match, Profile: r.Profile, Action: r.Action,
+			Terminal: i == len(routes)-1,
+		})
+	}
+	return rd
 }
 
 // newAuthDoc mirrors printAuth: nil for non-message services, a "none"
@@ -194,7 +200,7 @@ func newAuthDoc(service *core.ServiceConfig) *authDoc {
 			return &authDoc{Scheme: "none"}
 		}
 		return &authDoc{
-			Scheme: string(auth.Scheme), Header: auth.Header,
+			Scheme: auth.Scheme, Header: auth.Header,
 			SecretBinding: auth.SecretBinding, Payload: auth.Payload,
 			MinSecretBytes:  auth.MinSecretBytes,
 			TimestampHeader: auth.TimestampHeader, ReplayIDHeader: auth.ReplayHeader,
@@ -450,7 +456,7 @@ func runTestStructured(cmd *cobra.Command, format string, service *core.ServiceC
 		if err := emitDoc(cmd, format, doc); err != nil {
 			return err
 		}
-		return urlErr
+		return fmt.Errorf("resolve webhook url: %w", urlErr)
 	}
 	if !opts.probe {
 		return emitDoc(cmd, format, doc)

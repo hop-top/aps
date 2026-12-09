@@ -776,7 +776,7 @@ disk writes. Idempotent up to filesystem drift between calls.`,
 		if f, ok := profileDocFormat(); ok {
 			resolvedBundles, err := core.ResolveBundlesForProfile(profile)
 			if err != nil {
-				fmt.Fprintf(cmd.ErrOrStderr(), "Warning: bundle resolution error: %v\n", err)
+				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "Warning: bundle resolution error: %v\n", err)
 			}
 			return output.Render(cmd.OutOrStdout(), f, buildProfileStatusDoc(id, bundleNames, resolvedBundles))
 		}
@@ -1144,7 +1144,7 @@ fires with the --note metadata attached.`,
 					id, len(ids), strings.Join(ids, ", "),
 				)
 			}
-			fmt.Fprintf(cmd.ErrOrStderr(),
+			_, _ = fmt.Fprintf(cmd.ErrOrStderr(),
 				"Warning: %d profile(s) report to %q and will be left with a dangling reports_to: %s\n",
 				len(ids), id, strings.Join(ids, ", "))
 		}

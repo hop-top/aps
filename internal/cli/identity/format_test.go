@@ -13,7 +13,7 @@ import (
 	"hop.top/aps/internal/core"
 )
 
-func run(t *testing.T, profile string, args ...string) (string, string, error) {
+func run(t *testing.T, profile string, args ...string) (string, error) {
 	t.Helper()
 	vp := viper.New()
 	vp.Set("profile", profile)
@@ -28,7 +28,7 @@ func run(t *testing.T, profile string, args ...string) (string, string, error) {
 	root.SetErr(&errb)
 	root.SetArgs(append([]string{"identity"}, args...))
 	err := root.Execute()
-	return out.String(), errb.String(), err
+	return out.String(), err
 }
 
 func decode(t *testing.T, format, out string) map[string]any {
@@ -54,7 +54,7 @@ func TestIdentityStructuredFormats(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			out, _, err := run(t, "alice", "init", "--format", format)
+			out, err := run(t, "alice", "init", "--format", format)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -67,7 +67,7 @@ func TestIdentityStructuredFormats(t *testing.T) {
 				t.Errorf("init output carries key material: %q", out)
 			}
 
-			out, _, err = run(t, "alice", "show", "--format", format)
+			out, err = run(t, "alice", "show", "--format", format)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -86,7 +86,7 @@ func TestIdentityStructuredFormats(t *testing.T) {
 				t.Errorf("did_document keeps json field names, got %v", dd)
 			}
 
-			out, _, err = run(t, "", "verify", did, "--format", format)
+			out, err = run(t, "", "verify", did, "--format", format)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -95,7 +95,7 @@ func TestIdentityStructuredFormats(t *testing.T) {
 				t.Errorf("verify doc = %v", m)
 			}
 
-			out, _, err = run(t, "alice", "badge", "issue", "--capability", "billing", "--format", format)
+			out, err = run(t, "alice", "badge", "issue", "--capability", "billing", "--format", format)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -105,7 +105,7 @@ func TestIdentityStructuredFormats(t *testing.T) {
 				t.Fatalf("badge issue doc = %v", m)
 			}
 
-			out, _, err = run(t, "", "badge", "verify", path, "--format", format)
+			out, err = run(t, "", "badge", "verify", path, "--format", format)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -122,14 +122,14 @@ func TestIdentityHumanOutputUnchanged(t *testing.T) {
 	if err := core.CreateProfile("alice", core.Profile{DisplayName: "alice"}); err != nil {
 		t.Fatal(err)
 	}
-	out, _, err := run(t, "alice", "init")
+	out, err := run(t, "alice", "init")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(out, "Identity initialized for profile: alice\nDID:      did:key:") || !strings.Contains(out, "\nKey path: ") {
 		t.Errorf("human init output = %q", out)
 	}
-	out, _, _ = run(t, "alice", "show")
+	out, _ = run(t, "alice", "show")
 	if !strings.HasPrefix(out, "Profile:  alice\nDID:      did:key:") || !strings.Contains(out, "\nDID Document:\n{") {
 		t.Errorf("human show output = %q", out)
 	}

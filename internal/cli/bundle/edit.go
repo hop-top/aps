@@ -2,7 +2,6 @@ package bundle
 
 import (
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -121,7 +120,7 @@ func copyBuiltinToUser(cmd *cobra.Command, name, dest string) error {
 
 	// The note is prose: stdout for the human view, stderr when stdout
 	// carries a structured document.
-	var noteTo io.Writer = cmd.OutOrStdout()
+	noteTo := cmd.OutOrStdout()
 	if _, ok := docFormat(cmd); ok {
 		noteTo = cmd.ErrOrStderr()
 	}

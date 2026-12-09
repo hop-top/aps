@@ -56,20 +56,20 @@ Profile is supplied via the tool-level --profile global:
 				return renderDoc(w, format, out)
 			}
 
-			fmt.Fprintf(w, "Profile:  %s\n", profileID)
-			fmt.Fprintf(w, "DID:      %s\n", did)
+			_, _ = fmt.Fprintf(w, "Profile:  %s\n", profileID)
+			_, _ = fmt.Fprintf(w, "DID:      %s\n", did)
 
 			if profile.Identity.KeyPath != "" {
-				fmt.Fprintf(w, "Key path: %s\n", profile.Identity.KeyPath)
+				_, _ = fmt.Fprintf(w, "Key path: %s\n", profile.Identity.KeyPath)
 			}
 
 			if len(profile.Identity.Badges) > 0 {
-				fmt.Fprintf(w, "Badges:   %v\n", profile.Identity.Badges)
+				_, _ = fmt.Fprintf(w, "Badges:   %v\n", profile.Identity.Badges)
 			}
 
 			if resolved {
 				data, _ := json.MarshalIndent(doc, "", "  ")
-				fmt.Fprintf(w, "\nDID Document:\n%s\n", string(data))
+				_, _ = fmt.Fprintf(w, "\nDID Document:\n%s\n", string(data))
 			}
 
 			return nil

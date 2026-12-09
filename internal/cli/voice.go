@@ -71,7 +71,7 @@ with --format json or yaml, one document (state, running). Used as
 a quick liveness probe before invoking aps voice start.
 
 Read-only: no daemon state mutation. Idempotent.`,
-	RunE: func(cmd *cobra.Command, args []string) error {
+	RunE: func(cmd *cobra.Command, _ []string) error {
 		mgr := voice.NewBackendManager(voice.GlobalBackendConfig{})
 		running := mgr.IsRunning()
 		human := "stopped"

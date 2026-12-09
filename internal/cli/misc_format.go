@@ -66,11 +66,11 @@ func writeActionShow(w io.Writer, format string, a *actionDoc) error {
 	if format != "" {
 		return miscRenderDoc(w, format, a)
 	}
-	fmt.Fprintf(w, "ID: %s\n", a.ID)
-	fmt.Fprintf(w, "Title: %s\n", a.Title)
-	fmt.Fprintf(w, "Type: %s\n", a.Type)
-	fmt.Fprintf(w, "Path: %s\n", a.Path)
-	fmt.Fprintf(w, "Accepts Stdin: %v\n", a.AcceptsStdin)
+	_, _ = fmt.Fprintf(w, "ID: %s\n", a.ID)
+	_, _ = fmt.Fprintf(w, "Title: %s\n", a.Title)
+	_, _ = fmt.Fprintf(w, "Type: %s\n", a.Type)
+	_, _ = fmt.Fprintf(w, "Path: %s\n", a.Path)
+	_, _ = fmt.Fprintf(w, "Accepts Stdin: %v\n", a.AcceptsStdin)
 	return nil
 }
 
@@ -78,8 +78,8 @@ func writeActionPreview(w io.Writer, format, profileID, actionID, path string) e
 	if format != "" {
 		return miscRenderDoc(w, format, actionPreviewDoc{Profile: profileID, Action: actionID, Path: path, DryRun: true})
 	}
-	fmt.Fprintf(w, "Would run action '%s' from profile '%s'\n", actionID, profileID)
-	fmt.Fprintf(w, "Path: %s\n", path)
+	_, _ = fmt.Fprintf(w, "Would run action '%s' from profile '%s'\n", actionID, profileID)
+	_, _ = fmt.Fprintf(w, "Path: %s\n", path)
 	return nil
 }
 
@@ -87,7 +87,7 @@ func writeDocsResult(w io.Writer, format, dest string) error {
 	if format != "" {
 		return miscRenderDoc(w, format, docsDoc{Path: dest})
 	}
-	fmt.Fprintf(w, "Documentation generated at: %s\n", dest)
+	_, _ = fmt.Fprintf(w, "Documentation generated at: %s\n", dest)
 	return nil
 }
 
@@ -101,6 +101,6 @@ func writeVoiceService(w io.Writer, format string, running bool, human string) e
 		}
 		return miscRenderDoc(w, format, voiceServiceDoc{State: state, Running: running})
 	}
-	fmt.Fprintln(w, human)
+	_, _ = fmt.Fprintln(w, human)
 	return nil
 }

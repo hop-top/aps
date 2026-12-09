@@ -82,10 +82,10 @@ Profile is supplied via the tool-level --profile global:
 				})
 			}
 
-			fmt.Fprintf(w, "Badge issued for profile: %s\n", profileID)
-			fmt.Fprintf(w, "Capability: %s\n", capability)
-			fmt.Fprintf(w, "Issuer:     %s\n", badge.Issuer)
-			fmt.Fprintf(w, "Saved to:   %s\n", badgePath)
+			_, _ = fmt.Fprintf(w, "Badge issued for profile: %s\n", profileID)
+			_, _ = fmt.Fprintf(w, "Capability: %s\n", capability)
+			_, _ = fmt.Fprintf(w, "Issuer:     %s\n", badge.Issuer)
+			_, _ = fmt.Fprintf(w, "Saved to:   %s\n", badgePath)
 
 			return nil
 		},
@@ -138,14 +138,14 @@ Example:
 					return err
 				}
 			} else {
-				fmt.Fprintf(w, "Badge:      %s\n", badgePath)
-				fmt.Fprintf(w, "Valid:      %t\n", result.Valid)
-				fmt.Fprintf(w, "Issuer:     %s\n", result.Issuer)
-				fmt.Fprintf(w, "Capability: %s\n", result.Capability)
-				fmt.Fprintf(w, "Subject:    %s\n", result.Subject)
+				_, _ = fmt.Fprintf(w, "Badge:      %s\n", badgePath)
+				_, _ = fmt.Fprintf(w, "Valid:      %t\n", result.Valid)
+				_, _ = fmt.Fprintf(w, "Issuer:     %s\n", result.Issuer)
+				_, _ = fmt.Fprintf(w, "Capability: %s\n", result.Capability)
+				_, _ = fmt.Fprintf(w, "Subject:    %s\n", result.Subject)
 
 				if result.Error != "" {
-					fmt.Fprintf(w, "Error:      %s\n", result.Error)
+					_, _ = fmt.Fprintf(w, "Error:      %s\n", result.Error)
 				}
 			}
 

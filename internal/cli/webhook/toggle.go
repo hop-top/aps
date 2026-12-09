@@ -120,7 +120,7 @@ func enableWebhook(w io.Writer, format string, profile *core.Profile) error {
 		return renderDoc(w, format, toggleDoc{Profile: profileID, Enabled: true})
 	}
 
-	fmt.Fprintf(w, "Webhook enabled for profile: %s\n", profileID)
+	_, _ = fmt.Fprintf(w, "Webhook enabled for profile: %s\n", profileID)
 
 	return nil
 }
@@ -151,7 +151,7 @@ func disableWebhook(w io.Writer, format string, profile *core.Profile) error {
 		return renderDoc(w, format, toggleDoc{Profile: profileID})
 	}
 
-	fmt.Fprintf(w, "Webhook disabled for profile: %s\n", profileID)
+	_, _ = fmt.Fprintf(w, "Webhook disabled for profile: %s\n", profileID)
 
 	return nil
 }

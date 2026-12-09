@@ -19,8 +19,8 @@ func writeSubscribeResult(w io.Writer, format, taskID, target, webhookURL string
 	if format != "" {
 		return renderDoc(w, format, subscribeDoc{TaskID: taskID, Target: target, Subscribed: true, WebhookURL: webhookURL}, false)
 	}
-	fmt.Fprintf(w, "Subscribed to task %s\n", taskID)
-	fmt.Fprintf(w, "Webhook URL: %s\n", webhookURL)
+	_, _ = fmt.Fprintf(w, "Subscribed to task %s\n", taskID)
+	_, _ = fmt.Fprintf(w, "Webhook URL: %s\n", webhookURL)
 	return nil
 }
 

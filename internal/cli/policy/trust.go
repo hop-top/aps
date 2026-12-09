@@ -95,10 +95,10 @@ Profile is supplied via the tool-level --profile global:
 				})
 			}
 
-			fmt.Fprintf(w, "Trust policy set for profile: %s\n", profileID)
-			fmt.Fprintf(w, "Require identity: %t\n", requireIdentity)
+			_, _ = fmt.Fprintf(w, "Trust policy set for profile: %s\n", profileID)
+			_, _ = fmt.Fprintf(w, "Require identity: %t\n", requireIdentity)
 			if len(issuers) > 0 {
-				fmt.Fprintf(w, "Allowed issuers:  %s\n", strings.Join(issuers, ", "))
+				_, _ = fmt.Fprintf(w, "Allowed issuers:  %s\n", strings.Join(issuers, ", "))
 			}
 
 			return nil
@@ -153,19 +153,19 @@ Profile is supplied via the tool-level --profile global:
 			}
 
 			if profile.Trust == nil {
-				fmt.Fprintf(w, "No trust policy configured for profile: %s\n", profileID)
+				_, _ = fmt.Fprintf(w, "No trust policy configured for profile: %s\n", profileID)
 				return nil
 			}
 
-			fmt.Fprintf(w, "Trust policy for profile: %s\n", profileID)
-			fmt.Fprintf(w, "Require identity: %t\n", profile.Trust.RequireIdentity)
+			_, _ = fmt.Fprintf(w, "Trust policy for profile: %s\n", profileID)
+			_, _ = fmt.Fprintf(w, "Require identity: %t\n", profile.Trust.RequireIdentity)
 			if len(profile.Trust.AllowedIssuers) > 0 {
-				fmt.Fprintf(w, "Allowed issuers:\n")
+				_, _ = fmt.Fprintf(w, "Allowed issuers:\n")
 				for _, issuer := range profile.Trust.AllowedIssuers {
-					fmt.Fprintf(w, "  - %s\n", issuer)
+					_, _ = fmt.Fprintf(w, "  - %s\n", issuer)
 				}
 			} else {
-				fmt.Fprintf(w, "Allowed issuers:  (any)\n")
+				_, _ = fmt.Fprintf(w, "Allowed issuers:  (any)\n")
 			}
 
 			return nil

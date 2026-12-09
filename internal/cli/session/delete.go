@@ -61,7 +61,7 @@ attach an audit reason that flows to the SessionStopped event.`,
 				}
 				if !confirmed {
 					format := structuredFormat()
-					fmt.Fprintln(noteWriter(format), "Cancelled.")
+					_, _ = fmt.Fprintln(noteWriter(format), "Cancelled.")
 					if format != "" {
 						return emitDoc(format, deleteDoc{ID: sessionID, Deleted: false, Status: "cancelled"})
 					}

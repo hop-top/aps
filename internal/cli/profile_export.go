@@ -232,7 +232,7 @@ Read-only: loads profile state; writes only to stdout or the
 			return output.Render(cmd.OutOrStdout(), f, profile)
 		}
 
-		var out io.Writer = cmd.OutOrStdout()
+		out := cmd.OutOrStdout()
 		if outPath != "" {
 			// #nosec G304 -- outPath is the operator's --out argument;
 			// writing there is the flag's purpose.

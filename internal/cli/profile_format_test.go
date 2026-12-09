@@ -84,13 +84,6 @@ func docMap(t *testing.T, format, out string) map[string]any {
 	return m
 }
 
-func seedProfile(t *testing.T, id string) {
-	t.Helper()
-	if err := core.CreateProfile(id, core.Profile{ID: id, DisplayName: id}); err != nil {
-		t.Fatalf("seed profile %q: %v", id, err)
-	}
-}
-
 // Each converted write verb returns one document under json and yaml.
 func TestProfileWriteVerbsRenderStructured(t *testing.T) {
 	for _, format := range []string{"json", "yaml"} {

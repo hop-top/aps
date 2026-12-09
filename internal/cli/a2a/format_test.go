@@ -18,10 +18,10 @@ import (
 	"hop.top/aps/internal/core"
 )
 
-func runA2A(t *testing.T, profile string, args ...string) (string, string, error) {
+func runA2A(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	vp := viper.New()
-	vp.Set("profile", profile)
+	vp.Set("profile", "alice")
 	globals.SetViper(vp)
 	t.Cleanup(func() { globals.SetViper(nil) })
 
@@ -33,7 +33,7 @@ func runA2A(t *testing.T, profile string, args ...string) (string, string, error
 	root.SetErr(&errb)
 	root.SetArgs(append([]string{"a2a"}, args...))
 	err := root.Execute()
-	return out.String(), errb.String(), err
+	return out.String(), err
 }
 
 func decodeA2A(t *testing.T, format, out string) map[string]any {
@@ -59,7 +59,7 @@ func TestA2AToggleAndCardStructured(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			out, _, err := runA2A(t, "alice", "toggle", "--enabled=on", "--port", "9001", "--format", format)
+			out, err := runA2A(t, "toggle", "--enabled=on", "--port", "9001", "--format", format)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -69,7 +69,7 @@ func TestA2AToggleAndCardStructured(t *testing.T) {
 				t.Errorf("toggle on doc = %v", m)
 			}
 
-			out, _, err = runA2A(t, "alice", "card", "show", "--format", format)
+			out, err = runA2A(t, "card", "show", "--format", format)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -78,7 +78,7 @@ func TestA2AToggleAndCardStructured(t *testing.T) {
 				t.Errorf("card doc must keep json field names, got %v", m)
 			}
 
-			out, _, err = runA2A(t, "alice", "toggle", "--enabled=off", "--format", format)
+			out, err = runA2A(t, "toggle", "--enabled=off", "--format", format)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -95,7 +95,7 @@ func TestA2AToggleHumanUnchanged(t *testing.T) {
 	if err := core.CreateProfile("alice", core.Profile{DisplayName: "Alice"}); err != nil {
 		t.Fatal(err)
 	}
-	out, _, err := runA2A(t, "alice", "toggle", "--enabled=on")
+	out, err := runA2A(t, "toggle", "--enabled=on")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestA2AToggleHumanUnchanged(t *testing.T) {
 	if out != want {
 		t.Errorf("human toggle = %q, want %q", out, want)
 	}
-	out, _, _ = runA2A(t, "alice", "card", "show")
+	out, _ = runA2A(t, "card", "show")
 	if !strings.HasPrefix(out, "Agent Card for Profile: alice\nDisplay Name: Alice\n") {
 		t.Errorf("human card = %q", out)
 	}
@@ -116,7 +116,7 @@ func TestA2ATaskShowStructured(t *testing.T) {
 			if err := core.CreateProfile("alice", core.Profile{DisplayName: "Alice"}); err != nil {
 				t.Fatal(err)
 			}
-			if _, _, err := runA2A(t, "alice", "toggle", "--enabled=on"); err != nil {
+			if _, err := runA2A(t, "toggle", "--enabled=on"); err != nil {
 				t.Fatal(err)
 			}
 			agents, err := core.GetAgentsDir()
@@ -136,7 +136,7 @@ func TestA2ATaskShowStructured(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			out, _, err := runA2A(t, "alice", "tasks", "show", "task-1", "--format", format)
+			out, err := runA2A(t, "tasks", "show", "task-1", "--format", format)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -148,7 +148,7 @@ func TestA2ATaskShowStructured(t *testing.T) {
 				t.Errorf("history text missing: %q", out)
 			}
 
-			out, _, _ = runA2A(t, "alice", "tasks", "show", "task-1")
+			out, _ = runA2A(t, "tasks", "show", "task-1")
 			if !strings.HasPrefix(out, "Task ID: task-1\nStatus: working\n") {
 				t.Errorf("human task show = %q", out)
 			}

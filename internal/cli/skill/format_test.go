@@ -12,7 +12,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func runSkill(t *testing.T, args ...string) (string, string, error) {
+func runSkill(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	root := &cobra.Command{Use: "aps", SilenceUsage: true, SilenceErrors: true}
 	root.PersistentFlags().String("format", "", "Output format")
@@ -22,7 +22,7 @@ func runSkill(t *testing.T, args ...string) (string, string, error) {
 	root.SetErr(&errb)
 	root.SetArgs(append([]string{"skill"}, args...))
 	err := root.Execute()
-	return out.String(), errb.String(), err
+	return out.String(), err
 }
 
 func decodeDoc(t *testing.T, format, out string) map[string]any {
@@ -65,7 +65,7 @@ func TestSkillStructuredFormats(t *testing.T) {
 			t.Setenv("HOME", home)
 			src := writeSkill(t, "demo-skill")
 
-			out, _, err := runSkill(t, "validate", src, "--format", format)
+			out, err := runSkill(t, "validate", src, "--format", format)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -74,7 +74,7 @@ func TestSkillStructuredFormats(t *testing.T) {
 				t.Errorf("validate doc = %v", m)
 			}
 
-			out, _, err = runSkill(t, "install", src, "--global", "--format", format)
+			out, err = runSkill(t, "install", src, "--global", "--format", format)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -83,7 +83,7 @@ func TestSkillStructuredFormats(t *testing.T) {
 				t.Errorf("install doc = %v", m)
 			}
 
-			out, _, err = runSkill(t, "show", "demo-skill", "--format", format)
+			out, err = runSkill(t, "show", "demo-skill", "--format", format)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -102,7 +102,7 @@ func TestSkillStructuredFormats(t *testing.T) {
 			}
 
 			// suggest: empty then populated, both a document.
-			out, _, err = runSkill(t, "suggest", "--format", format)
+			out, err = runSkill(t, "suggest", "--format", format)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -112,7 +112,7 @@ func TestSkillStructuredFormats(t *testing.T) {
 			if err := os.MkdirAll(filepath.Join(home, ".claude", "skills"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			out, _, _ = runSkill(t, "suggest", "--format", format)
+			out, _ = runSkill(t, "suggest", "--format", format)
 			if l, _ := decodeDoc(t, format, out)["suggestions"].([]any); len(l) == 0 {
 				t.Errorf("populated suggestions empty: %q", out)
 			}
@@ -127,7 +127,7 @@ func TestSkillValidateInvalidStructured(t *testing.T) {
 	t.Setenv("APS_DATA_PATH", t.TempDir())
 	empty := t.TempDir()
 
-	out, _, err := runSkill(t, "validate", empty, "--format", "json")
+	out, err := runSkill(t, "validate", empty, "--format", "json")
 	if err == nil {
 		t.Fatal("want error for invalid skill")
 	}
@@ -136,7 +136,7 @@ func TestSkillValidateInvalidStructured(t *testing.T) {
 		t.Errorf("invalid doc = %v", m)
 	}
 
-	out, _, err = runSkill(t, "validate", empty)
+	out, err = runSkill(t, "validate", empty)
 	if err == nil || !strings.HasPrefix(out, "✗ Invalid skill: ") {
 		t.Errorf("human invalid output = %q err=%v", out, err)
 	}
@@ -145,17 +145,17 @@ func TestSkillValidateInvalidStructured(t *testing.T) {
 func TestSkillHumanOutputUnchanged(t *testing.T) {
 	t.Setenv("APS_DATA_PATH", t.TempDir())
 	src := writeSkill(t, "demo-skill")
-	out, _, err := runSkill(t, "validate", src)
+	out, err := runSkill(t, "validate", src)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := "✓ Valid Agent Skill\n  Name:        demo-skill\n  Description: Does a thing.\n"; out != want {
 		t.Errorf("validate = %q, want %q", out, want)
 	}
-	if _, _, err := runSkill(t, "install", src, "--global"); err != nil {
+	if _, err := runSkill(t, "install", src, "--global"); err != nil {
 		t.Fatal(err)
 	}
-	out, _, _ = runSkill(t, "show", "demo-skill")
+	out, _ = runSkill(t, "show", "demo-skill")
 	for _, s := range []string{"Name:          demo-skill\n", "Metadata:\n  team: ops\n", "\nScripts:\n  • run.sh\n", "\nInstructions (preview):\nBody text.\n"} {
 		if !strings.Contains(out, s) {
 			t.Errorf("show lacks %q: %q", s, out)

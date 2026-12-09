@@ -77,11 +77,11 @@ Example:
 			if format := docFormat(cmd); format != "" {
 				return renderDoc(w, format, &card, false)
 			}
-			fmt.Fprintf(w, "Agent Card fetched from: %s\n", url)
-			fmt.Fprintf(w, "URL: %s\n", card.URL)
-			fmt.Fprintf(w, "Transport: %s\n", card.PreferredTransport)
+			_, _ = fmt.Fprintf(w, "Agent Card fetched from: %s\n", url)
+			_, _ = fmt.Fprintf(w, "URL: %s\n", card.URL)
+			_, _ = fmt.Fprintf(w, "Transport: %s\n", card.PreferredTransport)
 			if card.Description != "" {
-				fmt.Fprintf(w, "Description: %s\n", card.Description)
+				_, _ = fmt.Fprintf(w, "Description: %s\n", card.Description)
 			}
 			return nil
 		},

@@ -68,28 +68,28 @@ func runPolicyShow(w io.Writer, workspaceID, format string) error {
 		})
 	}
 
-	fmt.Fprintf(w, "%s\n\n",
+	_, _ = fmt.Fprintf(w, "%s\n\n",
 		headerStyle.Render(fmt.Sprintf("Policy: %s", workspaceID)))
 
-	fmt.Fprintf(w, "  Mode:            %s\n", policyModeBadge(string(policy.Mode)))
-	fmt.Fprintf(w, "  Linked Devices:  %d\n", len(links))
+	_, _ = fmt.Fprintf(w, "  Mode:            %s\n", policyModeBadge(string(policy.Mode)))
+	_, _ = fmt.Fprintf(w, "  Linked Devices:  %d\n", len(links))
 
 	switch policy.Mode {
 	case multidevice.PolicyAllowAll:
-		fmt.Fprintln(w)
-		fmt.Fprintln(w, dimStyle.Render(
+		_, _ = fmt.Fprintln(w)
+		_, _ = fmt.Fprintln(w, dimStyle.Render(
 			"  All linked devices have full access based on their roles."))
 
 	case multidevice.PolicyAllowList:
-		fmt.Fprintln(w)
+		_, _ = fmt.Fprintln(w)
 		if len(policy.AllowDevices) > 0 {
-			fmt.Fprintln(w, boldStyle.Render("  Allowed Devices:"))
+			_, _ = fmt.Fprintln(w, boldStyle.Render("  Allowed Devices:"))
 			for _, dev := range policy.AllowDevices {
 				accessDot := styles.PresenceDot("online")
-				fmt.Fprintf(w, "    %s %s\n", accessDot, dev)
+				_, _ = fmt.Fprintf(w, "    %s %s\n", accessDot, dev)
 			}
 		} else {
-			fmt.Fprintln(w, warnStyle.Render(
+			_, _ = fmt.Fprintln(w, warnStyle.Render(
 				"  No devices in allow list. All access is blocked."))
 		}
 
@@ -102,28 +102,28 @@ func runPolicyShow(w io.Writer, workspaceID, format string) error {
 				}
 			}
 			if blocked > 0 {
-				fmt.Fprintf(w, "\n  %s %d linked devices are blocked by this policy.\n",
+				_, _ = fmt.Fprintf(w, "\n  %s %d linked devices are blocked by this policy.\n",
 					warnStyle.Render("Note:"), blocked)
 			}
 		}
 
 	case multidevice.PolicyDenyList:
-		fmt.Fprintln(w)
+		_, _ = fmt.Fprintln(w)
 		if len(policy.DenyDevices) > 0 {
-			fmt.Fprintln(w, boldStyle.Render("  Denied Devices:"))
+			_, _ = fmt.Fprintln(w, boldStyle.Render("  Denied Devices:"))
 			for _, dev := range policy.DenyDevices {
 				accessDot := styles.PresenceDot("offline")
-				fmt.Fprintf(w, "    %s %s\n", accessDot, dev)
+				_, _ = fmt.Fprintf(w, "    %s %s\n", accessDot, dev)
 			}
 		} else {
-			fmt.Fprintln(w, dimStyle.Render(
+			_, _ = fmt.Fprintln(w, dimStyle.Render(
 				"  No devices in deny list. All linked devices have access."))
 		}
 	}
 
-	fmt.Fprintln(w)
-	fmt.Fprintln(w, dimStyle.Render("  Change policy mode:"))
-	fmt.Fprintf(w, dimStyle.Render(
+	_, _ = fmt.Fprintln(w)
+	_, _ = fmt.Fprintln(w, dimStyle.Render("  Change policy mode:"))
+	_, _ = fmt.Fprintf(w, dimStyle.Render(
 		"    aps policy set --workspace %s --mode <mode>")+"\n", workspaceID)
 
 	return nil

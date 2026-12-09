@@ -66,7 +66,7 @@ func runPolicyList(w io.Writer, workspaceID, format string) error {
 		})
 	}
 
-	fmt.Fprintf(w, "%s\n\n",
+	_, _ = fmt.Fprintf(w, "%s\n\n",
 		headerStyle.Render(fmt.Sprintf("Policies: %s", workspaceID)))
 
 	rows := []policyRow{

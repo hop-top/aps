@@ -85,7 +85,10 @@ type trustDoc struct {
 }
 
 func renderTrustJSON(p *core.Profile, domain string, history bool) error {
-	return json.NewEncoder(os.Stdout).Encode(buildTrustDoc(p, domain, history))
+	if err := json.NewEncoder(os.Stdout).Encode(buildTrustDoc(p, domain, history)); err != nil {
+		return fmt.Errorf("render trust: %w", err)
+	}
+	return nil
 }
 
 func buildTrustDoc(p *core.Profile, domain string, history bool) trustDoc {

@@ -157,10 +157,10 @@ func enableACP(w io.Writer, format string, profile *core.Profile, transport, hos
 		})
 	}
 
-	fmt.Fprintf(w, "ACP enabled for profile: %s\n", profileID)
-	fmt.Fprintf(w, "Transport: %s\n", transport)
+	_, _ = fmt.Fprintf(w, "ACP enabled for profile: %s\n", profileID)
+	_, _ = fmt.Fprintf(w, "Transport: %s\n", transport)
 	if transport != "stdio" {
-		fmt.Fprintf(w, "Listen address: %s:%s\n", host, port)
+		_, _ = fmt.Fprintf(w, "Listen address: %s:%s\n", host, port)
 	}
 
 	return nil
@@ -212,7 +212,7 @@ func disableACP(w io.Writer, format string, profile *core.Profile) error {
 		return renderDoc(w, format, toggleDoc{Profile: profileID})
 	}
 
-	fmt.Fprintf(w, "ACP disabled for profile: %s\n", profileID)
+	_, _ = fmt.Fprintf(w, "ACP disabled for profile: %s\n", profileID)
 
 	return nil
 }
