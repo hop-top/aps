@@ -2,6 +2,7 @@ package capability
 
 import (
 	"fmt"
+	"io"
 
 	"hop.top/aps/internal/cli/clinote"
 	"hop.top/aps/internal/core"
@@ -42,9 +43,14 @@ event bus alongside the mutation.`,
 			}
 
 			if core.ProfileHasCapability(profile, capName) {
-				fmt.Println(dimStyle.Render(fmt.Sprintf(
-					"'%s' already enabled on '%s'", capName, profileID)))
-				return nil
+				return docOut(cmd,
+					func() (any, error) {
+						return pairDoc{Profile: profileID, Capability: capName, Enabled: true}, nil
+					},
+					func(w io.Writer) {
+						_, _ = fmt.Fprintln(w, dimStyle.Render(fmt.Sprintf(
+							"'%s' already enabled on '%s'", capName, profileID)))
+					})
 			}
 
 			// T-1291 — attach --note before the cap-add mutation.
@@ -53,10 +59,15 @@ event bus alongside the mutation.`,
 				return err
 			}
 
-			fmt.Println(styles.StatusDot(true) + " " +
-				successStyle.Render("Enabled") + " " +
-				boldStyle.Render(capName) + " on " + profileID)
-			return nil
+			return docOut(cmd,
+				func() (any, error) {
+					return pairDoc{Profile: profileID, Capability: capName, Enabled: true, Changed: true}, nil
+				},
+				func(w io.Writer) {
+					_, _ = fmt.Fprintln(w, styles.StatusDot(true)+" "+
+						successStyle.Render("Enabled")+" "+
+						boldStyle.Render(capName)+" on "+profileID)
+				})
 		},
 	}
 	clinote.AddFlag(cmd) // T-1291
@@ -97,9 +108,14 @@ event bus alongside the mutation.`,
 			}
 
 			if !core.ProfileHasCapability(profile, capName) {
-				fmt.Println(dimStyle.Render(fmt.Sprintf(
-					"'%s' not enabled on '%s'", capName, profileID)))
-				return nil
+				return docOut(cmd,
+					func() (any, error) {
+						return pairDoc{Profile: profileID, Capability: capName}, nil
+					},
+					func(w io.Writer) {
+						_, _ = fmt.Fprintln(w, dimStyle.Render(fmt.Sprintf(
+							"'%s' not enabled on '%s'", capName, profileID)))
+					})
 			}
 
 			// T-1291 — attach --note before the cap-remove mutation.
@@ -109,10 +125,15 @@ event bus alongside the mutation.`,
 				return err
 			}
 
-			fmt.Println(styles.StatusDot(false) + " " +
-				successStyle.Render("Disabled") + " " +
-				boldStyle.Render(capName) + " on " + profileID)
-			return nil
+			return docOut(cmd,
+				func() (any, error) {
+					return pairDoc{Profile: profileID, Capability: capName, Changed: true}, nil
+				},
+				func(w io.Writer) {
+					_, _ = fmt.Fprintln(w, styles.StatusDot(false)+" "+
+						successStyle.Render("Disabled")+" "+
+						boldStyle.Render(capName)+" on "+profileID)
+				})
 		},
 	}
 	clinote.AddFlag(cmd) // T-1291

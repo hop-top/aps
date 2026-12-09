@@ -2,6 +2,7 @@ package capability
 
 import (
 	"fmt"
+	"io"
 
 	"hop.top/aps/internal/cli/clinote"
 	"hop.top/aps/internal/core/capability"
@@ -38,19 +39,31 @@ restate the capability name. Idempotent on already-absent records.`,
 			}
 
 			if len(cap.Links) > 0 && !force {
-				fmt.Println(warnStyle.Render(fmt.Sprintf(
-					"Warning: '%s' has %d active links that will break.",
-					name, len(cap.Links))))
-				fmt.Println(dimStyle.Render("  Use --force to delete anyway."))
-				return nil
+				nLinks := len(cap.Links)
+				return docOut(cmd,
+					func() (any, error) {
+						_, _ = fmt.Fprintln(cmd.ErrOrStderr(), warnStyle.Render(fmt.Sprintf(
+							"Warning: '%s' has %d active links that will break.",
+							name, nLinks)))
+						return deleteDoc{Name: name, Links: nLinks}, nil
+					},
+					func(w io.Writer) {
+						_, _ = fmt.Fprintln(w, warnStyle.Render(fmt.Sprintf(
+							"Warning: '%s' has %d active links that will break.",
+							name, nLinks)))
+						_, _ = fmt.Fprintln(w, dimStyle.Render("  Use --force to delete anyway."))
+					})
 			}
 
 			if err := capability.Delete(name); err != nil {
 				return err
 			}
-			fmt.Println(successStyle.Render("Deleted") + " " +
-				boldStyle.Render(name))
-			return nil
+			return docOut(cmd,
+				func() (any, error) { return deleteDoc{Name: name, Deleted: true}, nil },
+				func(w io.Writer) {
+					_, _ = fmt.Fprintln(w, successStyle.Render("Deleted")+" "+
+						boldStyle.Render(name))
+				})
 		},
 	}
 

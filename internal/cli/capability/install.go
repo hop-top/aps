@@ -2,6 +2,7 @@ package capability
 
 import (
 	"fmt"
+	"io"
 
 	"hop.top/aps/internal/cli/clinote"
 	"hop.top/aps/internal/core/capability"
@@ -45,9 +46,16 @@ because the destination path is a pure function of the --name flag.`,
 			}
 			okTrue := true
 			r.Emit(ctx, progress.Event{Phase: installPhase, Item: name, OK: &okTrue})
-			fmt.Println(successStyle.Render("Installed") + " " +
-				boldStyle.Render(name))
-			return nil
+			return docOut(cmd,
+				func() (any, error) {
+					d, err := loadCapabilityDoc(name)
+					d.Installed = true
+					return d, err
+				},
+				func(w io.Writer) {
+					_, _ = fmt.Fprintln(w, successStyle.Render("Installed")+" "+
+						boldStyle.Render(name))
+				})
 		},
 	}
 
