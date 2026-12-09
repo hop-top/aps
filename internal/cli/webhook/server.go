@@ -51,7 +51,7 @@ Examples:
 
 				if !core.ProfileHasCapability(profile, "webhooks") {
 					fmt.Fprintf(os.Stderr, "Webhooks not enabled for profile %s, auto-enabling...\n", profileID)
-					if err := enableWebhook(profile); err != nil {
+					if err := enableWebhook(os.Stdout, "", profile); err != nil {
 						return fmt.Errorf("failed to auto-enable webhooks: %w", err)
 					}
 					fmt.Fprintf(os.Stderr, "Webhooks enabled\n\n")
