@@ -2,6 +2,7 @@ package capability
 
 import (
 	"fmt"
+	"io"
 
 	"hop.top/aps/internal/core"
 	"hop.top/aps/internal/core/capability"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 	kitcli "hop.top/kit/go/console/cli"
+	"hop.top/kit/go/console/output"
 )
 
 func newShowCmd() *cobra.Command {
@@ -25,7 +27,15 @@ profile that has the capability linked via aps capability enable.
 Read-only: no state mutation. Idempotent.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runShow(args[0])
+			name := args[0]
+			if f, ok := docFormat(cmd); ok {
+				doc, err := loadCapabilityDoc(name)
+				if err != nil {
+					return err
+				}
+				return output.Render(cmd.OutOrStdout(), f, doc)
+			}
+			return runShow(cmd.OutOrStdout(), name)
 		},
 	}
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectRead)
@@ -33,20 +43,20 @@ Read-only: no state mutation. Idempotent.`,
 	return cmd
 }
 
-func runShow(name string) error {
+func runShow(w io.Writer, name string) error {
 	// Check builtin first
 	if b, err := capability.GetBuiltin(name); err == nil {
-		fmt.Println(headerStyle.Render(b.Name))
-		fmt.Println()
-		fmt.Println(boldStyle.Render("Kind") + ":        " +
+		_, _ = fmt.Fprintln(w, headerStyle.Render(b.Name))
+		_, _ = fmt.Fprintln(w)
+		_, _ = fmt.Fprintln(w, boldStyle.Render("Kind")+":        "+
 			styles.KindBadge("builtin"))
-		fmt.Println(boldStyle.Render("Description") + ": " + b.Description)
+		_, _ = fmt.Fprintln(w, boldStyle.Render("Description")+": "+b.Description)
 
 		profs, _ := core.ProfilesUsingCapability(name)
 		if len(profs) > 0 {
-			fmt.Println(boldStyle.Render("Profiles") + ":    " + join(profs))
+			_, _ = fmt.Fprintln(w, boldStyle.Render("Profiles")+":    "+join(profs))
 		} else {
-			fmt.Println(boldStyle.Render("Profiles") + ":    " +
+			_, _ = fmt.Fprintln(w, boldStyle.Render("Profiles")+":    "+
 				dimStyle.Render("none"))
 		}
 		return nil
@@ -58,38 +68,38 @@ func runShow(name string) error {
 		return fmt.Errorf("capability '%s' not found", name)
 	}
 
-	fmt.Println(headerStyle.Render(cap.Name))
-	fmt.Println()
-	fmt.Println(boldStyle.Render("Kind") + ":        " +
+	_, _ = fmt.Fprintln(w, headerStyle.Render(cap.Name))
+	_, _ = fmt.Fprintln(w)
+	_, _ = fmt.Fprintln(w, boldStyle.Render("Kind")+":        "+
 		styles.KindBadge("external"))
-	fmt.Println(boldStyle.Render("Type") + ":        " +
+	_, _ = fmt.Fprintln(w, boldStyle.Render("Type")+":        "+
 		styles.TypeBadge(string(cap.Type)))
-	fmt.Println(boldStyle.Render("Path") + ":        " + cap.Path)
+	_, _ = fmt.Fprintln(w, boldStyle.Render("Path")+":        "+cap.Path)
 
 	if cap.Description != "" {
-		fmt.Println(boldStyle.Render("Description") + ": " + cap.Description)
+		_, _ = fmt.Fprintln(w, boldStyle.Render("Description")+": "+cap.Description)
 	}
 	if cap.Source != "" {
-		fmt.Println(boldStyle.Render("Source") + ":      " + cap.Source)
+		_, _ = fmt.Fprintln(w, boldStyle.Render("Source")+":      "+cap.Source)
 	}
 	if !cap.InstalledAt.IsZero() {
-		fmt.Println(boldStyle.Render("Installed") + ":   " +
+		_, _ = fmt.Fprintln(w, boldStyle.Render("Installed")+":   "+
 			cap.InstalledAt.Format("2006-01-02 15:04"))
 	}
 
 	if len(cap.Links) > 0 {
-		fmt.Println()
-		fmt.Println(boldStyle.Render(
+		_, _ = fmt.Fprintln(w)
+		_, _ = fmt.Fprintln(w, boldStyle.Render(
 			fmt.Sprintf("Links (%d)", len(cap.Links))))
 		for target, source := range cap.Links {
-			fmt.Printf("  %s -> %s\n", target, dimStyle.Render(source))
+			_, _ = fmt.Fprintf(w, "  %s -> %s\n", target, dimStyle.Render(source))
 		}
 	}
 
 	profs, _ := core.ProfilesUsingCapability(name)
 	if len(profs) > 0 {
-		fmt.Println()
-		fmt.Println(boldStyle.Render("Profiles") + ": " + join(profs))
+		_, _ = fmt.Fprintln(w)
+		_, _ = fmt.Fprintln(w, boldStyle.Render("Profiles")+": "+join(profs))
 	}
 
 	return nil

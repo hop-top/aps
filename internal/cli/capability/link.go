@@ -2,6 +2,7 @@ package capability
 
 import (
 	"fmt"
+	"io"
 
 	"hop.top/aps/internal/cli/clinote"
 	"hop.top/aps/internal/core/capability"
@@ -34,7 +35,7 @@ that flows to the event bus alongside the mutation.`,
 			if target == "" {
 				if pattern, err := capability.GetSmartPattern(name); err == nil {
 					target = pattern.ToolName
-					fmt.Println(dimStyle.Render(fmt.Sprintf(
+					noteOut(cmd, dimStyle.Render(fmt.Sprintf(
 						"Smart link: %s -> %s", name, pattern.DefaultPath)))
 				} else {
 					return fmt.Errorf(
@@ -45,9 +46,16 @@ that flows to the event bus alongside the mutation.`,
 			if err := capability.Link(name, target); err != nil {
 				return err
 			}
-			fmt.Println(successStyle.Render("Linked") + " " +
-				boldStyle.Render(name) + " -> " + target)
-			return nil
+			return docOut(cmd,
+				func() (any, error) {
+					d, err := loadCapabilityDoc(name)
+					d.Linked, d.Target = true, target
+					return d, err
+				},
+				func(w io.Writer) {
+					_, _ = fmt.Fprintln(w, successStyle.Render("Linked")+" "+
+						boldStyle.Render(name)+" -> "+target)
+				})
 		},
 	}
 

@@ -2,6 +2,7 @@ package capability
 
 import (
 	"fmt"
+	"io"
 
 	"hop.top/aps/internal/cli/clinote"
 	"hop.top/aps/internal/core/capability"
@@ -36,9 +37,16 @@ destination path is a pure function of --name.`,
 			if err := capability.Adopt(args[0], name); err != nil {
 				return err
 			}
-			fmt.Println(successStyle.Render("Adopted") + " " +
-				args[0] + " as " + boldStyle.Render(name))
-			return nil
+			return docOut(cmd,
+				func() (any, error) {
+					d, err := loadCapabilityDoc(name)
+					d.Adopted = true
+					return d, err
+				},
+				func(w io.Writer) {
+					_, _ = fmt.Fprintln(w, successStyle.Render("Adopted")+" "+
+						args[0]+" as "+boldStyle.Render(name))
+				})
 		},
 	}
 
