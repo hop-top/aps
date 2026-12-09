@@ -147,8 +147,9 @@ Skill discovery uses the same registry as aps skill list — the
 --profile global selects which profile's configured skill sources
 are scanned. Read-only: no skill content is modified. Idempotent.`,
 		Args: cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			skillName := args[0]
+			w := cmd.OutOrStdout()
 
 			// --profile is a persistent global (root.go Globals);
 			// inherited rather than redeclared locally (T-0648).
@@ -171,37 +172,64 @@ are scanned. Read-only: no skill content is modified. Idempotent.`,
 				return fmt.Errorf("skill '%s' not found", skillName)
 			}
 
+			scripts, _ := skill.ListScripts()
+			refs, _ := skill.ListReferences()
+
+			if format := docFormat(cmd); format != "" {
+				doc := skillShowDoc{
+					Name:          skill.Name,
+					Description:   skill.Description,
+					License:       skill.License,
+					Compatibility: skill.Compatibility,
+					Metadata:      map[string]string{},
+					Location:      skill.BasePath,
+					Source:        skill.SourcePath,
+					Scripts:       append([]string{}, scripts...),
+					References:    []skillRefDoc{},
+					Instructions:  strings.TrimSpace(skill.BodyContent),
+				}
+				for k, v := range skill.Metadata {
+					doc.Metadata[k] = v
+				}
+				for _, ref := range refs {
+					rd := skillRefDoc{Name: ref}
+					if info, _ := os.Stat(skill.GetReferencePath(ref)); info != nil {
+						rd.Bytes = info.Size()
+					}
+					doc.References = append(doc.References, rd)
+				}
+				return renderDoc(w, format, doc)
+			}
+
 			// Display details
-			fmt.Printf("Name:          %s\n", skill.Name)
-			fmt.Printf("Description:   %s\n", skill.Description)
+			fmt.Fprintf(w, "Name:          %s\n", skill.Name)
+			fmt.Fprintf(w, "Description:   %s\n", skill.Description)
 			if skill.License != "" {
-				fmt.Printf("License:       %s\n", skill.License)
+				fmt.Fprintf(w, "License:       %s\n", skill.License)
 			}
 			if skill.Compatibility != "" {
-				fmt.Printf("Compatibility: %s\n", skill.Compatibility)
+				fmt.Fprintf(w, "Compatibility: %s\n", skill.Compatibility)
 			}
 			if len(skill.Metadata) > 0 {
-				fmt.Println("Metadata:")
+				fmt.Fprintln(w, "Metadata:")
 				for k, v := range skill.Metadata {
-					fmt.Printf("  %s: %s\n", k, v)
+					fmt.Fprintf(w, "  %s: %s\n", k, v)
 				}
 			}
-			fmt.Printf("\nLocation:      %s\n", skill.BasePath)
-			fmt.Printf("Source:        %s\n", skill.SourcePath)
+			fmt.Fprintf(w, "\nLocation:      %s\n", skill.BasePath)
+			fmt.Fprintf(w, "Source:        %s\n", skill.SourcePath)
 
 			// List scripts
-			scripts, _ := skill.ListScripts()
 			if len(scripts) > 0 {
-				fmt.Println("\nScripts:")
+				fmt.Fprintln(w, "\nScripts:")
 				for _, script := range scripts {
-					fmt.Printf("  • %s\n", script)
+					fmt.Fprintf(w, "  • %s\n", script)
 				}
 			}
 
 			// List references
-			refs, _ := skill.ListReferences()
 			if len(refs) > 0 {
-				fmt.Println("\nReferences:")
+				fmt.Fprintln(w, "\nReferences:")
 				for _, ref := range refs {
 					refPath := skill.GetReferencePath(ref)
 					info, _ := os.Stat(refPath)
@@ -209,18 +237,18 @@ are scanned. Read-only: no skill content is modified. Idempotent.`,
 					if info != nil {
 						size = fmt.Sprintf(" (%d bytes)", info.Size())
 					}
-					fmt.Printf("  • %s%s\n", ref, size)
+					fmt.Fprintf(w, "  • %s%s\n", ref, size)
 				}
 			}
 
 			// Show body content preview (first 500 chars)
 			if skill.BodyContent != "" {
-				fmt.Println("\nInstructions (preview):")
+				fmt.Fprintln(w, "\nInstructions (preview):")
 				preview := skill.BodyContent
 				if len(preview) > 500 {
 					preview = preview[:500] + "..."
 				}
-				fmt.Println(strings.TrimSpace(preview))
+				fmt.Fprintln(w, strings.TrimSpace(preview))
 			}
 
 			return nil
@@ -292,7 +320,16 @@ func newInstallCmd() *cobra.Command {
 			okTrue := true
 			r.Emit(ctx, progress.Event{Phase: "install", Item: skill.Name, OK: &okTrue})
 
-			fmt.Printf("✓ Installed skill '%s' to %s\n", skill.Name, targetPath)
+			if format := docFormat(cmd); format != "" {
+				scope := "profile"
+				if global {
+					scope = "global"
+				}
+				return renderDoc(cmd.OutOrStdout(), format, skillInstallDoc{
+					Name: skill.Name, Path: targetPath, Installed: true, Scope: scope,
+				})
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "✓ Installed skill '%s' to %s\n", skill.Name, targetPath)
 			return nil
 		},
 	}
@@ -318,18 +355,32 @@ func newValidateCmd() *cobra.Command {
 		Short: "Validate a skill",
 		Long:  `Validate that a skill directory follows the Agent Skills specification.`,
 		Args:  cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			skillPath := args[0]
+			w := cmd.OutOrStdout()
+			format := docFormat(cmd)
 
 			skill, err := skills.ParseSkill(skillPath)
 			if err != nil {
-				fmt.Printf("✗ Invalid skill: %v\n", err)
+				if format != "" {
+					if rerr := renderDoc(w, format, skillValidateDoc{Path: skillPath, Error: err.Error()}); rerr != nil {
+						return rerr
+					}
+				} else {
+					fmt.Fprintf(w, "✗ Invalid skill: %v\n", err)
+				}
 				return fmt.Errorf("validate skill %q: %w", skillPath, err)
 			}
 
-			fmt.Println("✓ Valid Agent Skill")
-			fmt.Printf("  Name:        %s\n", skill.Name)
-			fmt.Printf("  Description: %s\n", skill.Description)
+			if format != "" {
+				return renderDoc(w, format, skillValidateDoc{
+					Path: skillPath, Valid: true, Name: skill.Name, Description: skill.Description,
+				})
+			}
+
+			fmt.Fprintln(w, "✓ Valid Agent Skill")
+			fmt.Fprintf(w, "  Name:        %s\n", skill.Name)
+			fmt.Fprintf(w, "  Description: %s\n", skill.Description)
 			return nil
 		},
 	}
@@ -443,28 +494,33 @@ func newSuggestCmd() *cobra.Command {
 		Use:   "suggest",
 		Short: "Suggest IDE skill paths to configure",
 		Long:  `Detect IDE/TDE skill directories and suggest adding them to configuration.`,
-		RunE: func(_ *cobra.Command, _ []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			// --profile is a persistent global (T-0648).
 			profileID := globals.Profile()
 			paths := skills.NewSkillPaths(profileID)
 			suggestions := paths.SuggestIDEPaths()
+			w := cmd.OutOrStdout()
+
+			if format := docFormat(cmd); format != "" {
+				return renderDoc(w, format, skillSuggestDoc{Suggestions: append([]string{}, suggestions...)})
+			}
 
 			if len(suggestions) == 0 {
-				fmt.Println("No IDE skill paths detected.")
+				fmt.Fprintln(w, "No IDE skill paths detected.")
 				return nil
 			}
 
-			fmt.Println("Detected IDE skill paths:")
-			fmt.Println()
+			fmt.Fprintln(w, "Detected IDE skill paths:")
+			fmt.Fprintln(w)
 			for _, path := range suggestions {
-				fmt.Printf("  %s\n", path)
+				fmt.Fprintf(w, "  %s\n", path)
 			}
-			fmt.Println()
-			fmt.Println("To add these paths, update ~/.config/aps/config.yaml:")
-			fmt.Println()
-			fmt.Println("skill_sources:")
+			fmt.Fprintln(w)
+			fmt.Fprintln(w, "To add these paths, update ~/.config/aps/config.yaml:")
+			fmt.Fprintln(w)
+			fmt.Fprintln(w, "skill_sources:")
 			for _, path := range suggestions {
-				fmt.Printf("  - %s\n", path)
+				fmt.Fprintf(w, "  - %s\n", path)
 			}
 
 			return nil
