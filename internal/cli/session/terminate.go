@@ -33,7 +33,9 @@ func NewTerminateCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "terminate <session-id>",
 		Short: "Terminate a session gracefully",
-		Long: `Tear down a running session and its tmux server. The default
+		Long: `Tear down a running session and its tmux server. --format json or
+--format yaml prints one document ({id, terminated, status, warnings})
+and moves the progress line to stderr. The default
 graceful path asks tmux to kill the session (which sends SIGHUP to
 the inner shell), waits up to --timeout seconds (default 10) for
 the inner PID to exit, and escalates to SIGKILL if the deadline
@@ -95,7 +97,8 @@ audit reason that flows to the SessionStopped event payload.`,
 }
 
 func terminateSession(ctx context.Context, sess *session.SessionInfo, force bool, timeout int) error {
-	fmt.Printf("Terminating session %s...\n", sess.ID)
+	format := structuredFormat()
+	fmt.Fprintf(noteWriter(format), "Terminating session %s...\n", sess.ID)
 
 	r := progress.FromContext(ctx)
 	phase := "terminate"
@@ -120,12 +123,25 @@ func terminateSession(ctx context.Context, sess *session.SessionInfo, force bool
 	if len(errs) > 0 {
 		okFalse := false
 		r.Emit(ctx, progress.Event{Phase: phase, Item: sess.ID, OK: &okFalse})
-		fmt.Printf("Session %s terminated with warnings\n", sess.ID)
+		if format != "" {
+			warnings := make([]string, 0, len(errs))
+			for _, e := range errs {
+				warnings = append(warnings, e.Error())
+			}
+			if err := emitDoc(format, terminateDoc{ID: sess.ID, Terminated: false, Status: string(session.SessionInactive), Warnings: warnings}); err != nil {
+				return err
+			}
+		} else {
+			fmt.Printf("Session %s terminated with warnings\n", sess.ID)
+		}
 		return errors.Join(errs...)
 	}
 
 	okTrue := true
 	r.Emit(ctx, progress.Event{Phase: phase, Item: sess.ID, OK: &okTrue})
+	if format != "" {
+		return emitDoc(format, terminateDoc{ID: sess.ID, Terminated: true, Status: string(session.SessionInactive), Warnings: []string{}})
+	}
 	fmt.Printf("Session %s terminated\n", sess.ID)
 	return nil
 }

@@ -21,6 +21,8 @@ terminating it. The target session is identified by [session-id]
 or, with --all, every active session in the registry is detached
 in one pass. The session itself keeps running on the backing tmux
 server and can be re-attached later via aps session attach.
+--format json or --format yaml prints one document ({detached, count,
+sessions}) instead of the progress lines.
 
 Local mutation against the tmux server only — no registry state
 changes. Idempotent: an already-detached session stays detached
@@ -83,19 +85,27 @@ func detachFromSession(registry *session.SessionRegistry, sessionID string) erro
 		return fmt.Errorf("session %s is not active (status: %s)", sessionID, sess.Status)
 	}
 
-	fmt.Printf("Detaching from session %s\n", sessionID)
+	format := structuredFormat()
+	fmt.Fprintf(noteWriter(format), "Detaching from session %s\n", sessionID)
 
 	cmd := exec.Command(tmuxPath, "-S", sess.TmuxSocket, "detach-client", "-s", sess.ID)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to detach: %w", err)
 	}
 
+	if format != "" {
+		return emitDoc(format, newDetachDoc([]string{sess.ID}))
+	}
 	return nil
 }
 
 func detachAll(registry *session.SessionRegistry) error {
+	format := structuredFormat()
 	sessions := registry.List()
 	if len(sessions) == 0 {
+		if format != "" {
+			return emitDoc(format, newDetachDoc(nil))
+		}
 		fmt.Println("No active sessions")
 		return nil
 	}
@@ -106,16 +116,21 @@ func detachAll(registry *session.SessionRegistry) error {
 	}
 
 	var detached int
+	var ids []string
 	for _, sess := range sessions {
 		if sess.Status == session.SessionActive && sess.TmuxSocket != "" {
 			cmd := exec.Command(tmuxPath, "-S", sess.TmuxSocket, "detach-client", "-s", sess.ID)
 			if err := cmd.Run(); err == nil {
 				detached++
-				fmt.Printf("Detached from session %s\n", sess.ID)
+				ids = append(ids, sess.ID)
+				fmt.Fprintf(noteWriter(format), "Detached from session %s\n", sess.ID)
 			}
 		}
 	}
 
+	if format != "" {
+		return emitDoc(format, newDetachDoc(ids))
+	}
 	fmt.Printf("Detached from %d session(s)\n", detached)
 	return nil
 }

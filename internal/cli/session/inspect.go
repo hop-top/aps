@@ -43,10 +43,11 @@ logging redactor before render, so OPENAI_API_KEY, GITHUB_TOKEN,
 and other tokens propagated by the session builder are masked in
 both the table and JSON outputs.
 
-The default output is a styled property/value table; --json
-switches to a JSON dump of the full SessionInfo struct and
---pretty indents that JSON. Read-only: no state mutation.
-Idempotent.`,
+The default output is a styled property/value table. --format json
+or --format yaml renders the full SessionInfo record as one
+document; --json is the legacy compact JSON dump (--pretty indents
+it), and --format wins when both are given. Read-only: no state
+mutation. Idempotent.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			sessionID := args[0]
@@ -60,7 +61,11 @@ Idempotent.`,
 			pretty, _ := cmd.Flags().GetBool("pretty")
 			jsonOutput, _ := cmd.Flags().GetBool("json")
 
+			if format := structuredFormat(); format != "" {
+				return outputStructured(sess, format)
+			}
 			if jsonOutput {
+				// Legacy --json keeps its compact (or --pretty) dump.
 				return outputJSON(sess, pretty)
 			}
 
@@ -69,7 +74,7 @@ Idempotent.`,
 	}
 
 	cmd.Flags().Bool("pretty", false, "Pretty-print JSON output")
-	cmd.Flags().Bool("json", false, "Output in JSON format")
+	cmd.Flags().Bool("json", false, "Compact JSON dump; --format json|yaml takes precedence")
 
 	// T-0648 — kit 0.4 signature annotations.
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectRead)
@@ -115,6 +120,22 @@ func outputTable(sess *session.SessionInfo) error {
 	}
 
 	return nil
+}
+
+// outputStructured renders the session record as one json/yaml document
+// through the shared renderer. The record is redacted as serialized text,
+// the same pass the legacy --json dump applies, so propagated tokens never
+// appear.
+func outputStructured(sess *session.SessionInfo, format string) error {
+	raw, err := json.Marshal(sess)
+	if err != nil {
+		return fmt.Errorf("failed to marshal session: %w", err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(logging.Apply(string(raw))), &doc); err != nil {
+		return fmt.Errorf("failed to decode redacted session: %w", err)
+	}
+	return renderDoc(os.Stdout, format, doc)
 }
 
 func outputJSON(sess *session.SessionInfo, pretty bool) error {

@@ -24,6 +24,8 @@ backing tmux server. Tmux teardown failures (server already gone,
 benign races) are logged as warnings but do not abort the
 registry unregister — the session is going away regardless. The
 user is prompted for confirmation unless --force is passed.
+--format json or --format yaml prints one document ({id, deleted})
+instead of the confirmation line.
 
 Before the registry write, the command publishes a synchronous
 policy pre-persisted event on the kit policy bus with Op=delete
@@ -58,7 +60,11 @@ attach an audit reason that flows to the SessionStopped event.`,
 					return err
 				}
 				if !confirmed {
-					fmt.Println("Cancelled.")
+					format := structuredFormat()
+					fmt.Fprintln(noteWriter(format), "Cancelled.")
+					if format != "" {
+						return emitDoc(format, deleteDoc{ID: sessionID, Deleted: false, Status: "cancelled"})
+					}
 					return nil
 				}
 			}
@@ -128,6 +134,9 @@ func deleteSession(ctx context.Context, sess *session.SessionInfo) error {
 	registry := session.GetRegistry()
 	_ = registry.UnregisterWithContext(ctx, sess.ID)
 
+	if format := structuredFormat(); format != "" {
+		return emitDoc(format, deleteDoc{ID: sess.ID, Deleted: true})
+	}
 	fmt.Printf("Session %s deleted\n", sess.ID)
 	return nil
 }
