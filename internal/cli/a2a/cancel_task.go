@@ -3,6 +3,7 @@ package a2a
 import (
 	"context"
 	"fmt"
+	"io"
 
 	a2a "github.com/a2aproject/a2a-go/a2a"
 	"github.com/spf13/cobra"
@@ -12,6 +13,15 @@ import (
 	kitcli "hop.top/kit/go/console/cli"
 	"hop.top/kit/go/console/progress"
 )
+
+// writeCancelResult reports a completed cancellation.
+func writeCancelResult(w io.Writer, format, taskID, target string) error {
+	if format != "" {
+		return renderDoc(w, format, cancelDoc{TaskID: taskID, Target: target, Cancelled: true}, false)
+	}
+	fmt.Fprintf(w, "Task %s cancelled successfully\n", taskID)
+	return nil
+}
 
 func NewCancelTaskCmd() *cobra.Command {
 	var targetProfile string
@@ -56,8 +66,7 @@ func NewCancelTaskCmd() *cobra.Command {
 			okTrue := true
 			r.Emit(ctx, progress.Event{Phase: "cancel", Item: string(taskID), OK: &okTrue})
 
-			fmt.Printf("Task %s cancelled successfully\n", taskID)
-			return nil
+			return writeCancelResult(cmd.OutOrStdout(), docFormat(cmd), string(taskID), targetProfile)
 		},
 	}
 

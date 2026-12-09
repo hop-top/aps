@@ -3,6 +3,7 @@ package a2a
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"strconv"
 
@@ -71,11 +72,11 @@ Examples:
 
 			// Execute action
 			if action == "enable" {
-				if err := enableA2A(profile, protocol, host, port, url); err != nil {
+				if err := enableA2A(cmd.OutOrStdout(), docFormat(cmd), profile, protocol, host, port, url); err != nil {
 					return err
 				}
 			} else {
-				if err := disableA2A(profile); err != nil {
+				if err := disableA2A(cmd.OutOrStdout(), docFormat(cmd), profile); err != nil {
 					return err
 				}
 			}
@@ -106,7 +107,7 @@ Examples:
 	return cmd
 }
 
-func enableA2A(profile *core.Profile, protocol, host, port, publicURL string) error {
+func enableA2A(w io.Writer, format string, profile *core.Profile, protocol, host, port, publicURL string) error {
 	profileID := profile.ID
 
 	// Validate port is numeric
@@ -163,15 +164,22 @@ func enableA2A(profile *core.Profile, protocol, host, port, publicURL string) er
 		return fmt.Errorf("failed to save profile: %w", err)
 	}
 
-	fmt.Printf("A2A enabled for profile: %s\n", profileID)
-	fmt.Printf("Protocol binding: %s\n", protocol)
-	fmt.Printf("Listen address: %s\n", listenAddr)
-	fmt.Printf("Public endpoint: %s\n", publicEndpoint)
+	if format != "" {
+		return renderDoc(w, format, toggleDoc{
+			Profile: profileID, Enabled: true, ProtocolBinding: protocol,
+			ListenAddr: listenAddr, PublicEndpoint: publicEndpoint,
+		}, false)
+	}
+
+	fmt.Fprintf(w, "A2A enabled for profile: %s\n", profileID)
+	fmt.Fprintf(w, "Protocol binding: %s\n", protocol)
+	fmt.Fprintf(w, "Listen address: %s\n", listenAddr)
+	fmt.Fprintf(w, "Public endpoint: %s\n", publicEndpoint)
 
 	return nil
 }
 
-func disableA2A(profile *core.Profile) error {
+func disableA2A(w io.Writer, format string, profile *core.Profile) error {
 	profileID := profile.ID
 
 	// Remove "a2a" capability
@@ -193,7 +201,11 @@ func disableA2A(profile *core.Profile) error {
 		return fmt.Errorf("failed to save profile: %w", err)
 	}
 
-	fmt.Printf("A2A disabled for profile: %s\n", profileID)
+	if format != "" {
+		return renderDoc(w, format, toggleDoc{Profile: profileID}, false)
+	}
+
+	fmt.Fprintf(w, "A2A disabled for profile: %s\n", profileID)
 
 	return nil
 }

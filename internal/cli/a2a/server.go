@@ -55,7 +55,7 @@ Example:
 			// Auto-enable A2A if not already configured
 			if !core.ProfileHasCapability(profile, "a2a") {
 				fmt.Printf("A2A not enabled for profile %s, auto-enabling...\n", profileID)
-				if err := enableA2A(profile, "jsonrpc", "127.0.0.1", "8081", ""); err != nil {
+				if err := enableA2A(os.Stdout, "", profile, "jsonrpc", "127.0.0.1", "8081", ""); err != nil {
 					return fmt.Errorf("failed to auto-enable A2A: %w", err)
 				}
 				// Reload profile with new configuration

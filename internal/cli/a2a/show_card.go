@@ -1,10 +1,8 @@
 package a2a
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/spf13/cobra"
 
@@ -36,31 +34,25 @@ func NewShowCardCmd() *cobra.Command {
 				return fmt.Errorf("failed to generate agent card: %w", err)
 			}
 
-			switch globals.Format() {
-			case "json":
-				enc := json.NewEncoder(os.Stdout)
-				enc.SetIndent("", "  ")
-				if err := enc.Encode(card); err != nil {
-					return fmt.Errorf("encode card: %w", err)
-				}
-				return nil
-			default:
-				fmt.Printf("Agent Card for Profile: %s\n", profile.ID)
-				fmt.Printf("Display Name: %s\n", profile.DisplayName)
-				fmt.Printf("URL: %s\n", card.URL)
-				fmt.Printf("Transport: %s\n", card.PreferredTransport)
-				if card.Description != "" {
-					fmt.Printf("Description: %s\n", card.Description)
-				}
-				fmt.Printf("\nCapabilities:\n")
-				fmt.Printf("  - Streaming: %v\n", card.Capabilities.Streaming)
-				fmt.Printf("  - Push Notifications: %v\n", card.Capabilities.PushNotifications)
-				fmt.Printf("  - State Transition History: %v\n", card.Capabilities.StateTransitionHistory)
-				if len(card.Capabilities.Extensions) > 0 {
-					fmt.Printf("  - Extensions: %d\n", len(card.Capabilities.Extensions))
-				}
-				return nil
+			w := cmd.OutOrStdout()
+			if format := docFormat(cmd); format != "" {
+				return renderDoc(w, format, card, false)
 			}
+			fmt.Fprintf(w, "Agent Card for Profile: %s\n", profile.ID)
+			fmt.Fprintf(w, "Display Name: %s\n", profile.DisplayName)
+			fmt.Fprintf(w, "URL: %s\n", card.URL)
+			fmt.Fprintf(w, "Transport: %s\n", card.PreferredTransport)
+			if card.Description != "" {
+				fmt.Fprintf(w, "Description: %s\n", card.Description)
+			}
+			fmt.Fprintf(w, "\nCapabilities:\n")
+			fmt.Fprintf(w, "  - Streaming: %v\n", card.Capabilities.Streaming)
+			fmt.Fprintf(w, "  - Push Notifications: %v\n", card.Capabilities.PushNotifications)
+			fmt.Fprintf(w, "  - State Transition History: %v\n", card.Capabilities.StateTransitionHistory)
+			if len(card.Capabilities.Extensions) > 0 {
+				fmt.Fprintf(w, "  - Extensions: %d\n", len(card.Capabilities.Extensions))
+			}
+			return nil
 		},
 	}
 

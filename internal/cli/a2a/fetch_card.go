@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 
 	a2a "github.com/a2aproject/a2a-go/a2a"
 	"github.com/spf13/cobra"
@@ -74,23 +73,17 @@ Example:
 			okTrue := true
 			r.Emit(ctx, progress.Event{Phase: "parse", Item: url, OK: &okTrue})
 
-			switch globals.Format() {
-			case "json":
-				enc := json.NewEncoder(os.Stdout)
-				enc.SetIndent("", "  ")
-				if err := enc.Encode(&card); err != nil {
-					return fmt.Errorf("encode card: %w", err)
-				}
-				return nil
-			default:
-				fmt.Printf("Agent Card fetched from: %s\n", url)
-				fmt.Printf("URL: %s\n", card.URL)
-				fmt.Printf("Transport: %s\n", card.PreferredTransport)
-				if card.Description != "" {
-					fmt.Printf("Description: %s\n", card.Description)
-				}
-				return nil
+			w := cmd.OutOrStdout()
+			if format := docFormat(cmd); format != "" {
+				return renderDoc(w, format, &card, false)
 			}
+			fmt.Fprintf(w, "Agent Card fetched from: %s\n", url)
+			fmt.Fprintf(w, "URL: %s\n", card.URL)
+			fmt.Fprintf(w, "Transport: %s\n", card.PreferredTransport)
+			if card.Description != "" {
+				fmt.Fprintf(w, "Description: %s\n", card.Description)
+			}
+			return nil
 		},
 	}
 

@@ -3,6 +3,7 @@ package a2a
 import (
 	"context"
 	"fmt"
+	"io"
 
 	a2a "github.com/a2aproject/a2a-go/a2a"
 	"github.com/spf13/cobra"
@@ -12,6 +13,16 @@ import (
 	kitcli "hop.top/kit/go/console/cli"
 	"hop.top/kit/go/console/progress"
 )
+
+// writeSubscribeResult reports a registered subscription.
+func writeSubscribeResult(w io.Writer, format, taskID, target, webhookURL string) error {
+	if format != "" {
+		return renderDoc(w, format, subscribeDoc{TaskID: taskID, Target: target, Subscribed: true, WebhookURL: webhookURL}, false)
+	}
+	fmt.Fprintf(w, "Subscribed to task %s\n", taskID)
+	fmt.Fprintf(w, "Webhook URL: %s\n", webhookURL)
+	return nil
+}
 
 func NewSubscribeTaskCmd() *cobra.Command {
 	var (
@@ -62,9 +73,7 @@ Example:
 			okTrue := true
 			r.Emit(ctx, progress.Event{Phase: "register", Item: string(taskID), OK: &okTrue})
 
-			fmt.Printf("Subscribed to task %s\n", taskID)
-			fmt.Printf("Webhook URL: %s\n", webhookURL)
-			return nil
+			return writeSubscribeResult(cmd.OutOrStdout(), docFormat(cmd), string(taskID), targetProfile, webhookURL)
 		},
 	}
 

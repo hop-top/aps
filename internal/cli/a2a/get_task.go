@@ -2,10 +2,9 @@ package a2a
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
+	"io"
 	"path/filepath"
 
 	a2a "github.com/a2aproject/a2a-go/a2a"
@@ -37,7 +36,7 @@ func NewGetTaskCmd() *cobra.Command {
 			if profileID == "" {
 				return errors.New("--profile is required")
 			}
-			format := globals.Format()
+			format := docFormat(cmd)
 
 			profile, err := loadProfile(profileID)
 			if err != nil {
@@ -71,29 +70,18 @@ func NewGetTaskCmd() *cobra.Command {
 				task.History = task.History[len(task.History)-historyLength:]
 			}
 
-			switch format {
-			case "json":
-				body, err := json.MarshalIndent(task, "", "  ")
-				if err != nil {
-					return fmt.Errorf("encode task: %w", err)
-				}
+			w := cmd.OutOrStdout()
+			if format != "" {
 				// Task.History.Parts can include peer-supplied text
 				// that carries secrets (O5 surface in
 				// docs/cli/redact-inventory.md). The text path
 				// already redacts via logging.Apply in
-				// printTaskDetails; the JSON path needs the same
-				// guarantee at the byte-stream level so --format json
-				// doesn't bypass it.
-				if _, err := os.Stdout.Write(logging.ApplyBytes(body)); err != nil {
-					return fmt.Errorf("write task: %w", err)
-				}
-				if _, err := os.Stdout.Write([]byte{'\n'}); err != nil {
-					return fmt.Errorf("write task: %w", err)
-				}
-				return nil
-			default:
-				return printTaskDetails(task)
+				// printTaskDetails; the structured path redacts the
+				// serialized bytes so --format json|yaml doesn't
+				// bypass it.
+				return renderDoc(w, format, task, true)
 			}
+			return printTaskDetails(w, task)
 		},
 	}
 
@@ -106,34 +94,34 @@ func NewGetTaskCmd() *cobra.Command {
 	return cmd
 }
 
-func printTaskDetails(task *a2a.Task) error {
-	fmt.Printf("Task ID: %s\n", task.ID)
-	fmt.Printf("Status: %s\n", task.Status.State)
-	fmt.Printf("\nMessage History (%d messages):\n", len(task.History))
-	fmt.Println("---")
+func printTaskDetails(w io.Writer, task *a2a.Task) error {
+	fmt.Fprintf(w, "Task ID: %s\n", task.ID)
+	fmt.Fprintf(w, "Status: %s\n", task.Status.State)
+	fmt.Fprintf(w, "\nMessage History (%d messages):\n", len(task.History))
+	fmt.Fprintln(w, "---")
 
 	for i, msg := range task.History {
-		fmt.Printf("\nMessage %d (ID: %s, Role: %s):\n", i+1, msg.ID, msg.Role)
+		fmt.Fprintf(w, "\nMessage %d (ID: %s, Role: %s):\n", i+1, msg.ID, msg.Role)
 		for j, part := range msg.Parts {
 			switch p := part.(type) {
 			case a2a.TextPart:
 				// T-0460 — text parts are peer-supplied (O5 in
 				// docs/cli/redact-inventory.md). Redact value.
-				fmt.Printf("  Part %d [text]: %s\n", j+1, logging.Apply(p.Text))
+				fmt.Fprintf(w, "  Part %d [text]: %s\n", j+1, logging.Apply(p.Text))
 			case a2a.FilePart:
-				fmt.Printf("  Part %d [file]\n", j+1)
+				fmt.Fprintf(w, "  Part %d [file]\n", j+1)
 			case a2a.DataPart:
-				fmt.Printf("  Part %d [data]\n", j+1)
+				fmt.Fprintf(w, "  Part %d [data]\n", j+1)
 			default:
-				fmt.Printf("  Part %d [unknown]\n", j+1)
+				fmt.Fprintf(w, "  Part %d [unknown]\n", j+1)
 			}
 		}
 	}
 
 	if len(task.Artifacts) > 0 {
-		fmt.Printf("\nArtifacts (%d):\n", len(task.Artifacts))
+		fmt.Fprintf(w, "\nArtifacts (%d):\n", len(task.Artifacts))
 		for id, artifact := range task.Artifacts {
-			fmt.Printf("  - %d: %d parts\n", id, len(artifact.Parts))
+			fmt.Fprintf(w, "  - %d: %d parts\n", id, len(artifact.Parts))
 		}
 	}
 
