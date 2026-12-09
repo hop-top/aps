@@ -123,11 +123,8 @@ type pairDoc struct {
 	Changed    bool   `json:"changed"    yaml:"changed"`
 }
 
-// deleteDoc is the document of `capability delete`. Deleted is false
-// when active links held the delete back (no --force); Links is then
-// the count that would break.
+// deleteDoc is the document of a successful `capability delete`.
 type deleteDoc struct {
-	Name    string `json:"name"            yaml:"name"`
-	Deleted bool   `json:"deleted"         yaml:"deleted"`
-	Links   int    `json:"links,omitempty" yaml:"links,omitempty"`
+	Name    string `json:"name"    yaml:"name"`
+	Deleted bool   `json:"deleted" yaml:"deleted"`
 }
