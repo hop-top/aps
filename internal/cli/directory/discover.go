@@ -97,25 +97,7 @@ Example:
 			okTrue := true
 			r.Emit(ctx, progress.Event{Phase: phaseFetch, Item: capability, OK: &okTrue})
 
-			if len(results) == 0 {
-				fmt.Println("No agents found matching the query.")
-				return nil
-			}
-
-			fmt.Printf("Found %d agent(s):\n\n", len(results))
-			for _, r := range results {
-				fmt.Printf("  Name: %s\n", r.Name)
-				if r.DID != "" {
-					fmt.Printf("  DID:  %s\n", r.DID)
-				}
-				fmt.Printf("  URL:  %s\n", r.Endpoint)
-				if len(r.Capabilities) > 0 {
-					fmt.Printf("  Caps: %v\n", r.Capabilities)
-				}
-				fmt.Println()
-			}
-
-			return nil
+			return writeDiscoverResults(cmd.OutOrStdout(), docFormat(cmd), results)
 		},
 	}
 

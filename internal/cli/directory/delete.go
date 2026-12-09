@@ -64,9 +64,7 @@ Profile is supplied via the tool-level --profile global:
 			okTrue := true
 			r.Emit(ctx, progress.Event{Phase: phaseDelete, Item: profileID, OK: &okTrue})
 
-			fmt.Printf("Deleted profile %s from AGNTCY Directory\n", profileID)
-
-			return nil
+			return writeDeleteResult(cmd.OutOrStdout(), docFormat(cmd), profileID)
 		},
 	}
 

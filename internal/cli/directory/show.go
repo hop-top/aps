@@ -61,14 +61,7 @@ Profile is supplied via the tool-level --profile global:
 			okTrue := true
 			r.Emit(ctx, progress.Event{Phase: phaseFetch, Item: profileID, OK: &okTrue})
 
-			formatted, err := discovery.FormatRecord(record)
-			if err != nil {
-				return fmt.Errorf("failed to format record: %w", err)
-			}
-
-			fmt.Println(formatted)
-
-			return nil
+			return writeShowRecord(cmd.OutOrStdout(), docFormat(cmd), record)
 		},
 	}
 

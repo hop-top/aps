@@ -70,15 +70,7 @@ Profile is supplied via the tool-level --profile global:
 			okTrue := true
 			r.Emit(ctx, progress.Event{Phase: phasePublish, Item: profileID, OK: &okTrue})
 
-			formatted, err := discovery.FormatRecord(record)
-			if err != nil {
-				return fmt.Errorf("failed to format record: %w", err)
-			}
-
-			fmt.Printf("Registered profile %s with AGNTCY Directory\n", profileID)
-			fmt.Printf("OASF Record:\n%s\n", formatted)
-
-			return nil
+			return writeRegisterResult(cmd.OutOrStdout(), docFormat(cmd), profileID, record)
 		},
 	}
 
