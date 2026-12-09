@@ -29,8 +29,8 @@ func NewShowCmd() *cobra.Command {
 				return err
 			}
 
-			if isJSON(cmd) {
-				return outputJSON(ws)
+			if done, err := emit(cmd, ws); done || err != nil {
+				return err
 			}
 
 			fmt.Printf("Name:     %s\n", ws.Config.Name)

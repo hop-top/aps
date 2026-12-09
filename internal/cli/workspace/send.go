@@ -83,8 +83,8 @@ Input can be provided as:
 				return err
 			}
 
-			if isJSON(cmd) {
-				return outputJSON(result)
+			if done, err := emit(cmd, result); done || err != nil {
+				return err
 			}
 
 			fmt.Printf("Task %s sent to %s\n", result.ID, recipient)

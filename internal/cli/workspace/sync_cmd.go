@@ -1,7 +1,6 @@
 package workspace
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"time"
@@ -33,13 +32,13 @@ Use this command when:
   - You want to verify sync status`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runSync(args[0], deviceID, jsonOutput)
+			return runSync(cmd, args[0], deviceID)
 		},
 	}
 
 	cmd.Flags().StringVar(&deviceID, "device", "",
 		"Device ID to sync (defaults to current device)")
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, jsonFlagUsage)
 	clinote.AddFlag(cmd) // T-1291
 
 	// T-0648 — reconciles workspace state across devices (mutates shared
@@ -58,7 +57,8 @@ Use this command when:
 	return cmd
 }
 
-func runSync(workspaceID, deviceID string, jsonOut bool) error {
+func runSync(cmd *cobra.Command, workspaceID, deviceID string) error {
+	jsonOut := structured(formatOf(cmd))
 	if deviceID == "" {
 		deviceID = detectCurrentDevice()
 	}
@@ -79,7 +79,7 @@ func runSync(workspaceID, deviceID string, jsonOut bool) error {
 	}
 
 	if jsonOut {
-		data, err := json.MarshalIndent(map[string]interface{}{
+		_, err := emit(cmd, map[string]interface{}{
 			"workspace_id":       workspaceID,
 			"device_id":          deviceID,
 			"events_processed":   result.EventsProcessed,
@@ -87,12 +87,8 @@ func runSync(workspaceID, deviceID string, jsonOut bool) error {
 			"conflicts_detected": result.ConflictsDetected,
 			"auto_resolved":      result.AutoResolved,
 			"manual_pending":     result.ManualPending,
-		}, "", "  ")
-		if err != nil {
-			return err
-		}
-		fmt.Println(string(data))
-		return nil
+		})
+		return err
 	}
 
 	elapsed := time.Since(start)

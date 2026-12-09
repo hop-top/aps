@@ -53,8 +53,8 @@ Use --follow to tail the log in real time.`,
 				return err
 			}
 			return runActivity(
-				args[0], follow, typeFilter, deviceID,
-				sinceTime, exclude, limit, jsonOutput,
+				cmd, args[0], follow, typeFilter, deviceID,
+				sinceTime, exclude, limit,
 			)
 		},
 	}
@@ -71,7 +71,7 @@ Use --follow to tail the log in real time.`,
 		"Exclude event type category")
 	cmd.Flags().IntVarP(&limit, "limit", "n", 50,
 		"Maximum number of events to display")
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, jsonFlagUsage)
 
 	// T-0648 — pure read of the activity event log (--follow tails but
 	// emits no mutations).
@@ -82,9 +82,12 @@ Use --follow to tail the log in real time.`,
 }
 
 func runActivity(
+	cmd *cobra.Command,
 	workspaceID string, follow bool, typeFilter, deviceID string,
-	since time.Time, exclude string, limit int, jsonOut bool,
+	since time.Time, exclude string, limit int,
 ) error {
+	format := formatOf(cmd)
+	jsonOut := structured(format)
 	mgr := multidevice.NewManager()
 	events, err := mgr.GetEvents(workspaceID, since, limit)
 	if err != nil {
@@ -93,6 +96,11 @@ func runActivity(
 
 	// Filter events.
 	events = filterEvents(events, typeFilter, deviceID, exclude)
+
+	if jsonOut && !follow {
+		_, err := emit(cmd, orEmpty(events))
+		return err
+	}
 
 	if len(events) == 0 && !follow {
 		fmt.Printf(styles.Dim.Render("No activity in workspace '%s'.")+"\n",
@@ -105,22 +113,13 @@ func runActivity(
 		return nil
 	}
 
-	if jsonOut && !follow {
-		data, err := json.MarshalIndent(events, "", "  ")
-		if err != nil {
-			return err
-		}
-		fmt.Println(string(data))
-		return nil
-	}
-
 	if !follow {
 		return renderActivityTable(workspaceID, events)
 	}
 
 	// Follow mode: print existing events then tail.
-	return runActivityFollow(workspaceID, events, typeFilter, deviceID,
-		exclude, jsonOut)
+	return runActivityFollow(cmd, workspaceID, events, typeFilter, deviceID,
+		exclude, format)
 }
 
 func renderActivityTable(
@@ -153,17 +152,18 @@ func renderActivityTable(
 }
 
 func runActivityFollow(
+	cmd *cobra.Command,
 	workspaceID string, initial []*multidevice.WorkspaceEvent,
-	typeFilter, deviceID, exclude string, jsonOut bool,
+	typeFilter, deviceID, exclude, format string,
 ) error {
+	jsonOut := structured(format)
 	// Print initial events.
 	if !jsonOut && len(initial) > 0 {
 		_ = renderActivityTable(workspaceID, initial)
 		fmt.Println()
 	} else if jsonOut {
 		for _, evt := range initial {
-			data, _ := json.Marshal(evt)
-			fmt.Println(string(data))
+			printFollowEvent(cmd, format, evt)
 		}
 	}
 
@@ -206,8 +206,7 @@ func runActivityFollow(
 
 			for _, evt := range newEvents {
 				if jsonOut {
-					data, _ := json.Marshal(evt)
-					fmt.Println(string(data))
+					printFollowEvent(cmd, format, evt)
 				} else {
 					ts := evt.Timestamp.Format("15:04:05")
 					badge := styles.EventTypeBadge(string(evt.EventType))
@@ -286,4 +285,16 @@ func parseSinceDuration(s string) (time.Time, error) {
 	}
 
 	return time.Now().Add(-d), nil
+}
+
+// printFollowEvent writes one followed event as its own document: a
+// single json line, or a yaml document separated by "---".
+func printFollowEvent(cmd *cobra.Command, format string, evt *multidevice.WorkspaceEvent) {
+	if format == output.YAML {
+		fmt.Fprintln(cmd.OutOrStdout(), "---")
+		_ = renderDoc(cmd.OutOrStdout(), format, evt)
+		return
+	}
+	data, _ := json.Marshal(evt)
+	fmt.Fprintln(cmd.OutOrStdout(), string(data))
 }

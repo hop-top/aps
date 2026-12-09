@@ -1,8 +1,9 @@
 package workspace
 
 import (
-	"encoding/json"
 	"fmt"
+	"io"
+	"os"
 
 	"github.com/spf13/cobra"
 
@@ -40,8 +41,8 @@ Use --dry-run to see what would happen without applying changes.`,
 			// rather than a local re-declaration that would shadow it.
 			dryRun, _ := cmd.Flags().GetBool("dry-run")
 			return runConflictResolve(
-				args[0], workspaceID, strategy, choice,
-				dryRun, force, jsonOutput,
+				cmd, args[0], workspaceID, strategy, choice,
+				dryRun, force,
 			)
 		},
 	}
@@ -52,7 +53,7 @@ Use --dry-run to see what would happen without applying changes.`,
 		"Event ID to choose as winner (for manual strategy)")
 	cmd.Flags().BoolVar(&force, "force", false,
 		"Skip confirmation prompt")
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, jsonFlagUsage)
 
 	// T-0648 — applies a resolution to local workspace state; resolving
 	// an already-resolved conflict is a no-op (idempotent).
@@ -63,9 +64,17 @@ Use --dry-run to see what would happen without applying changes.`,
 }
 
 func runConflictResolve(
+	cmd *cobra.Command,
 	conflictID, workspaceID, strategy, choice string,
-	dryRun, force, jsonOut bool,
+	dryRun, force bool,
 ) error {
+	// Under a structured format stdout carries only the result
+	// document; the preview and prompts move to stderr.
+	jsonOut := structured(formatOf(cmd))
+	var pw io.Writer = os.Stdout
+	if jsonOut {
+		pw = cmd.ErrOrStderr()
+	}
 	mgr := multidevice.NewManager()
 	conflict, err := mgr.GetConflict(workspaceID, conflictID)
 	if err != nil {
@@ -74,6 +83,14 @@ func runConflictResolve(
 	}
 
 	if conflict.Status == multidevice.ConflictResolved {
+		if jsonOut {
+			_, err := emit(cmd, map[string]string{
+				"conflict_id":  conflictID,
+				"workspace_id": workspaceID,
+				"status":       "already_resolved",
+			})
+			return err
+		}
 		fmt.Printf(dimStyle.Render(
 			"Conflict '%s' is already resolved.")+"\n", conflictID)
 		return nil
@@ -90,10 +107,10 @@ func runConflictResolve(
 
 	if strategy == "manual" && choice == "" {
 		// List events for the user to choose from.
-		fmt.Println(boldStyle.Render("Choose a winning event:"))
-		fmt.Println()
+		fmt.Fprintln(pw, boldStyle.Render("Choose a winning event:"))
+		fmt.Fprintln(pw)
 		for i, evt := range conflict.Events {
-			fmt.Printf("  %d. %s (device: %s, time: %s)\n",
+			fmt.Fprintf(pw, "  %d. %s (device: %s, time: %s)\n",
 				i+1, evt.ID, evt.DeviceID,
 				evt.Timestamp.Format("15:04:05"))
 		}
@@ -101,11 +118,11 @@ func runConflictResolve(
 	}
 
 	// Show what will happen.
-	fmt.Printf("  Conflict:  %s\n", boldStyle.Render(conflictID))
-	fmt.Printf("  Resource:  %s\n", conflict.Resource)
-	fmt.Printf("  Strategy:  %s\n", strategy)
-	fmt.Printf("  Events:    %d conflicting versions\n", len(conflict.Events))
-	fmt.Println()
+	fmt.Fprintf(pw, "  Conflict:  %s\n", boldStyle.Render(conflictID))
+	fmt.Fprintf(pw, "  Resource:  %s\n", conflict.Resource)
+	fmt.Fprintf(pw, "  Strategy:  %s\n", strategy)
+	fmt.Fprintf(pw, "  Events:    %d conflicting versions\n", len(conflict.Events))
+	fmt.Fprintln(pw)
 
 	if strategy == "lww" {
 		// Preview LWW winner.
@@ -116,16 +133,25 @@ func runConflictResolve(
 			}
 		}
 		if latest != nil {
-			fmt.Printf("  Winner:    %s (device: %s, latest write)\n",
+			fmt.Fprintf(pw, "  Winner:    %s (device: %s, latest write)\n",
 				latest.ID, latest.DeviceID)
 		}
 	} else if choice != "" {
-		fmt.Printf("  Winner:    %s (manual choice)\n", choice)
+		fmt.Fprintf(pw, "  Winner:    %s (manual choice)\n", choice)
 	}
 
 	if dryRun {
-		fmt.Println()
-		fmt.Println(dimStyle.Render("  No changes made. Remove --dry-run to apply."))
+		fmt.Fprintln(pw)
+		fmt.Fprintln(pw, dimStyle.Render("  No changes made. Remove --dry-run to apply."))
+		if jsonOut {
+			_, err := emit(cmd, map[string]string{
+				"conflict_id":  conflictID,
+				"workspace_id": workspaceID,
+				"strategy":     strategy,
+				"status":       "dry_run",
+			})
+			return err
+		}
 		return nil
 	}
 
@@ -135,7 +161,7 @@ func runConflictResolve(
 			return err
 		}
 		if !confirmed {
-			fmt.Println("  Cancelled.")
+			fmt.Fprintln(pw, "  Cancelled.")
 			return nil
 		}
 	}
@@ -146,15 +172,13 @@ func runConflictResolve(
 		return err
 	}
 
-	if jsonOut {
-		out, _ := json.MarshalIndent(map[string]string{
-			"conflict_id":  conflictID,
-			"workspace_id": workspaceID,
-			"strategy":     strategy,
-			"status":       "resolved",
-		}, "", "  ")
-		fmt.Println(string(out))
-		return nil
+	if done, err := emit(cmd, map[string]string{
+		"conflict_id":  conflictID,
+		"workspace_id": workspaceID,
+		"strategy":     strategy,
+		"status":       "resolved",
+	}); done || err != nil {
+		return err
 	}
 
 	fmt.Printf("\n%s Conflict '%s' resolved using %s strategy.\n",

@@ -45,8 +45,8 @@ func NewMembersCmd() *cobra.Command {
 				return err
 			}
 
-			if isJSON(cmd) {
-				return outputJSON(members)
+			if done, err := emit(cmd, orEmpty(members)); done || err != nil {
+				return err
 			}
 
 			if len(members) == 0 {

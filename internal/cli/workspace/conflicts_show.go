@@ -24,11 +24,11 @@ func newConflictsShowCmd() *cobra.Command {
 			if workspaceID == "" {
 				return fmt.Errorf("--workspace is required")
 			}
-			return runConflictShow(args[0], workspaceID, jsonOutput)
+			return runConflictShow(cmd, args[0], workspaceID)
 		},
 	}
 
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, jsonFlagUsage)
 
 	// T-0648 — pure read of one conflict's details; safe to retry.
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectRead)
@@ -37,7 +37,7 @@ func newConflictsShowCmd() *cobra.Command {
 	return cmd
 }
 
-func runConflictShow(conflictID, workspaceID string, jsonOut bool) error {
+func runConflictShow(cmd *cobra.Command, conflictID, workspaceID string) error {
 	mgr := multidevice.NewManager()
 	conflict, err := mgr.GetConflict(workspaceID, conflictID)
 	if err != nil {
@@ -45,13 +45,8 @@ func runConflictShow(conflictID, workspaceID string, jsonOut bool) error {
 			conflictID, workspaceID)
 	}
 
-	if jsonOut {
-		data, err := json.MarshalIndent(conflict, "", "  ")
-		if err != nil {
-			return err
-		}
-		fmt.Println(string(data))
-		return nil
+	if done, err := emit(cmd, conflict); done || err != nil {
+		return err
 	}
 
 	fmt.Printf("%s\n\n",

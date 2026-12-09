@@ -56,8 +56,8 @@ Optionally filter by a specific agent using --agent.`,
 				return err
 			}
 
-			if isJSON(cmd) {
-				return outputJSON(caps)
+			if done, err := emit(cmd, orEmpty(caps)); done || err != nil {
+				return err
 			}
 
 			if len(caps) == 0 {

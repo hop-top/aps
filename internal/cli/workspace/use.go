@@ -36,11 +36,24 @@ when no --workspace flag is provided.`,
 			ws, err := mgr.Get(cmd.Context(), wsID)
 			if err != nil {
 				// Workspace was set but we can't load details, still report success
+				if done, err := emit(cmd, map[string]any{
+					"workspace": wsID,
+					"active":    true,
+				}); done || err != nil {
+					return err
+				}
 				fmt.Printf("Active workspace: %s\n", wsID)
 				return nil
 			}
 
 			online := ws.OnlineAgentCount()
+			if done, err := emit(cmd, map[string]any{
+				"workspace":     wsID,
+				"active":        true,
+				"agents_online": online,
+			}); done || err != nil {
+				return err
+			}
 			fmt.Printf("Active workspace: %s (%d agents online)\n", wsID, online)
 
 			return nil

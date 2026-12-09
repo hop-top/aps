@@ -37,8 +37,8 @@ func NewTaskCmd() *cobra.Command {
 				return err
 			}
 
-			if isJSON(cmd) {
-				return outputJSON(task)
+			if done, err := emit(cmd, task); done || err != nil {
+				return err
 			}
 
 			fmt.Printf("ID:         %s\n", task.ID)
