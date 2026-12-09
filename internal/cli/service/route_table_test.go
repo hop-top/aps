@@ -104,9 +104,9 @@ func TestAddCmd_RouteTableWithDefaultActionReportsIssue(t *testing.T) {
 		"--dry-run",
 	})
 	require.NoError(t, add.Execute())
-	assert.Contains(t, out.String(), "config_valid: false")
-	assert.Contains(t, out.String(), "config_issue: message service declares both routing and option default_action")
-	assert.Contains(t, out.String(), "config_issue: routing: route 0: match \"org:acme\" requires a contacts source")
+	assert.Contains(t, out.String(), "service config is invalid")
+	assert.Contains(t, out.String(), "invalid: message service declares both routing and option default_action")
+	assert.Contains(t, out.String(), "invalid: routing: route 0: match \"org:acme\" requires a contacts source")
 }
 
 func TestAddCmd_ContactsWithoutRouteTableIsRejected(t *testing.T) {

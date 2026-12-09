@@ -16,9 +16,7 @@ import (
 )
 
 func newConversationTestCmd() *cobra.Command {
-	cmd := newTestServiceCmd()
-	cmd.PersistentFlags().String("format", "", "output format")
-	return cmd
+	return newTestServiceCmd()
 }
 
 func runConversationCmd(t *testing.T, args ...string) (string, error) {

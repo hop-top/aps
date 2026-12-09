@@ -60,8 +60,10 @@ into other profiles or hosts.
 Mints a new local record. Not idempotent — re-running with the same
 path after adoption either fails or shadows the prior record. Pair
 with aps capability link to add more symlinks elsewhere, or aps
-capability delete to undo. --dry-run is opted out because the
-destination path is a pure function of --name.
+capability delete to undo. --dry-run prints the plan (the move, the
+symlink back and the new record) and touches nothing.
+
+Dry-run support: this command honors --dry-run.
 
 ```
 aps capability adopt <path> --name <name> [flags]
@@ -110,8 +112,8 @@ active source leaves dangling symlinks at the targets.
 
 Destructive: the on-disk directory and its symlinks are removed
 irreversibly. The destructive-token confirmation flow gates the
-apply path, and --dry-run is opted out because preview would only
-restate the capability name. Idempotent on already-absent records.
+apply path; --dry-run prints the plan and removes nothing, without
+the token. Idempotent on already-absent records.
 
 Confirmation token: this command refuses to run without --confirm-token,
 on a terminal and off one; --yes, --force and --confirm=yes do not
@@ -120,6 +122,8 @@ exits with code 5 (UNAUTHORIZED), and prints the token (under --format
 json or yaml it is in the error's message and suggested_fix). Then run
 it again with --confirm-token=<token>. The token is fixed per command:
 it is the same on every run and does not depend on the arguments.
+
+Dry-run support: this command honors --dry-run.
 
 ```
 aps capability delete <name> [flags]
@@ -168,10 +172,11 @@ available to other profiles. Not-enabled pairings are a no-op
 that prints a dim notice.
 
 Local write to the profile manifest only; pair with aps capability
-enable to restore. Idempotent on the pair. --dry-run is opted out
-because the result is fully determined by the two positional
-arguments. Use --note to attach an audit reason that flows to the
+enable to restore. Idempotent on the pair. --dry-run prints the plan
+and leaves the manifest untouched. Use --note to attach an audit reason that flows to the
 event bus alongside the mutation.
+
+Dry-run support: this command honors --dry-run.
 
 ```
 aps capability disable <profile> <capability> [flags]
@@ -216,10 +221,11 @@ the profile must exist as well. Already-enabled pairings are a no-op
 that prints a dim notice and leaves the manifest untouched.
 
 Local write to the profile manifest only; pair with aps capability
-disable to undo. Idempotent on the pair. --dry-run is opted out
-because the result is fully determined by the two positional
-arguments. Use --note to attach an audit reason that flows to the
+disable to undo. Idempotent on the pair. --dry-run prints the plan
+and leaves the manifest untouched. Use --note to attach an audit reason that flows to the
 event bus alongside the mutation.
+
+Dry-run support: this command honors --dry-run.
 
 ```
 aps capability enable <profile> <capability> [flags]
@@ -266,8 +272,10 @@ source=external and can be linked into a profile via aps capability
 enable <profile> <name>.
 
 Mints a new local record. Each invocation copies into the destination
-under --name (not idempotent); preview via --dry-run is opted out
-because the destination path is a pure function of the --name flag.
+under --name (not idempotent). --dry-run prints the plan (the
+destination and the copy) and installs nothing.
+
+Dry-run support: this command honors --dry-run.
 
 ```
 aps capability install <source> --name <name> [flags]
@@ -313,10 +321,11 @@ capability patterns list) and, if <name> matches a known tool,
 links into that tool's conventional location.
 
 Local write of a single filesystem symlink. Idempotent on the
-source/target pair. --dry-run is opted out because the source and
-target paths are fully determined by --name and --target; preview
-would only echo the inputs. Use --note to attach an audit reason
+source/target pair. --dry-run prints the plan (the symlink it would
+create) and touches nothing. Use --note to attach an audit reason
 that flows to the event bus alongside the mutation.
+
+Dry-run support: this command honors --dry-run.
 
 ```
 aps capability link <name> [--target <path>] [flags]

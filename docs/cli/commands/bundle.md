@@ -55,8 +55,9 @@ bundle edit. The directory is created on demand.
 By default the command refuses to overwrite an existing file at
 that path; pass --force to replace it. Pair with aps bundle edit
 to open the new file in $EDITOR, or aps bundle validate to check
-the YAML once populated. --dry-run is opted out because the
-destination is a pure function of the name argument.
+the YAML once populated. --dry-run prints the plan and writes nothing.
+
+Dry-run support: this command honors --dry-run.
 
 ```
 aps bundle create <name> [flags]
@@ -103,9 +104,9 @@ it suggests aps bundle edit to create an override first. The user
 is prompted for confirmation unless --force is passed.
 
 Destructive: the user bundle YAML file is removed irreversibly.
-The destructive-token confirmation flow gates the apply path, and
---dry-run is opted out because preview would only restate the
-bundle name. Idempotent on already-absent records — re-running on
+The destructive-token confirmation flow gates the apply path;
+--dry-run prints the plan and removes nothing, without the token or
+the prompt. Idempotent on already-absent records — re-running on
 a missing user bundle reports the bundle as not found.
 
 Confirmation token: this command refuses to run without --confirm-token,
@@ -115,6 +116,8 @@ exits with code 5 (UNAUTHORIZED), and prints the token (under --format
 json or yaml it is in the error's message and suggested_fix). Then run
 it again with --confirm-token=<token>. The token is fixed per command:
 it is the same on every run and does not depend on the arguments.
+
+Dry-run support: this command honors --dry-run.
 
 ```
 aps bundle delete <name> [flags]

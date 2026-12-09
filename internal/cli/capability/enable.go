@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"hop.top/aps/internal/cli/clinote"
+	"hop.top/aps/internal/cli/dryrun"
 	"hop.top/aps/internal/core"
 	"hop.top/aps/internal/core/capability"
 	"hop.top/aps/internal/styles"
@@ -25,9 +26,8 @@ the profile must exist as well. Already-enabled pairings are a no-op
 that prints a dim notice and leaves the manifest untouched.
 
 Local write to the profile manifest only; pair with aps capability
-disable to undo. Idempotent on the pair. --dry-run is opted out
-because the result is fully determined by the two positional
-arguments. Use --note to attach an audit reason that flows to the
+disable to undo. Idempotent on the pair. --dry-run prints the plan
+and leaves the manifest untouched. Use --note to attach an audit reason that flows to the
 event bus alongside the mutation.`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -42,7 +42,19 @@ event bus alongside the mutation.`,
 				return fmt.Errorf("%w: profile '%s'", domain.ErrNotFound, profileID)
 			}
 
-			if core.ProfileHasCapability(profile, capName) {
+			already := core.ProfileHasCapability(profile, capName)
+			plan := kitcli.Plan{Args: map[string]any{"profile": profileID, "capability": capName}}
+			if already {
+				plan.Warnings = []string{"'" + capName + "' already enabled on '" + profileID + "'; nothing to change"}
+			} else {
+				plan.Effects = []kitcli.Effect{dryrun.Effect("update", "profile:"+profileID, true,
+					"add capability "+capName+"; undo with: aps capability disable "+profileID+" "+capName)}
+			}
+			if done, err := dryrun.PreviewWith(cmd, plan); done {
+				return err
+			}
+
+			if already {
 				return docOut(cmd,
 					func() (any, error) {
 						return pairDoc{Profile: profileID, Capability: capName, Enabled: true}, nil
@@ -73,12 +85,6 @@ event bus alongside the mutation.`,
 	clinote.AddFlag(cmd) // T-1291
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWriteLocal)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyYes)
-	// T-0656 — enable appends one capability to a profile's manifest;
-	// the result is fully determined by the two positional arguments.
-	kitcli.OptOutDryRun(cmd)
-	if err := kitcli.SetDryRunRationale(cmd, "enable appends a single capability entry to the profile's manifest; the result is fully determined by the two positional arguments."); err != nil {
-		panic(err)
-	}
 	return cmd
 }
 
@@ -94,9 +100,8 @@ available to other profiles. Not-enabled pairings are a no-op
 that prints a dim notice.
 
 Local write to the profile manifest only; pair with aps capability
-enable to restore. Idempotent on the pair. --dry-run is opted out
-because the result is fully determined by the two positional
-arguments. Use --note to attach an audit reason that flows to the
+enable to restore. Idempotent on the pair. --dry-run prints the plan
+and leaves the manifest untouched. Use --note to attach an audit reason that flows to the
 event bus alongside the mutation.`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -107,7 +112,19 @@ event bus alongside the mutation.`,
 				return fmt.Errorf("%w: profile '%s'", domain.ErrNotFound, profileID)
 			}
 
-			if !core.ProfileHasCapability(profile, capName) {
+			enabled := core.ProfileHasCapability(profile, capName)
+			plan := kitcli.Plan{Args: map[string]any{"profile": profileID, "capability": capName}}
+			if enabled {
+				plan.Effects = []kitcli.Effect{dryrun.Effect("update", "profile:"+profileID, true,
+					"remove capability "+capName+"; undo with: aps capability enable "+profileID+" "+capName)}
+			} else {
+				plan.Warnings = []string{"'" + capName + "' not enabled on '" + profileID + "'; nothing to change"}
+			}
+			if done, err := dryrun.PreviewWith(cmd, plan); done {
+				return err
+			}
+
+			if !enabled {
 				return docOut(cmd,
 					func() (any, error) {
 						return pairDoc{Profile: profileID, Capability: capName}, nil
@@ -139,11 +156,5 @@ event bus alongside the mutation.`,
 	clinote.AddFlag(cmd) // T-1291
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWriteLocal)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyYes)
-	// T-0656 — disable drops one capability from a profile's manifest;
-	// the result is fully determined by the two positional arguments.
-	kitcli.OptOutDryRun(cmd)
-	if err := kitcli.SetDryRunRationale(cmd, "disable drops a single capability entry from the profile's manifest; the result is fully determined by the two positional arguments."); err != nil {
-		panic(err)
-	}
 	return cmd
 }

@@ -30,6 +30,7 @@ func newTestServiceCmd() *cobra.Command {
 	root.PersistentFlags().String("profile", "", "profile id")
 	root.PersistentFlags().String("workspace", "", "workspace id")
 	root.PersistentFlags().Bool("dry-run", false, "preview side effects")
+	root.PersistentFlags().String("format", "", "output format")
 	// Mount the real service group's children directly on the test
 	// root so SetArgs(["add", ...]) finds them without a "service"
 	// prefix — matches the pre-T-0648 ergonomics where NewServiceCmd

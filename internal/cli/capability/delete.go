@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"hop.top/aps/internal/cli/clinote"
+	"hop.top/aps/internal/cli/dryrun"
 	"hop.top/aps/internal/core/capability"
 	"hop.top/kit/go/runtime/domain"
 
@@ -29,8 +30,8 @@ active source leaves dangling symlinks at the targets.
 
 Destructive: the on-disk directory and its symlinks are removed
 irreversibly. The destructive-token confirmation flow gates the
-apply path, and --dry-run is opted out because preview would only
-restate the capability name. Idempotent on already-absent records.`,
+apply path; --dry-run prints the plan and removes nothing, without
+the token. Idempotent on already-absent records.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
@@ -43,6 +44,13 @@ restate the capability name. Idempotent on already-absent records.`,
 			if n := len(cap.Links); n > 0 && !force {
 				return fmt.Errorf("%w: capability '%s' has %d active links that would break; use --force to delete anyway",
 					domain.ErrConflict, name, n)
+			}
+
+			if done, err := dryrun.Preview(cmd,
+				map[string]any{"name": name, "force": force, "links": len(cap.Links)},
+				dryrun.Effect("delete", "capability:"+name, false, "removes "+cap.Path+" and its symlinks"),
+			); done {
+				return err
 			}
 
 			if err := capability.Delete(name); err != nil {
@@ -67,11 +75,5 @@ restate the capability name. Idempotent on already-absent records.`,
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyConditional)
 	kitcli.SetDestructiveToken(cmd)
 	cmd.Long += confirmtoken.Help
-	// T-0656 — destructive-token confirm already gates the irreversible
-	// disk delete; preview would only restate the capability name.
-	kitcli.OptOutDryRun(cmd)
-	if err := kitcli.SetDryRunRationale(cmd, "delete removes the on-disk capability directory and its symlinks; the destructive-token confirm flow already gates the apply path, and preview would only restate the capability name."); err != nil {
-		panic(err)
-	}
 	return cmd
 }

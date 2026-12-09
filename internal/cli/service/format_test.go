@@ -55,16 +55,20 @@ func TestServiceAddFormat(t *testing.T) {
 		t.Run(f.name+"/dry-run", func(t *testing.T) {
 			umaWarnEnv(t)
 			setGlobal(t, "format", f.format)
-			stdout, _, err := runAddSplit(t, "fmt-add", "--type", "sms", "--profile", "assistant", "--dry-run")
+			stdout, _, err := runAddSplit(t, "fmt-add", "--type", "sms", "--profile", "assistant", "--dry-run", "--format", strings.ToLower(f.format))
 			require.NoError(t, err)
 			doc := decodeServiceDoc(t, f.format, stdout)
-			assert.Equal(t, "fmt-add", doc["id"])
-			assert.Equal(t, "message", doc["type"])
-			assert.Equal(t, "sms", doc["adapter"])
-			assert.Equal(t, true, doc["dry_run"])
-			assert.Equal(t, "kit alias", doc["resolved_by"])
+			assert.Equal(t, "service add", doc["command"])
+			args, _ := doc["args"].(map[string]any)
+			assert.Equal(t, "fmt-add", args["id"])
+			assert.Equal(t, "message", args["type"])
+			assert.Equal(t, "sms", args["adapter"])
+			assert.Equal(t, "kit alias", args["resolved_by"])
 			assert.NotContains(t, doc, "saved")
-			assert.IsType(t, []any{}, doc["config_issues"])
+			assert.NotContains(t, doc, "dry_run")
+			assert.IsType(t, []any{}, doc["effects"])
+			assert.Empty(t, doc["effects"], "an invalid config plans no effect")
+			assert.Contains(t, doc["warnings"], "invalid: sms message service requires option provider")
 		})
 		t.Run(f.name+"/saved", func(t *testing.T) {
 			umaWarnEnv(t)
@@ -76,28 +80,21 @@ func TestServiceAddFormat(t *testing.T) {
 			path, perr := core.GetServicePath("fmt-add")
 			require.NoError(t, perr)
 			assert.Equal(t, path, doc["saved"])
-			assert.Equal(t, false, doc["dry_run"])
 			assert.Equal(t, true, doc["config_valid"])
 			assert.False(t, strings.HasPrefix(stdout, "saved: "))
 		})
 	}
 }
 
-func TestServiceAddHumanUnchanged(t *testing.T) {
+func TestServiceAddDryRunHumanPlan(t *testing.T) {
 	umaWarnEnv(t)
 	setGlobal(t, "format", "table")
 	stdout, _, err := runAddSplit(t, "fmt-human", "--type", "sms", "--profile", "assistant", "--dry-run")
 	require.NoError(t, err)
-	assert.Equal(t, "input_type: sms\ntype: message\nadapter: sms\nresolved_by: kit alias\nconfig_valid: false\n"+
-		"config_issue: message service requires option default_action to dispatch inbound messages\n"+
-		"config_issue: sms message service requires option provider\n"+
-		"config_issue: sms message service requires option from\n"+
-		"config_issue: missing env binding TWILIO_ACCOUNT_SID\n"+
-		"config_issue: missing env binding TWILIO_AUTH_TOKEN\n"+
-		"config_warning: message receive mode not set; assuming webhook\n"+
-		"config_warning: reply mode not set; assuming text\n"+
-		"config_warning: sms service has no allowed numbers; any sender can route inbound messages\n"+
-		"dry_run: true\n", stdout)
+	assert.Contains(t, stdout, "COMMAND")
+	assert.Contains(t, stdout, "service add")
+	assert.Contains(t, stdout, "invalid: sms message service requires option provider")
+	assert.Contains(t, stdout, "sms service has no allowed numbers; any sender can route inbound messages")
 }
 
 func runServiceLeaf(t *testing.T, args ...string) (string, error) {

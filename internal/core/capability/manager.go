@@ -30,15 +30,25 @@ func GetCapabilityPath(name string) (string, error) {
 	return filepath.Join(root, name), nil
 }
 
-// Install creates a new capability from a source (local copy for now)
-func Install(name, source string) error {
+// PlanInstall returns the directory Install would create for name, or
+// the error Install would return when the capability already exists.
+// It touches nothing on disk.
+func PlanInstall(name string) (string, error) {
 	dest, err := GetCapabilityPath(name)
 	if err != nil {
-		return err
+		return "", err
 	}
-
 	if _, err := os.Stat(dest); err == nil {
-		return fmt.Errorf("capability '%s' already exists", name)
+		return "", fmt.Errorf("capability '%s' already exists", name)
+	}
+	return dest, nil
+}
+
+// Install creates a new capability from a source (local copy for now)
+func Install(name, source string) error {
+	dest, err := PlanInstall(name)
+	if err != nil {
+		return err
 	}
 
 	// For MVP: If source exists locally, copy it. Else just create dir.
@@ -68,17 +78,17 @@ func Install(name, source string) error {
 	return saveMetadata(cap)
 }
 
-// Link creates a symlink to the capability
-func Link(name, target string) error {
+// PlanLink validates a Link and returns the capability and the absolute
+// path the symlink would be created at, or the error Link would return.
+// It touches nothing on disk.
+func PlanLink(name, target string) (Capability, string, error) {
 	cap, err := LoadCapability(name)
 	if err != nil {
-		return err
+		return Capability{}, "", err
 	}
 
-	// Resolve target if it's a known tool name (Smart Linking)
-	// Resolve target if it's a known tool name (Smart Linking)
-	resolvedTarget := target
 	// Smart Resolution: if target matches a known tool name (e.g. "windsurf"), use its default path.
+	resolvedTarget := target
 	if pattern, err := GetSmartPattern(target); err == nil {
 		resolvedTarget = pattern.DefaultPath
 	}
@@ -88,14 +98,22 @@ func Link(name, target string) error {
 		resolvedTarget = filepath.Join(cwd, resolvedTarget)
 	}
 
+	if _, err := os.Lstat(resolvedTarget); err == nil {
+		return Capability{}, "", fmt.Errorf("target '%s' already exists", resolvedTarget)
+	}
+	return cap, resolvedTarget, nil
+}
+
+// Link creates a symlink to the capability
+func Link(name, target string) error {
+	cap, resolvedTarget, err := PlanLink(name, target)
+	if err != nil {
+		return err
+	}
+
 	// Ensure parent dir exists
 	if err := os.MkdirAll(filepath.Dir(resolvedTarget), 0755); err != nil {
 		return fmt.Errorf("failed to create parent dir: %w", err)
-	}
-
-	// Check if target exists
-	if _, err := os.Lstat(resolvedTarget); err == nil {
-		return fmt.Errorf("target '%s' already exists", resolvedTarget)
 	}
 
 	// Create symlink: Target -> Capability Path
@@ -133,15 +151,29 @@ func Delete(name string) error {
 	return os.RemoveAll(cap.Path)
 }
 
+// PlanAdopt validates an Adopt and returns the absolute path that would
+// be moved and the capability directory it would move into, or the error
+// Adopt would return. It touches nothing on disk.
+func PlanAdopt(target, name string) (absTarget, dest string, err error) {
+	absTarget, err = filepath.Abs(target)
+	if err != nil {
+		return "", "", err
+	}
+	if _, err := os.Stat(absTarget); err != nil {
+		return "", "", fmt.Errorf("target '%s' does not exist", absTarget)
+	}
+	dest, err = PlanInstall(name)
+	if err != nil {
+		return "", "", err
+	}
+	return absTarget, dest, nil
+}
+
 // Adopt moves a file to APS and links it back
 func Adopt(target string, name string) error {
-	absTarget, err := filepath.Abs(target)
+	absTarget, _, err := PlanAdopt(target, name)
 	if err != nil {
 		return err
-	}
-
-	if _, err := os.Stat(absTarget); err != nil {
-		return fmt.Errorf("target '%s' does not exist", absTarget)
 	}
 
 	// Install empty capability

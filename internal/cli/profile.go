@@ -15,8 +15,10 @@ import (
 	"hop.top/aps/internal/cli/confirmtoken"
 	kitcli "hop.top/kit/go/console/cli"
 	"hop.top/kit/go/console/output"
+	"hop.top/kit/go/runtime/domain"
 	"hop.top/kit/go/storage/secret/ref"
 
+	"hop.top/aps/internal/cli/dryrun"
 	"hop.top/aps/internal/cli/globals"
 	"hop.top/aps/internal/cli/listing"
 	"hop.top/aps/internal/core"
@@ -289,7 +291,8 @@ behavior when the flags are unset.
 Mutating: writes the profile.yaml record and (optionally) seeds the
 git config block. Emits a ProfileCreated bus event with the --note
 metadata attached. Not idempotent: a second create of the same id
-fails with a conflict (use --force to replace).`,
+fails with a conflict (use --force to replace). --dry-run validates the
+input, prints the plan (including that conflict) and writes nothing.`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		id := args[0]
@@ -347,7 +350,7 @@ fails with a conflict (use --force to replace).`,
 		}
 
 		// Interactive prompts when flags not provided and stdin is a terminal
-		interactive := term.IsTerminal(int(os.Stdin.Fd()))
+		interactive := term.IsTerminal(int(os.Stdin.Fd())) && !kitcli.IsDryRun(cmd)
 		if displayName == "" && interactive {
 			if err := huh.NewInput().
 				Title("Display name").
@@ -401,6 +404,34 @@ fails with a conflict (use --force to replace).`,
 			return err
 		}
 
+		if kitcli.IsDryRun(cmd) {
+			dir, err := core.GetProfileDir(id)
+			if err != nil {
+				return fmt.Errorf("resolving profile dir: %w", err)
+			}
+			_, statErr := os.Stat(dir)
+			exists := statErr == nil
+			if exists && !force {
+				return fmt.Errorf("creating profile: %w: profile '%s' already exists", domain.ErrConflict, id)
+			}
+			var effects []kitcli.Effect
+			if exists {
+				effects = append(effects, dryrun.Effect("delete", "profile:"+id, false, "--force replaces the existing profile directory"))
+			}
+			effects = append(effects, dryrun.Effect("create", "profile:"+id, true, "undo with: aps profile delete "+id))
+			_, err = dryrun.Preview(cmd, map[string]any{
+				"id":           id,
+				"display_name": config.DisplayName,
+				"email":        config.Email,
+				"type":         config.Type,
+				"reports_to":   config.ReportsTo,
+				"avatar":       config.Avatar,
+				"color":        config.Color,
+				"force":        force,
+			}, effects...)
+			return err
+		}
+
 		if force {
 			dir, err := core.GetProfileDir(id)
 			if err != nil {
@@ -445,7 +476,9 @@ name an existing profile and may not introduce a self-reference or a
 reporting cycle; the would-be graph is checked before saving.
 
 The --auto-avatar / --auto-color flags generate a deterministic value
-from the profile id and overwrite the existing value when set.`,
+from the profile id and overwrite the existing value when set.
+
+--dry-run validates the flags, prints the plan and saves nothing.`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		id := args[0]
@@ -518,6 +551,13 @@ from the profile id and overwrite the existing value when set.`,
 
 		if len(fields) == 0 {
 			return fmt.Errorf("no fields specified; pass at least one of --display-name, --email, --avatar, --color, --type, --reports-to, --auto-avatar, --auto-color")
+		}
+
+		if done, err := dryrun.Preview(cmd,
+			map[string]any{"id": id, "fields": dedupeStrings(fields)},
+			dryrun.Effect("update", "profile:"+id, true, "set "+strings.Join(dedupeStrings(fields), ", ")),
+		); done {
+			return err
 		}
 
 		// T-1291 — attach --note to ctx BEFORE the save so the
@@ -679,12 +719,16 @@ any state changes.
 
 Mutating: writes profile.yaml and emits a ProfileUpdated bus event
 with the --note metadata attached. Idempotent at the field level
-(re-adding an already-attached capability is a no-op).`,
+(re-adding an already-attached capability is a no-op). --dry-run prints
+the plan and writes nothing.`,
 	Args: cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		profileID, capName := args[0], args[1]
 		if !capability.Exists(capName) {
 			return fmt.Errorf("capability '%s' does not exist", capName)
+		}
+		if kitcli.IsDryRun(cmd) {
+			return previewCapabilityChange(cmd, profileID, capName, true)
 		}
 		// T-1291 — attach --note before mutating profile capabilities.
 		ctx := WithNote(cmd.Context(), NoteFromCmd(cmd))
@@ -706,6 +750,31 @@ with the --note metadata attached. Idempotent at the field level
 	},
 }
 
+// previewCapabilityChange renders the --dry-run plan for profile add and
+// profile remove: the capability list change a real run would write.
+func previewCapabilityChange(cmd *cobra.Command, profileID, capName string, add bool) error {
+	p, err := core.LoadProfile(profileID)
+	if err != nil {
+		return fmt.Errorf("%w: profile '%s'", domain.ErrNotFound, profileID)
+	}
+	has := core.ProfileHasCapability(p, capName)
+	plan := kitcli.Plan{Args: map[string]any{"profile": profileID, "capability": capName}}
+	switch {
+	case add && has:
+		plan.Warnings = []string{"'" + capName + "' already on '" + profileID + "'; nothing to change"}
+	case add:
+		plan.Effects = []kitcli.Effect{dryrun.Effect("update", "profile:"+profileID, true,
+			"add capability "+capName+"; undo with: aps profile capability remove "+profileID+" "+capName)}
+	case has:
+		plan.Effects = []kitcli.Effect{dryrun.Effect("update", "profile:"+profileID, true,
+			"remove capability "+capName+"; undo with: aps profile capability add "+profileID+" "+capName)}
+	default:
+		plan.Warnings = []string{"'" + capName + "' not on '" + profileID + "'; nothing to change"}
+	}
+	_, err = dryrun.PreviewWith(cmd, plan)
+	return err
+}
+
 var profileRemoveCapCmd = &cobra.Command{
 	Use:   "remove <profile> <capability>",
 	Short: "Remove a capability from a profile",
@@ -716,10 +785,14 @@ capability are unaffected.
 
 Mutating: writes profile.yaml and emits a ProfileUpdated bus event
 with the --note metadata attached. Idempotent: removing a
-capability that isn't on the profile is a no-op.`,
+capability that isn't on the profile is a no-op. --dry-run prints the
+plan and writes nothing.`,
 	Args: cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		profileID, capName := args[0], args[1]
+		if kitcli.IsDryRun(cmd) {
+			return previewCapabilityChange(cmd, profileID, capName, false)
+		}
 		// T-1291 — attach --note before mutating profile capabilities.
 		ctx := WithNote(cmd.Context(), NoteFromCmd(cmd))
 		if err := core.RemoveCapabilityFromProfileWithContext(ctx, profileID, capName); err != nil {
@@ -1268,20 +1341,8 @@ func init() {
 	kitcli.SetIdempotency(profileStatusCmd, kitcli.IdempotencyYes)
 	kitcli.SetSideEffect(profileCreateCmd, kitcli.SideEffectWriteLocal)
 	kitcli.SetIdempotency(profileCreateCmd, kitcli.IdempotencyNo)
-	// T-0656 — create is atomic-by-design; the prospective profile ID
-	// is the name argument the user already supplied.
-	kitcli.OptOutDryRun(profileCreateCmd)
-	if err := kitcli.SetDryRunRationale(profileCreateCmd, "create is atomic-by-design; the prospective profile ID is the name argument the user supplied, and preview would only restate it."); err != nil {
-		panic(err)
-	}
 	kitcli.SetSideEffect(profileEditCmd, kitcli.SideEffectWriteLocal)
 	kitcli.SetIdempotency(profileEditCmd, kitcli.IdempotencyYes)
-	// T-0656 — edit shells out to $EDITOR; there is no batch boundary
-	// on which to scope a preview before the user authors the diff.
-	kitcli.OptOutDryRun(profileEditCmd)
-	if err := kitcli.SetDryRunRationale(profileEditCmd, "edit opens the profile YAML in $EDITOR for a user-driven session; previewing would have to either suppress the editor or describe a diff that has not been authored yet."); err != nil {
-		panic(err)
-	}
 	kitcli.SetSideEffect(profileShareCmd, kitcli.SideEffectWriteLocal)
 	kitcli.SetIdempotency(profileShareCmd, kitcli.IdempotencyYes)
 	// T-0656 — share writes a share manifest at a canonical path
@@ -1310,18 +1371,6 @@ func init() {
 	}
 	kitcli.SetSideEffect(profileAddCapCmd, kitcli.SideEffectWriteLocal)
 	kitcli.SetIdempotency(profileAddCapCmd, kitcli.IdempotencyYes)
-	// T-0656 — add-cap appends a single entry to the profile manifest;
-	// preview would only restate the capability name.
-	kitcli.OptOutDryRun(profileAddCapCmd)
-	if err := kitcli.SetDryRunRationale(profileAddCapCmd, "add-cap appends a single capability entry to the profile manifest; the result is fully determined by the capability name argument."); err != nil {
-		panic(err)
-	}
 	kitcli.SetSideEffect(profileRemoveCapCmd, kitcli.SideEffectWriteLocal)
 	kitcli.SetIdempotency(profileRemoveCapCmd, kitcli.IdempotencyYes)
-	// T-0656 — remove-cap drops a single entry from the profile
-	// manifest; preview would only restate the capability name.
-	kitcli.OptOutDryRun(profileRemoveCapCmd)
-	if err := kitcli.SetDryRunRationale(profileRemoveCapCmd, "remove-cap drops a single capability entry from the profile manifest; the result is fully determined by the capability name argument."); err != nil {
-		panic(err)
-	}
 }

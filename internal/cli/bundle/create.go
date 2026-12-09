@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"hop.top/aps/internal/cli/clinote"
+	"hop.top/aps/internal/cli/dryrun"
 
 	"github.com/spf13/cobra"
 	kitcli "hop.top/kit/go/console/cli"
@@ -33,8 +34,7 @@ bundle edit. The directory is created on demand.
 By default the command refuses to overwrite an existing file at
 that path; pass --force to replace it. Pair with aps bundle edit
 to open the new file in $EDITOR, or aps bundle validate to check
-the YAML once populated. --dry-run is opted out because the
-destination is a pure function of the name argument.`,
+the YAML once populated. --dry-run prints the plan and writes nothing.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runCreate(cmd, args[0], force)
@@ -49,13 +49,6 @@ destination is a pure function of the name argument.`,
 	// (idempotent on the same input). Mark Conditional to capture both.
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWriteLocal)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyConditional)
-	// T-0656 — create writes a fresh bundle file at the canonical user
-	// path; preview would only print the destination path that's a
-	// pure function of the name argument.
-	kitcli.OptOutDryRun(cmd)
-	if err := kitcli.SetDryRunRationale(cmd, "create writes a new bundle file to a canonical path derived from the name argument; previewing would print a destination already implied by the input."); err != nil {
-		panic(err)
-	}
 	return cmd
 }
 
@@ -69,6 +62,13 @@ func runCreate(cmd *cobra.Command, name string, force bool) error {
 		if _, err := os.Stat(dest); err == nil {
 			return fmt.Errorf("bundle file already exists: %s (use --force to overwrite)", dest)
 		}
+	}
+
+	if done, err := dryrun.Preview(cmd,
+		map[string]any{"name": name, "force": force},
+		dryrun.Effect("create", dest, !force, "scaffold bundle file"),
+	); done {
+		return err
 	}
 
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {

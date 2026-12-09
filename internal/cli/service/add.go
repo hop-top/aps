@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 	kitcli "hop.top/kit/go/console/cli"
 
+	"hop.top/aps/internal/cli/dryrun"
 	"hop.top/aps/internal/cli/globals"
 	"hop.top/aps/internal/core"
 	"hop.top/aps/internal/core/msgroute"
@@ -32,11 +33,15 @@ accepted and warned about on stderr, once per flag; the service is still added.
 --format json, --format yaml and --quiet silence the warning.
 
 --format json or --format yaml prints one document for the added service
-(or the dry run) instead of the key: value lines.`,
+instead of the key: value lines.
+
+--dry-run resolves the type, validates the config and prints the plan (the
+resolved type and adapter, the effect on the service store, config issues
+and warnings) without saving anything. An existing id without --force fails as a real run
+does; config issues are reported as warnings and do not fail the preview.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts.profile, _ = cmd.Flags().GetString("profile")
-			opts.dryRun, _ = cmd.Flags().GetBool("dry-run")
 			return runAdd(cmd, args[0], opts)
 		},
 	}
@@ -89,12 +94,6 @@ accepted and warned about on stderr, once per flag; the service is still added.
 
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWriteLocal)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyNo)
-	// T-0656 — add registers a service entry on the profile; the
-	// resulting record is fully determined by the flag set.
-	kitcli.OptOutDryRun(cmd)
-	if err := kitcli.SetDryRunRationale(cmd, "add writes a single service entry to the profile manifest; the resulting record is fully determined by the flag set the user already supplied."); err != nil {
-		panic(err)
-	}
 
 	cmd.SetHelpFunc(func(cmd *cobra.Command, args []string) {
 		_, _ = fmt.Fprint(cmd.OutOrStdout(), cmd.UsageString())
@@ -159,7 +158,6 @@ type addOptions struct {
 	reply              string
 	historyTurns       int
 	force              bool
-	dryRun             bool
 }
 
 func runAdd(cmd *cobra.Command, id string, opts addOptions) error {
@@ -213,13 +211,16 @@ func runAdd(cmd *cobra.Command, id string, opts addOptions) error {
 	noteNativeTransport(service)
 	validation := core.ValidateServiceConfig(service)
 	warnIgnoredUmaOptions(cmd, service)
+	if kitcli.IsDryRun(cmd) {
+		return previewAdd(cmd, id, opts, resolved, service, validation)
+	}
 	format := structuredFormat()
 	var doc *addDoc
 	if format != "" {
 		doc = &addDoc{
 			ID: service.ID, InputType: resolved.InputType, Type: resolved.Type,
 			Adapter: resolved.Adapter, Profile: service.Profile,
-			validationDoc: newValidationDoc(validation), DryRun: opts.dryRun,
+			validationDoc: newValidationDoc(validation),
 		}
 		if resolved.Aliased {
 			doc.ResolvedBy = "kit alias"
@@ -227,18 +228,6 @@ func runAdd(cmd *cobra.Command, id string, opts addOptions) error {
 	} else {
 		printResolved(cmd, resolved)
 		renderValidation(cmd, validation)
-	}
-	if opts.dryRun {
-		if doc == nil {
-			_, _ = fmt.Fprintln(cmd.OutOrStdout(), "dry_run: true")
-		}
-		if err := refuseExisting(id, opts.force); err != nil {
-			return err
-		}
-		if doc != nil {
-			return emitDoc(cmd, format, doc)
-		}
-		return nil
 	}
 	if err := refuseExisting(id, opts.force); err != nil {
 		return err
@@ -449,4 +438,43 @@ func parseKeyValues(values []string, flagName string) (map[string]string, error)
 		out[strings.TrimSpace(key)] = val
 	}
 	return out, nil
+}
+
+// previewAdd renders the plan for a dry run: what a real run would
+// resolve and save, and the config problems it would stop on. Nothing is
+// written.
+func previewAdd(cmd *cobra.Command, id string, opts addOptions, resolved core.ResolvedServiceType, service *core.ServiceConfig, validation core.ServiceValidationResult) error {
+	exists, _ := core.ServiceExists(id)
+	if exists && !opts.force {
+		return refuseExisting(id, opts.force)
+	}
+	args := map[string]any{
+		"id":         id,
+		"input_type": resolved.InputType,
+		"type":       resolved.Type,
+		"adapter":    resolved.Adapter,
+		"profile":    service.Profile,
+		"force":      opts.force,
+	}
+	if resolved.Aliased {
+		args["resolved_by"] = "kit alias"
+	}
+	plan := kitcli.Plan{Args: args, PrerequisitesChecked: []string{"type resolved"}}
+	if validation.Valid {
+		plan.PrerequisitesChecked = append(plan.PrerequisitesChecked, "config valid")
+		kind, detail := "create", "undo with: remove the service file"
+		if exists {
+			kind, detail = "update", "--force replaces the existing service"
+		}
+		plan.Effects = []kitcli.Effect{dryrun.Effect(kind, "service:"+id, !exists, detail)}
+	}
+	for _, issue := range validation.Issues {
+		plan.Warnings = append(plan.Warnings, "invalid: "+issue)
+	}
+	plan.Warnings = append(plan.Warnings, validation.Warnings...)
+	if !validation.Valid {
+		plan.Warnings = append(plan.Warnings, "service config is invalid: a real run saves nothing and fails")
+	}
+	_, err := dryrun.PreviewWith(cmd, plan)
+	return err
 }

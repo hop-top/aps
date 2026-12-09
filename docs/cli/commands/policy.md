@@ -108,9 +108,12 @@ Modes:
 
 Use --add-allow / --remove-allow to manage the allow list.
 Use --add-deny / --remove-deny to manage the deny list.
+--dry-run prints the resulting policy as a plan and saves nothing.
 
 Workspace is supplied via the tool-level --workspace global:
   aps --workspace <id> policy set --mode allow-list
+
+Dry-run support: this command honors --dry-run.
 
 ```
 aps policy set [flags]
@@ -241,6 +244,10 @@ Profile is supplied via the tool-level --profile global:
   aps --profile worker policy trust set --require-identity
   aps --profile worker policy trust set --require-identity --allowed-issuers "did:key:z6Mk..."
   aps --profile worker policy trust set --require-identity=false
+
+--dry-run prints the plan and writes nothing.
+
+Dry-run support: this command honors --dry-run.
 
 ```
 aps policy trust set [flags]

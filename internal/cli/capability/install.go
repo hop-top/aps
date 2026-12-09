@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"hop.top/aps/internal/cli/clinote"
+	"hop.top/aps/internal/cli/dryrun"
 	"hop.top/aps/internal/core/capability"
 
 	"github.com/spf13/cobra"
@@ -29,12 +30,22 @@ source=external and can be linked into a profile via aps capability
 enable <profile> <name>.
 
 Mints a new local record. Each invocation copies into the destination
-under --name (not idempotent); preview via --dry-run is opted out
-because the destination path is a pure function of the --name flag.`,
+under --name (not idempotent). --dry-run prints the plan (the
+destination and the copy) and installs nothing.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if name == "" {
 				return fmt.Errorf("--name is required")
+			}
+			dest, err := capability.PlanInstall(name)
+			if err != nil {
+				return err
+			}
+			if done, err := dryrun.Preview(cmd,
+				map[string]any{"name": name, "source": args[0]},
+				dryrun.Effect("create", "capability:"+name, true, "copy "+args[0]+" to "+dest+"; undo with: aps capability delete "+name),
+			); done {
+				return err
 			}
 			ctx := cmd.Context()
 			r := progress.FromContext(ctx)
@@ -64,11 +75,5 @@ because the destination path is a pure function of the --name flag.`,
 
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWriteLocal)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyNo)
-	// T-0656 — install copies the bundled capability into the user dir;
-	// the destination is a pure function of the --name flag.
-	kitcli.OptOutDryRun(cmd)
-	if err := kitcli.SetDryRunRationale(cmd, "install copies the bundled capability into the user capability directory under a path derived from --name; previewing would only restate that path."); err != nil {
-		panic(err)
-	}
 	return cmd
 }

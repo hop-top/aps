@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"hop.top/aps/internal/cli/exit"
@@ -26,7 +27,7 @@ func TestDeleteWithActiveLinksFailsWithoutForce(t *testing.T) {
 				t.Fatalf("adopt: %v", err)
 			}
 
-			out, _, err := runCap(t, format, "delete", "adopted")
+			out, errOut, err := runCap(t, format, "delete", "adopted")
 			if err == nil {
 				t.Fatal("delete of a linked capability without --force exited 0")
 			}
@@ -38,6 +39,9 @@ func TestDeleteWithActiveLinksFailsWithoutForce(t *testing.T) {
 			}
 			if out != "" {
 				t.Errorf("stdout must stay empty on failure, got %q", out)
+			}
+			if strings.Contains(errOut, "Deleted") {
+				t.Errorf("a refused delete must not print a success line, got %q", errOut)
 			}
 			if _, err := capability.LoadCapability("adopted"); err != nil {
 				t.Errorf("capability must survive a refused delete: %v", err)
