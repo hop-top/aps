@@ -2,6 +2,7 @@ package bundle
 
 import (
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -32,7 +33,7 @@ bundle name. Idempotent on already-absent records — re-running on
 a missing user bundle reports the bundle as not found.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runDelete(args[0], force)
+			return runDelete(cmd, args[0], force)
 		},
 	}
 
@@ -55,7 +56,7 @@ a missing user bundle reports the bundle as not found.`,
 	return cmd
 }
 
-func runDelete(name string, force bool) error {
+func runDelete(cmd *cobra.Command, name string, force bool) error {
 	path, err := userBundlePath(name)
 	if err != nil {
 		return err
@@ -77,8 +78,9 @@ func runDelete(name string, force bool) error {
 			return err
 		}
 		if !confirmed {
-			fmt.Println(dimStyle.Render("Aborted."))
-			return nil
+			return docOut(cmd,
+				func() any { return bundleDeleteDoc{Name: name, Path: path} },
+				func(w io.Writer) { _, _ = fmt.Fprintln(w, dimStyle.Render("Aborted.")) })
 		}
 	}
 
@@ -86,8 +88,9 @@ func runDelete(name string, force bool) error {
 		return fmt.Errorf("failed to delete bundle file: %w", err)
 	}
 
-	fmt.Printf("%s bundle %q\n", successStyle.Render("Deleted"), name)
-	return nil
+	return docOut(cmd,
+		func() any { return bundleDeleteDoc{Name: name, Path: path, Deleted: true} },
+		func(w io.Writer) { _, _ = fmt.Fprintf(w, "%s bundle %q\n", successStyle.Render("Deleted"), name) })
 }
 
 func isBuiltin(name string) bool {

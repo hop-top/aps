@@ -2,6 +2,7 @@ package bundle
 
 import (
 	"fmt"
+	"io"
 	"os"
 
 	"gopkg.in/yaml.v3"
@@ -28,7 +29,14 @@ name registry — pass aps/bundles/<name>.yaml under the user config
 directory when validating a user bundle.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runValidate(args[0])
+			if err := runValidate(args[0]); err != nil {
+				return err
+			}
+			return docOut(cmd,
+				func() any { return bundleValidateDoc{File: args[0], Valid: true} },
+				func(w io.Writer) {
+					_, _ = fmt.Fprintf(w, "%s %s is valid\n", successStyle.Render("✓"), args[0])
+				})
 		},
 	}
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectRead)
@@ -56,6 +64,5 @@ func runValidate(filePath string) error {
 		return fmt.Errorf("%s: %w", filePath, err)
 	}
 
-	fmt.Printf("%s %s is valid\n", successStyle.Render("✓"), filePath)
 	return nil
 }

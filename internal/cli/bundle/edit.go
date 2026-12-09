@@ -2,6 +2,7 @@ package bundle
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 	kitcli "hop.top/kit/go/console/cli"
+	"hop.top/kit/go/console/output"
 )
 
 func newEditCmd() *cobra.Command {
@@ -33,7 +35,7 @@ would either suppress the editor or describe a write the user
 hasn't authored yet.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runEdit(args[0])
+			return runEdit(cmd, args[0])
 		},
 	}
 	clinote.AddFlag(cmd) // T-1291
@@ -51,17 +53,19 @@ hasn't authored yet.`,
 	return cmd
 }
 
-func runEdit(name string) error {
+func runEdit(cmd *cobra.Command, name string) error {
 	dest, err := userBundlePath(name)
 	if err != nil {
 		return err
 	}
 
 	// If user override does not exist yet, check built-ins and copy.
+	copied := false
 	if _, statErr := os.Stat(dest); os.IsNotExist(statErr) {
-		if err := copyBuiltinToUser(name, dest); err != nil {
+		if err := copyBuiltinToUser(cmd, name, dest); err != nil {
 			return err
 		}
+		copied = true
 	}
 
 	editor := os.Getenv("EDITOR")
@@ -74,12 +78,17 @@ func runEdit(name string) error {
 		return fmt.Errorf("editor exited with error: %w", err)
 	}
 
+	if f, ok := docFormat(cmd); ok {
+		return output.Render(cmd.OutOrStdout(), f, bundleFileDoc{
+			Name: name, Source: "user", Path: dest, Edited: true, CopiedFromBuiltin: copied,
+		})
+	}
 	return nil
 }
 
 // copyBuiltinToUser loads the named bundle from the registry (must be a built-in)
 // and writes it to dest in the user bundle directory.
-func copyBuiltinToUser(name, dest string) error {
+func copyBuiltinToUser(cmd *cobra.Command, name, dest string) error {
 	builtins, err := corebundle.LoadBuiltins()
 	if err != nil {
 		return fmt.Errorf("failed to load built-in bundles: %w", err)
@@ -110,7 +119,13 @@ func copyBuiltinToUser(name, dest string) error {
 		return fmt.Errorf("failed to write user bundle file: %w", err)
 	}
 
-	fmt.Printf("%s built-in bundle %q copied to %s\n",
+	// The note is prose: stdout for the human view, stderr when stdout
+	// carries a structured document.
+	var noteTo io.Writer = cmd.OutOrStdout()
+	if _, ok := docFormat(cmd); ok {
+		noteTo = cmd.ErrOrStderr()
+	}
+	_, _ = fmt.Fprintf(noteTo, "%s built-in bundle %q copied to %s\n",
 		dimStyle.Render("Note:"), name, dest)
 	return nil
 }
