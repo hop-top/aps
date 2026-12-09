@@ -422,8 +422,11 @@ fails with a conflict (use --force to replace).`,
 		}
 		// ProfileCreated event is emitted by core.CreateProfileWithContext.
 
-		fmt.Printf("Profile '%s' created successfully.\n", id)
-		return nil
+		return profileDocOut(cmd,
+			func() (any, error) { return profileLoadRecord(id, nil) },
+			func(w io.Writer) {
+				_, _ = fmt.Fprintf(w, "Profile '%s' created successfully.\n", id)
+			})
 	},
 }
 
@@ -525,8 +528,14 @@ from the profile id and overwrite the existing value when set.`,
 		}
 		core.PublishProfileUpdatedWithContext(ctx, id, dedupeStrings(fields))
 
-		fmt.Printf("Profile '%s' updated (%s).\n", id, strings.Join(dedupeStrings(fields), ", "))
-		return nil
+		updated := dedupeStrings(fields)
+		return profileDocOut(cmd,
+			func() (any, error) {
+				return profileLoadRecord(id, func(d *profileRecordDoc) { d.UpdatedFields = updated })
+			},
+			func(w io.Writer) {
+				_, _ = fmt.Fprintf(w, "Profile '%s' updated (%s).\n", id, strings.Join(updated, ", "))
+			})
 	},
 }
 
@@ -684,9 +693,16 @@ with the --note metadata attached. Idempotent at the field level
 		}
 		// ProfileUpdated event is emitted by core.AddCapabilityToProfile.
 
-		fmt.Printf("%s %s added to %s\n",
-			styles.StatusDot(true), capName, profileID)
-		return nil
+		return profileDocOut(cmd,
+			func() (any, error) {
+				return profileLoadRecord(profileID, func(d *profileRecordDoc) {
+					d.Capability, d.Added = capName, true
+				})
+			},
+			func(w io.Writer) {
+				_, _ = fmt.Fprintf(w, "%s %s added to %s\n",
+					styles.StatusDot(true), capName, profileID)
+			})
 	},
 }
 
@@ -711,9 +727,16 @@ capability that isn't on the profile is a no-op.`,
 		}
 		// ProfileUpdated event is emitted by core.RemoveCapabilityFromProfile.
 
-		fmt.Printf("%s %s removed from %s\n",
-			styles.StatusDot(false), capName, profileID)
-		return nil
+		return profileDocOut(cmd,
+			func() (any, error) {
+				return profileLoadRecord(profileID, func(d *profileRecordDoc) {
+					d.Capability, d.Removed = capName, true
+				})
+			},
+			func(w io.Writer) {
+				_, _ = fmt.Fprintf(w, "%s %s removed from %s\n",
+					styles.StatusDot(false), capName, profileID)
+			})
 	},
 }
 
@@ -749,6 +772,14 @@ disk writes. Idempotent up to filesystem drift between calls.`,
 		}
 
 		bundleNames, _ := core.ExtractBundleNames(profile.Capabilities)
+
+		if f, ok := profileDocFormat(); ok {
+			resolvedBundles, err := core.ResolveBundlesForProfile(profile)
+			if err != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "Warning: bundle resolution error: %v\n", err)
+			}
+			return output.Render(cmd.OutOrStdout(), f, buildProfileStatusDoc(id, bundleNames, resolvedBundles))
+		}
 
 		fmt.Printf("Profile: %s\n", styles.Bold.Render(id))
 
@@ -826,6 +857,93 @@ disk writes. Idempotent up to filesystem drift between calls.`,
 	},
 }
 
+// profileStatusDoc is the structured result of `profile status`.
+type profileStatusDoc struct {
+	ID      string                `json:"id"      yaml:"id"`
+	Bundles []profileStatusBundle `json:"bundles" yaml:"bundles"`
+}
+
+// profileStatusBundle is one bundle of a profile status document.
+type profileStatusBundle struct {
+	Name     string                `json:"name"               yaml:"name"`
+	Resolved bool                  `json:"resolved"           yaml:"resolved"`
+	Binaries []profileStatusBinary `json:"binaries"           yaml:"binaries"`
+	Warnings []string              `json:"warnings"           yaml:"warnings"`
+	Scope    *profileStatusScope   `json:"scope,omitempty"    yaml:"scope,omitempty"`
+	EnvKeys  []string              `json:"env_keys,omitempty" yaml:"env_keys,omitempty"`
+}
+
+// profileStatusBinary is the outcome for one binary a bundle requires.
+type profileStatusBinary struct {
+	Binary  string `json:"binary"            yaml:"binary"`
+	Found   bool   `json:"found"             yaml:"found"`
+	Skipped bool   `json:"skipped"           yaml:"skipped"`
+	Blocked bool   `json:"blocked"           yaml:"blocked"`
+	Status  string `json:"status"            yaml:"status"`
+	Message string `json:"message,omitempty" yaml:"message,omitempty"`
+}
+
+// profileStatusScope is a bundle's resolved scope.
+type profileStatusScope struct {
+	Operations   []string `json:"operations"    yaml:"operations"`
+	FilePatterns []string `json:"file_patterns" yaml:"file_patterns"`
+	Networks     []string `json:"networks"      yaml:"networks"`
+}
+
+// buildProfileStatusDoc projects the resolver output the human view
+// prints into a document. Env var values are never included, only keys,
+// as in the human view.
+func buildProfileStatusDoc(id string, names []string, resolved []*bundle.ResolvedBundle) profileStatusDoc {
+	byName := make(map[string]*bundle.ResolvedBundle, len(resolved))
+	for _, rb := range resolved {
+		byName[rb.Bundle.Name] = rb
+	}
+	doc := profileStatusDoc{ID: id, Bundles: make([]profileStatusBundle, 0, len(names))}
+	for _, name := range names {
+		entry := profileStatusBundle{
+			Name:     name,
+			Binaries: []profileStatusBinary{},
+			Warnings: []string{},
+		}
+		rb, ok := byName[name]
+		if !ok {
+			doc.Bundles = append(doc.Bundles, entry)
+			continue
+		}
+		entry.Resolved = true
+		for _, br := range rb.BinaryResults {
+			_, status := binaryResultStatus(br)
+			entry.Binaries = append(entry.Binaries, profileStatusBinary{
+				Binary:  br.Binary,
+				Found:   br.Found,
+				Skipped: br.Skipped,
+				Blocked: br.Blocked,
+				Status:  status,
+				Message: br.Message,
+			})
+		}
+		entry.Warnings = append(entry.Warnings, rb.Warnings...)
+		entry.Scope = &profileStatusScope{
+			Operations:   nonNilStrings(rb.Scope.Operations),
+			FilePatterns: nonNilStrings(rb.Scope.FilePatterns),
+			Networks:     nonNilStrings(rb.Scope.Networks),
+		}
+		for k := range rb.Env {
+			entry.EnvKeys = append(entry.EnvKeys, k)
+		}
+		sort.Strings(entry.EnvKeys)
+		doc.Bundles = append(doc.Bundles, entry)
+	}
+	return doc
+}
+
+func nonNilStrings(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
 // binaryResultStatus returns a display icon and status string for a BinaryResult.
 func binaryResultStatus(br bundle.BinaryResult) (icon, status string) {
 	switch {
@@ -895,9 +1013,14 @@ aps profile import on the receiving install.`,
 			fmt.Fprintf(os.Stderr, "Warning: failed to record share event: %v\n", err)
 		}
 
-		fmt.Printf("Share bundle created: %s\n", outPath)
-		fmt.Printf("Import with: aps profile import %s\n", outPath)
-		return nil
+		return profileDocOut(cmd,
+			func() (any, error) {
+				return profilePathDoc{ID: id, Path: outPath, BundleVersion: bundle.Version}, nil
+			},
+			func(w io.Writer) {
+				_, _ = fmt.Fprintf(w, "Share bundle created: %s\n", outPath)
+				_, _ = fmt.Fprintf(w, "Import with: aps profile import %s\n", outPath)
+			})
 	},
 }
 
@@ -950,7 +1073,7 @@ part of the bundle); set them separately after import.`,
 		// root-persistent --dry-run global previews the profile.yaml
 		// plus intended capability links without writing.
 		if isAgentManifestPath(bundlePath) {
-			return runManifestImport(ctx, bundlePath, id, globals.DryRun(), force, os.Stdout, os.Stderr)
+			return runManifestImport(ctx, bundlePath, id, globals.DryRun(), force, cmd.OutOrStdout(), cmd.ErrOrStderr())
 		}
 		if globals.DryRun() {
 			return errors.New("--dry-run is only supported for agent manifest (.md) imports; bundle imports copy the source directly")
@@ -969,8 +1092,12 @@ part of the bundle); set them separately after import.`,
 			fmt.Fprintf(os.Stderr, "Warning: failed to record import event: %v\n", err)
 		}
 
-		fmt.Printf("Profile '%s' imported successfully.\n", profile.ID)
-		return nil
+		importedID := profile.ID
+		return profileDocOut(cmd,
+			func() (any, error) { return profileLoadRecord(importedID, nil) },
+			func(w io.Writer) {
+				_, _ = fmt.Fprintf(w, "Profile '%s' imported successfully.\n", importedID)
+			})
 	},
 }
 
@@ -1017,7 +1144,7 @@ fires with the --note metadata attached.`,
 					id, len(ids), strings.Join(ids, ", "),
 				)
 			}
-			fmt.Fprintf(os.Stderr,
+			fmt.Fprintf(cmd.ErrOrStderr(),
 				"Warning: %d profile(s) report to %q and will be left with a dangling reports_to: %s\n",
 				len(ids), id, strings.Join(ids, ", "))
 		}
@@ -1033,8 +1160,9 @@ fires with the --note metadata attached.`,
 				return fmt.Errorf("confirmation prompt: %w", err)
 			}
 			if !confirmed {
-				fmt.Println("Aborted.")
-				return nil
+				return profileDocOut(cmd,
+					func() (any, error) { return profileDeleteDoc{ID: id}, nil },
+					func(w io.Writer) { _, _ = fmt.Fprintln(w, "Aborted.") })
 			}
 		}
 
@@ -1052,8 +1180,9 @@ fires with the --note metadata attached.`,
 		}
 		// ProfileDeleted event is emitted by core.DeleteProfile.
 
-		fmt.Printf("Profile '%s' deleted.\n", id)
-		return nil
+		return profileDocOut(cmd,
+			func() (any, error) { return profileDeleteDoc{ID: id, Deleted: true}, nil },
+			func(w io.Writer) { _, _ = fmt.Fprintf(w, "Profile '%s' deleted.\n", id) })
 	},
 }
 

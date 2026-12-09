@@ -44,9 +44,9 @@ the profile completes evaluated tasks.
 
 Filters: --domain scopes the score block (and history, when
 shown) to a single trust domain; without it, every entry in
-core.TrustDomains is rendered. --json switches to a structured
-emission shaped {roles, scores, history?}; otherwise the styled
-table renderer is used.
+core.TrustDomains is rendered. --format json|yaml (or the older
+--json) switches to a structured emission shaped {roles, scores,
+history?}; otherwise the styled table renderer is used.
 
 Read-only: loads profile.yaml and projects the trust ledger.
 Idempotent.`,
@@ -62,6 +62,13 @@ Idempotent.`,
 			return fmt.Errorf("loading profile: %w", err)
 		}
 
+		if f, ok := profileDocFormat(); ok {
+			doc := buildTrustDoc(profile, domain, showHistory)
+			if doc.Roles == nil {
+				doc.Roles = []string{}
+			}
+			return output.Render(cmd.OutOrStdout(), f, doc)
+		}
 		if jsonOut {
 			return renderTrustJSON(profile, domain, showHistory)
 		}
@@ -70,12 +77,19 @@ Idempotent.`,
 	},
 }
 
+// trustDoc is the structured result of `profile trust`.
+type trustDoc struct {
+	Roles   []string           `json:"roles"             yaml:"roles"`
+	Scores  map[string]float64 `json:"scores"            yaml:"scores"`
+	History []core.TrustEntry  `json:"history,omitempty" yaml:"history,omitempty"`
+}
+
 func renderTrustJSON(p *core.Profile, domain string, history bool) error {
-	out := struct {
-		Roles   []string                `json:"roles"`
-		Scores  map[string]float64      `json:"scores"`
-		History []core.TrustEntry       `json:"history,omitempty"`
-	}{
+	return json.NewEncoder(os.Stdout).Encode(buildTrustDoc(p, domain, history))
+}
+
+func buildTrustDoc(p *core.Profile, domain string, history bool) trustDoc {
+	out := trustDoc{
 		Roles:  p.Roles,
 		Scores: make(map[string]float64),
 	}
@@ -97,7 +111,7 @@ func renderTrustJSON(p *core.Profile, domain string, history bool) error {
 		out.History = p.TrustHistory(domain)
 	}
 
-	return json.NewEncoder(os.Stdout).Encode(out)
+	return out
 }
 
 func renderTrustTable(p *core.Profile, domain string, history bool) error {
