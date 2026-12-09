@@ -1,0 +1,4 @@
+{
+  "profile": "worker",
+  "enabled": true
+}

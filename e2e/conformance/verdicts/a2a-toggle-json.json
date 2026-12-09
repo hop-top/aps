@@ -1,0 +1,60 @@
+{
+  "scenario_id": "a2a-toggle-json",
+  "schema_version": "1",
+  "verdict": "pass",
+  "scored_at": "2026-12-09T03:03:48.103294Z",
+  "grader_version": "1.0.0",
+  "rules_version": "2026.05.12.1",
+  "tier": 3,
+  "facets": [
+    {
+      "factor": 3,
+      "status": "pass"
+    },
+    {
+      "factor": 11,
+      "status": "pass"
+    }
+  ],
+  "assertions": [
+    {
+      "id": "toggle-is-json",
+      "kind": "stream_discipline_pass",
+      "factor": 3,
+      "status": "pass",
+      "expected": "stream discipline OK"
+    },
+    {
+      "id": "toggle-profile",
+      "kind": "output_field_equals",
+      "factor": 3,
+      "status": "pass",
+      "observed": "worker",
+      "expected": "worker"
+    },
+    {
+      "id": "toggle-enabled",
+      "kind": "output_field_equals",
+      "factor": 3,
+      "status": "pass",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "toggle-reports-protocol-binding",
+      "kind": "output_field_present",
+      "factor": 3,
+      "status": "pass",
+      "observed": "protocol_binding",
+      "expected": "present"
+    },
+    {
+      "id": "toggle-exits-zero",
+      "kind": "exit_code_equals",
+      "factor": 11,
+      "status": "pass",
+      "observed": 0,
+      "expected": 0
+    }
+  ]
+}

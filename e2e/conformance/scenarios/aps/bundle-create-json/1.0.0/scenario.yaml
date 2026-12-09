@@ -1,0 +1,48 @@
+schema_version: "1"
+scenario_id: bundle-create-json
+description: >-
+  Creating a bundle with --format json prints one parseable document naming the bundle and where it landed, and exits clean.
+binary: aps
+factor_coverage: [3, 11]
+tier: 3
+story_ref:
+  story_id: aps.conformance.bundle-create-json
+  story_path: stories/bundle-create-json.yaml
+  content_hash: "sha256:1018409c08ef937aa873f8252c65cccf3522deb0d5315423d7f170c8eb839175"
+steps:
+  - id: create_bundle
+    invoke: ["aps", "bundle", "create", "demo", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+assertions:
+  - id: create-is-json
+    kind: stream_discipline_pass
+    on: create_bundle
+    factor: 3
+  - id: bundle-named
+    kind: output_field_equals
+    on: create_bundle
+    factor: 3
+    path: "name"
+    value: "demo"
+  - id: bundle-created
+    kind: output_field_equals
+    on: create_bundle
+    factor: 3
+    path: "created"
+    value: true
+  - id: bundle-user-sourced
+    kind: output_field_equals
+    on: create_bundle
+    factor: 3
+    path: "source"
+    value: "user"
+  - id: bundle-path-reported
+    kind: output_field_present
+    on: create_bundle
+    factor: 3
+    path: "path"
+  - id: create-exits-zero
+    kind: exit_code_equals
+    on: create_bundle
+    factor: 11
+    value: 0

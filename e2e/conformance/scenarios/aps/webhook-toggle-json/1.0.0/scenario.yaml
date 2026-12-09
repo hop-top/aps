@@ -1,0 +1,40 @@
+schema_version: "1"
+scenario_id: webhook-toggle-json
+description: >-
+  Toggling the webhook capability prints one document with the resulting state for the profile, and exits clean.
+binary: aps
+factor_coverage: [3, 11]
+tier: 3
+story_ref:
+  story_id: aps.conformance.webhook-toggle-json
+  story_path: stories/webhook-toggle-json.yaml
+  content_hash: "sha256:10554c9691571201f0995eba145c8b053e1e3ba76694f22a764f42365f2274c9"
+steps:
+  - id: create_profile
+    invoke: ["aps", "profile", "create", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: toggle_webhook
+    invoke: ["aps", "webhook", "toggle", "--profile", "worker", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+assertions:
+  - id: toggle-is-json
+    kind: stream_discipline_pass
+    on: toggle_webhook
+    factor: 3
+  - id: toggle-profile
+    kind: output_field_equals
+    on: toggle_webhook
+    factor: 3
+    path: "profile"
+    value: "worker"
+  - id: toggle-enabled
+    kind: output_field_equals
+    on: toggle_webhook
+    factor: 3
+    path: "enabled"
+    value: true
+  - id: toggle-exits-zero
+    kind: exit_code_equals
+    on: toggle_webhook
+    factor: 11
+    value: 0

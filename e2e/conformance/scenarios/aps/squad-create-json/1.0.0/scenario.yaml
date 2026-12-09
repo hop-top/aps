@@ -1,0 +1,49 @@
+schema_version: "1"
+scenario_id: squad-create-json
+description: >-
+  Creating a squad prints the created record as one document, and exits clean.
+binary: aps
+factor_coverage: [3, 11]
+tier: 3
+story_ref:
+  story_id: aps.conformance.squad-create-json
+  story_path: stories/squad-create-json.yaml
+  content_hash: "sha256:1cfe15bd09915497df01b32b218e417054cf39be07496e45ba3b0c9ff3299b91"
+steps:
+  - id: create_squad
+    invoke: ["aps", "squad", "create", "core", "--type", "platform", "--domain", "eng", "--golden-path-defined", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+assertions:
+  - id: create-is-json
+    kind: stream_discipline_pass
+    on: create_squad
+    factor: 3
+  - id: squad-identified
+    kind: output_field_equals
+    on: create_squad
+    factor: 3
+    path: "id"
+    value: "core"
+  - id: squad-typed
+    kind: output_field_equals
+    on: create_squad
+    factor: 3
+    path: "type"
+    value: "platform"
+  - id: squad-domain
+    kind: output_field_equals
+    on: create_squad
+    factor: 3
+    path: "domain"
+    value: "eng"
+  - id: squad-golden-path
+    kind: output_field_equals
+    on: create_squad
+    factor: 3
+    path: "golden_path_defined"
+    value: true
+  - id: create-exits-zero
+    kind: exit_code_equals
+    on: create_squad
+    factor: 11
+    value: 0

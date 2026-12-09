@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/hop-top/kit/main/contracts/story-schema.json
+schema_version: "1"
+story_id: aps.conformance.bundle-create-json
+title: Scaffold a bundle and read the result as a document
+binary: aps
+intent: |
+  An automation scaffolds a capability bundle and needs the outcome as typed fields: the bundle name, whether it was created, and its source, instead of prose to scrape.
+steps:
+  - id: create_bundle
+    intent: |
+      Create the bundle and ask for the result as JSON.
+    invoke: ["aps", "bundle", "create", "demo", "--format", "json"]
+    capture: [exit_code, stdout, stderr]

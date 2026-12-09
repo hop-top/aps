@@ -1,0 +1,7 @@
+{
+  "profile": "worker",
+  "enabled": true,
+  "exporter": "stdout",
+  "endpoint": "",
+  "sampling_rate": 1
+}

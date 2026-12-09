@@ -1,0 +1,6 @@
+{
+  "name": "demo",
+  "source": "user",
+  "path": "/tmp/aps-12fcc-record/bundle-create-json/home/Library/Application Support/aps/bundles/demo.yaml",
+  "created": true
+}

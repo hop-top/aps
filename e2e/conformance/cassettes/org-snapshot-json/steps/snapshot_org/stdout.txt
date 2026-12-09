@@ -1,0 +1,27 @@
+{
+  "captured_at": "2026-12-09T03:03:09Z",
+  "scope": {
+    "type": "all"
+  },
+  "nodes": [
+    {
+      "id": "dev",
+      "display_name": "dev",
+      "type": "agent",
+      "reports_to": "worker",
+      "channels": []
+    },
+    {
+      "id": "worker",
+      "display_name": "worker",
+      "type": "agent",
+      "channels": []
+    }
+  ],
+  "edges": [
+    {
+      "manager": "worker",
+      "report": "dev"
+    }
+  ]
+}

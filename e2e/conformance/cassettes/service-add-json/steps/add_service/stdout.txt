@@ -1,0 +1,12 @@
+{
+  "id": "hook1",
+  "input_type": "webhook",
+  "type": "webhook",
+  "adapter": "generic",
+  "profile": "worker",
+  "config_valid": true,
+  "config_issues": [],
+  "config_warnings": [],
+  "dry_run": false,
+  "saved": "/tmp/aps-12fcc-record/service-add-json/data/services/hook1.yaml"
+}

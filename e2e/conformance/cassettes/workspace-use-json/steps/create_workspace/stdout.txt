@@ -1,0 +1,5 @@
+Created workspace 'team'
+
+  Next steps:
+    aps workspace join team
+    aps workspace use team

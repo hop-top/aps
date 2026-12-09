@@ -1,0 +1,22 @@
+schema_version: "1"
+binary: aps
+binary_version: 3033c97
+recorder: xrr
+recorder_version: 0.1.0-alpha.3
+recorded_at: 2026-12-09T03:03:19Z
+scenario_id: aps/workspace-use-json
+scenario_version: 1.0.0
+story_ref:
+  story_id: aps.conformance.workspace-use-json
+  story_path: story.yaml
+  content_hash: sha256:48d3a9959b4a39c888ef4fe708465724e7713ee7d65672b4711dc8b8ecba1ef3
+steps:
+  - id: create_profile
+    cassette_dir: steps/create_profile/cassette
+    captures: steps/create_profile
+  - id: create_workspace
+    cassette_dir: steps/create_workspace/cassette
+    captures: steps/create_workspace
+  - id: use_workspace
+    cassette_dir: steps/use_workspace/cassette
+    captures: steps/use_workspace

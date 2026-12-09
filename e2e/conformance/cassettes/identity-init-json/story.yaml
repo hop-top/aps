@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/hop-top/kit/main/contracts/story-schema.json
+schema_version: "1"
+story_id: aps.conformance.identity-init-json
+title: Initialise a profile identity and read the result as a document
+binary: aps
+intent: |
+  An agent provisions a cryptographic identity for a profile and needs the resulting identifier as a typed field, with key material never printed.
+steps:
+  - id: create_profile
+    intent: |
+      Create the profile the command acts on.
+    invoke: ["aps", "profile", "create", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: init_identity
+    intent: |
+      Initialise the identity and ask for the result as JSON.
+    invoke: ["aps", "identity", "init", "--profile", "worker", "--format", "json"]
+    capture: [exit_code, stdout, stderr]

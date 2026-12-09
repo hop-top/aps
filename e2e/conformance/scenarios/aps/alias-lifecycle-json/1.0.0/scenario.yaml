@@ -1,0 +1,55 @@
+schema_version: "1"
+scenario_id: alias-lifecycle-json
+description: >-
+  Adding an alias and deleting it each print one document naming the alias, and exit clean.
+binary: aps
+factor_coverage: [3, 11]
+tier: 3
+story_ref:
+  story_id: aps.conformance.alias-lifecycle-json
+  story_path: stories/alias-lifecycle-json.yaml
+  content_hash: "sha256:65a198abf993a7601bd5d98db3f74a6f3e85d715cfe21d1d1346dab9acba78bf"
+steps:
+  - id: add_alias
+    invoke: ["aps", "alias", "add", "ll", "profile", "list", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+  - id: delete_alias
+    invoke: ["aps", "alias", "delete", "ll", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+assertions:
+  - id: add-is-json
+    kind: stream_discipline_pass
+    on: add_alias
+    factor: 3
+  - id: alias-named
+    kind: output_field_equals
+    on: add_alias
+    factor: 3
+    path: "alias"
+    value: "ll"
+  - id: alias-target
+    kind: output_field_equals
+    on: add_alias
+    factor: 3
+    path: "target"
+    value: "profile list"
+  - id: add-exits-zero
+    kind: exit_code_equals
+    on: add_alias
+    factor: 11
+    value: 0
+  - id: delete-is-json
+    kind: stream_discipline_pass
+    on: delete_alias
+    factor: 3
+  - id: deleted-alias-named
+    kind: output_field_equals
+    on: delete_alias
+    factor: 3
+    path: "alias"
+    value: "ll"
+  - id: delete-exits-zero
+    kind: exit_code_equals
+    on: delete_alias
+    factor: 11
+    value: 0

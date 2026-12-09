@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/hop-top/kit/main/contracts/story-schema.json
+schema_version: "1"
+story_id: aps.conformance.service-add-json
+title: Add a service and read the record as a document
+binary: aps
+intent: |
+  An automation adds a webhook service to a profile and needs to know the service was saved and its configuration validated, without parsing key: value lines.
+steps:
+  - id: create_profile
+    intent: |
+      Create the profile the command acts on.
+    invoke: ["aps", "profile", "create", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: add_service
+    intent: |
+      Add the service and ask for the result as JSON.
+    invoke: ["aps", "service", "add", "hook1", "--type", "webhook", "--profile", "worker", "--format", "json"]
+    capture: [exit_code, stdout, stderr]

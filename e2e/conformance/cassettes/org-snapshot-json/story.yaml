@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/hop-top/kit/main/contracts/story-schema.json
+schema_version: "1"
+story_id: aps.conformance.org-snapshot-json
+title: Snapshot the reporting hierarchy as a document
+binary: aps
+intent: |
+  An agent captures the reporting hierarchy to reason about who answers to whom. The global format flag selects a document with nodes and manager-to-report edges. The command only reads profile state.
+steps:
+  - id: create_profile
+    intent: |
+      Create the profile the command acts on.
+    invoke: ["aps", "profile", "create", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: create_report
+    intent: |
+      Create a second profile that reports to the first.
+    invoke: ["aps", "profile", "create", "dev", "--reports-to", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: snapshot_org
+    intent: |
+      Snapshot the hierarchy and ask for the result as JSON.
+    invoke: ["aps", "org", "snapshot", "--format", "json"]
+    capture: [exit_code, stdout, stderr]

@@ -1,0 +1,19 @@
+schema_version: "1"
+binary: aps
+binary_version: 3033c97
+recorder: xrr
+recorder_version: 0.1.0-alpha.3
+recorded_at: 2026-12-09T03:03:00Z
+scenario_id: aps/a2a-toggle-json
+scenario_version: 1.0.0
+story_ref:
+  story_id: aps.conformance.a2a-toggle-json
+  story_path: story.yaml
+  content_hash: sha256:e1f24021b28517b5b7dca402ec13411699904c6b542200ba82e93f0fc69d9601
+steps:
+  - id: create_profile
+    cassette_dir: steps/create_profile/cassette
+    captures: steps/create_profile
+  - id: toggle_a2a
+    cassette_dir: steps/toggle_a2a/cassette
+    captures: steps/toggle_a2a

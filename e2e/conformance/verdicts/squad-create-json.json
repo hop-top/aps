@@ -1,0 +1,68 @@
+{
+  "scenario_id": "squad-create-json",
+  "schema_version": "1",
+  "verdict": "pass",
+  "scored_at": "2026-12-09T03:03:50.531487Z",
+  "grader_version": "1.0.0",
+  "rules_version": "2026.05.12.1",
+  "tier": 3,
+  "facets": [
+    {
+      "factor": 3,
+      "status": "pass"
+    },
+    {
+      "factor": 11,
+      "status": "pass"
+    }
+  ],
+  "assertions": [
+    {
+      "id": "create-is-json",
+      "kind": "stream_discipline_pass",
+      "factor": 3,
+      "status": "pass",
+      "expected": "stream discipline OK"
+    },
+    {
+      "id": "squad-identified",
+      "kind": "output_field_equals",
+      "factor": 3,
+      "status": "pass",
+      "observed": "core",
+      "expected": "core"
+    },
+    {
+      "id": "squad-typed",
+      "kind": "output_field_equals",
+      "factor": 3,
+      "status": "pass",
+      "observed": "platform",
+      "expected": "platform"
+    },
+    {
+      "id": "squad-domain",
+      "kind": "output_field_equals",
+      "factor": 3,
+      "status": "pass",
+      "observed": "eng",
+      "expected": "eng"
+    },
+    {
+      "id": "squad-golden-path",
+      "kind": "output_field_equals",
+      "factor": 3,
+      "status": "pass",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "create-exits-zero",
+      "kind": "exit_code_equals",
+      "factor": 11,
+      "status": "pass",
+      "observed": 0,
+      "expected": 0
+    }
+  ]
+}

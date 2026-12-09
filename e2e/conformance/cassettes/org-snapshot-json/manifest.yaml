@@ -1,0 +1,22 @@
+schema_version: "1"
+binary: aps
+binary_version: 3033c97
+recorder: xrr
+recorder_version: 0.1.0-alpha.3
+recorded_at: 2026-12-09T03:03:09Z
+scenario_id: aps/org-snapshot-json
+scenario_version: 1.0.0
+story_ref:
+  story_id: aps.conformance.org-snapshot-json
+  story_path: story.yaml
+  content_hash: sha256:93bce05da84aeebffbf7f718d02835d19df74be812edc5d77892304e6c6af38d
+steps:
+  - id: create_profile
+    cassette_dir: steps/create_profile/cassette
+    captures: steps/create_profile
+  - id: create_report
+    cassette_dir: steps/create_report/cassette
+    captures: steps/create_report
+  - id: snapshot_org
+    cassette_dir: steps/snapshot_org/cassette
+    captures: steps/snapshot_org

@@ -1,0 +1,6 @@
+{
+  "profile": "worker",
+  "capability": "a2a",
+  "enabled": true,
+  "changed": true
+}

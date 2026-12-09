@@ -1,0 +1,84 @@
+{
+  "scenario_id": "service-add-json",
+  "schema_version": "1",
+  "verdict": "pass",
+  "scored_at": "2026-12-09T03:03:50.485256Z",
+  "grader_version": "1.0.0",
+  "rules_version": "2026.05.12.1",
+  "tier": 3,
+  "facets": [
+    {
+      "factor": 3,
+      "status": "pass"
+    },
+    {
+      "factor": 11,
+      "status": "pass"
+    }
+  ],
+  "assertions": [
+    {
+      "id": "add-is-json",
+      "kind": "stream_discipline_pass",
+      "factor": 3,
+      "status": "pass",
+      "expected": "stream discipline OK"
+    },
+    {
+      "id": "service-identified",
+      "kind": "output_field_equals",
+      "factor": 3,
+      "status": "pass",
+      "observed": "hook1",
+      "expected": "hook1"
+    },
+    {
+      "id": "service-typed",
+      "kind": "output_field_equals",
+      "factor": 3,
+      "status": "pass",
+      "observed": "webhook",
+      "expected": "webhook"
+    },
+    {
+      "id": "service-profile",
+      "kind": "output_field_equals",
+      "factor": 3,
+      "status": "pass",
+      "observed": "worker",
+      "expected": "worker"
+    },
+    {
+      "id": "service-config-valid",
+      "kind": "output_field_equals",
+      "factor": 3,
+      "status": "pass",
+      "observed": true,
+      "expected": true
+    },
+    {
+      "id": "service-saved-for-real",
+      "kind": "output_field_equals",
+      "factor": 3,
+      "status": "pass",
+      "observed": false,
+      "expected": false
+    },
+    {
+      "id": "service-path-reported",
+      "kind": "output_field_present",
+      "factor": 3,
+      "status": "pass",
+      "observed": "saved",
+      "expected": "present"
+    },
+    {
+      "id": "add-exits-zero",
+      "kind": "exit_code_equals",
+      "factor": 11,
+      "status": "pass",
+      "observed": 0,
+      "expected": 0
+    }
+  ]
+}

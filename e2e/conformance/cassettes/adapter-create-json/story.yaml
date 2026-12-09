@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/hop-top/kit/main/contracts/story-schema.json
+schema_version: "1"
+story_id: aps.conformance.adapter-create-json
+title: Register an adapter and read the record as a document
+binary: aps
+intent: |
+  An automation registers a messenger adapter and needs its name, type, scope, and location as typed fields before wiring anything to it.
+steps:
+  - id: create_adapter
+    intent: |
+      Create the adapter and ask for the record as JSON.
+    invoke: ["aps", "adapter", "create", "relay", "--type", "messenger", "--format", "json"]
+    capture: [exit_code, stdout, stderr]

@@ -1,0 +1,70 @@
+schema_version: "1"
+scenario_id: capability-enable-json
+description: >-
+  Enabling a capability reports the profile, capability, and whether anything changed; reissuing the same enable converges and reports changed false.
+binary: aps
+factor_coverage: [3, 7, 11]
+tier: 3
+story_ref:
+  story_id: aps.conformance.capability-enable-json
+  story_path: stories/capability-enable-json.yaml
+  content_hash: "sha256:29b83e2f6ce8e2cf60947153cbd3ff72dd86d855d0871074736f12f6e81cc93d"
+steps:
+  - id: create_profile
+    invoke: ["aps", "profile", "create", "worker"]
+    capture: [exit_code, stdout, stderr]
+  - id: enable_first
+    invoke: ["aps", "capability", "enable", "worker", "a2a", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+  - id: enable_again
+    invoke: ["aps", "capability", "enable", "worker", "a2a", "--format", "json"]
+    capture: [exit_code, stdout, stderr]
+assertions:
+  - id: enable-first-is-json
+    kind: stream_discipline_pass
+    on: enable_first
+    factor: 3
+  - id: first-enabled
+    kind: output_field_equals
+    on: enable_first
+    factor: 3
+    path: "enabled"
+    value: true
+  - id: first-changed
+    kind: output_field_equals
+    on: enable_first
+    factor: 7
+    path: "changed"
+    value: true
+  - id: first-names-capability
+    kind: output_field_equals
+    on: enable_first
+    factor: 3
+    path: "capability"
+    value: "a2a"
+  - id: enable-first-exits-zero
+    kind: exit_code_equals
+    on: enable_first
+    factor: 11
+    value: 0
+  - id: enable-again-is-json
+    kind: stream_discipline_pass
+    on: enable_again
+    factor: 3
+  - id: retry-still-enabled
+    kind: output_field_equals
+    on: enable_again
+    factor: 3
+    path: "enabled"
+    value: true
+  - id: retry-changed-nothing
+    kind: output_field_equals
+    on: enable_again
+    factor: 7
+    path: "changed"
+    value: false
+  - id: enable-again-exits-zero
+    kind: exit_code_equals
+    on: enable_again
+    factor: 11
+    value: 0
