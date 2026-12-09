@@ -1,7 +1,6 @@
 package adapter
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"hop.top/aps/internal/cli/clinote"
@@ -33,7 +32,7 @@ Roles control what the device can do:
 			if workspaceID == "" {
 				return fmt.Errorf("--workspace is required")
 			}
-			return runAttach(args[0], workspaceID, role, jsonOutput)
+			return runAttach(args[0], workspaceID, role, wantStructured(jsonOutput))
 		},
 		ValidArgsFunction: completeDeviceNames,
 	}
@@ -43,7 +42,7 @@ Roles control what the device can do:
 	// global and trip the local-globals signature check.
 	cmd.Flags().StringVar(&role, "role", "viewer",
 		"Device role: owner, collaborator, viewer")
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Same as --format json (--format wins when both are given)")
 	clinote.AddFlag(cmd) // T-1291
 
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWriteLocal)
@@ -91,10 +90,5 @@ func runAttach(deviceID, workspaceID, role string, jsonOut bool) error {
 }
 
 func renderAttachJSON(link *multidevice.WorkspaceDeviceLink) error {
-	data, err := json.MarshalIndent(link, "", "  ")
-	if err != nil {
-		return err
-	}
-	fmt.Println(string(data))
-	return nil
+	return emitDoc(link)
 }

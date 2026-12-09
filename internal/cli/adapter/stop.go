@@ -2,7 +2,6 @@ package adapter
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -25,7 +24,7 @@ func newStopCmd() *cobra.Command {
 Default behavior sends SIGTERM and waits for graceful shutdown;
 --force escalates to SIGKILL. When the device is linked to one
 or more profiles, the command prints the linked-profile list and
-prompts for confirmation before stopping (suppressed under --json
+prompts for confirmation before stopping (suppressed under --json, --format json|yaml
 or --force).
 
 --json emits the structured outcome instead of the human
@@ -41,12 +40,12 @@ record itself (use aps adapter delete to remove the record).`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// T-0648 — read --dry-run from kit-managed global.
-			return runStop(cmd.Context(), args[0], force, globals.DryRun(), jsonOutput)
+			return runStop(cmd.Context(), args[0], force, globals.DryRun(), wantStructured(jsonOutput))
 		},
 	}
 
 	cmd.Flags().BoolVar(&force, "force", false, "Force stop (SIGKILL)")
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Same as --format json (--format wins when both are given)")
 	clinote.AddFlag(cmd) // T-1291
 
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWriteLocal)
@@ -63,6 +62,14 @@ func runStop(ctx context.Context, name string, force, dryRun, jsonOut bool) erro
 	runtime, _ := defaultManager.GetRuntime(name)
 
 	if dryRun {
+		if jsonOut {
+			return emitDoc(map[string]any{
+				"name":    dev.Name,
+				"type":    dev.Type,
+				"state":   runtime.State,
+				"dry_run": true,
+			})
+		}
 		return renderStopDryRun(dev, runtime)
 	}
 
@@ -124,10 +131,5 @@ func renderStopJSON(name string) error {
 		"name":  name,
 		"state": "stopped",
 	}
-	out, err := json.MarshalIndent(data, "", "  ")
-	if err != nil {
-		return err
-	}
-	fmt.Println(string(out))
-	return nil
+	return emitDoc(data)
 }

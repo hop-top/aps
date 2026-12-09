@@ -1,7 +1,6 @@
 package adapter
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"hop.top/aps/internal/cli/globals"
@@ -47,7 +46,7 @@ Use --show to display current permissions without making changes.`,
 			return runSetPermissions(
 				args[0], workspaceID, role,
 				canWrite, canExecute, canManage, rateLimit,
-				show, jsonOutput, cmd,
+				show, wantStructured(jsonOutput), cmd,
 			)
 		},
 		ValidArgsFunction: completeDeviceNames,
@@ -65,7 +64,7 @@ Use --show to display current permissions without making changes.`,
 		"Rate limit (requests per minute, 0 = unlimited)")
 	cmd.Flags().BoolVar(&show, "show", false,
 		"Show current permissions without changes")
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Same as --format json (--format wins when both are given)")
 
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWriteLocal)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyYes)
@@ -169,12 +168,7 @@ func renderPermissions(
 	link *multidevice.WorkspaceDeviceLink, jsonOut bool,
 ) error {
 	if jsonOut {
-		data, err := json.MarshalIndent(link.Permissions, "", "  ")
-		if err != nil {
-			return err
-		}
-		fmt.Println(string(data))
-		return nil
+		return emitDoc(link.Permissions)
 	}
 
 	fmt.Printf("%s\n\n",

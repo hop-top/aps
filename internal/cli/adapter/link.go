@@ -1,7 +1,6 @@
 package adapter
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -60,7 +59,7 @@ existing link when one is already present.`,
 			opts := linkOpts{
 				deviceName:    args[0],
 				profileID:     profileID,
-				jsonOut:       jsonOutput,
+				jsonOut:       wantStructured(jsonOutput),
 				dryRun:        globals.DryRun(),
 				mappings:      mappings,
 				addMapping:    addMapping,
@@ -72,7 +71,7 @@ existing link when one is already present.`,
 		},
 	}
 
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Same as --format json (--format wins when both are given)")
 
 	// Messenger-specific flags
 	cmd.Flags().StringSliceVar(&mappings, "mapping", nil,
@@ -122,6 +121,18 @@ func runLink(opts linkOpts) error {
 	}
 
 	if opts.dryRun {
+		if opts.jsonOut {
+			doc := map[string]any{
+				"device":  dev.Name,
+				"profile": opts.profileID,
+				"linked":  dev.IsLinkedToProfile(opts.profileID),
+				"dry_run": true,
+			}
+			if len(opts.mappings) > 0 {
+				doc["mappings"] = opts.mappings
+			}
+			return emitDoc(doc)
+		}
 		return renderLinkDryRun(dev, opts.profileID, opts.mappings)
 	}
 
@@ -195,7 +206,7 @@ func runAddMapping(opts linkOpts) error {
 	err = messengerManager.AddMapping(opts.deviceName, opts.profileID, channelID, action)
 	if err != nil {
 		if msgtypes.IsMappingConflict(err) {
-			fmt.Printf("Error: %s\n", err)
+			fmt.Fprintf(noteWriter(opts.jsonOut), "Error: %s\n", err)
 			return err
 		}
 		return err
@@ -209,9 +220,7 @@ func runAddMapping(opts linkOpts) error {
 			"action":     action,
 			"operation":  "add_mapping",
 		}
-		out, _ := json.MarshalIndent(data, "", "  ")
-		fmt.Println(string(out))
-		return nil
+		return emitDoc(data)
 	}
 
 	fmt.Printf("Added mapping %s=%s for %s -> %s\n",
@@ -232,9 +241,7 @@ func runRemoveMapping(opts linkOpts) error {
 			"channel_id": opts.removeMapping,
 			"operation":  "remove_mapping",
 		}
-		out, _ := json.MarshalIndent(data, "", "  ")
-		fmt.Println(string(out))
-		return nil
+		return emitDoc(data)
 	}
 
 	fmt.Printf("Removed mapping for channel '%s' from %s -> %s\n",
@@ -255,9 +262,7 @@ func runSetDefaultAction(opts linkOpts) error {
 			"default_action": opts.defaultAction,
 			"operation":      "set_default_action",
 		}
-		out, _ := json.MarshalIndent(data, "", "  ")
-		fmt.Println(string(out))
-		return nil
+		return emitDoc(data)
 	}
 
 	fmt.Printf("Set default action '%s' for %s -> %s\n",
@@ -325,10 +330,5 @@ func renderLinkJSON(dev *coreadapter.Adapter, profileID string, mappings []strin
 	if len(mappings) > 0 {
 		data["mappings"] = mappings
 	}
-	out, err := json.MarshalIndent(data, "", "  ")
-	if err != nil {
-		return err
-	}
-	fmt.Println(string(out))
-	return nil
+	return emitDoc(data)
 }

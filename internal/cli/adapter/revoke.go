@@ -1,7 +1,6 @@
 package adapter
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -44,13 +43,13 @@ The device must re-pair via a new QR code to reconnect.`,
 			if profileID == "" {
 				return fmt.Errorf("--profile is required")
 			}
-			return runRevoke(deviceID, profileID, force, globals.DryRun(), revokeAll, jsonOutput, globals.Quiet())
+			return runRevoke(deviceID, profileID, force, globals.DryRun(), revokeAll, wantStructured(jsonOutput), globals.Quiet())
 		},
 	}
 
 	cmd.Flags().BoolVar(&force, "force", false, "Skip confirmation")
 	cmd.Flags().BoolVar(&revokeAll, "all", false, "Revoke all devices")
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Same as --format json (--format wins when both are given)")
 	clinote.AddFlag(cmd) // T-1291
 
 	// T-0654 — revoke invalidates a mobile device's access token; the
@@ -82,6 +81,15 @@ func runRevoke(deviceID, profileID string, force, dryRun, revokeAll, jsonOut, qu
 		return fmt.Errorf("device '%s' is not linked to profile '%s'", deviceID, profileID)
 	}
 
+	if dryRun && jsonOut {
+		return emitDoc(map[string]any{
+			"device_id": deviceID,
+			"profile":   profileID,
+			"status":    string(device.Status),
+			"dry_run":   true,
+		})
+	}
+
 	if dryRun {
 		fmt.Printf("Dry run: would revoke device '%s'\n\n", deviceID)
 		fmt.Printf("  Device:  %s (%s)\n", device.AdapterName, device.AdapterOS)
@@ -92,15 +100,23 @@ func runRevoke(deviceID, profileID string, force, dryRun, revokeAll, jsonOut, qu
 	}
 
 	if !force {
-		fmt.Printf("  Device: %s\n", device.AdapterName)
-		fmt.Printf("  Status: %s\n\n", device.Status)
+		nw := noteWriter(jsonOut)
+		fmt.Fprintf(nw, "  Device: %s\n", device.AdapterName)
+		fmt.Fprintf(nw, "  Status: %s\n\n", device.Status)
 
 		confirmed, err := prompt.Confirm("Revoke this device?")
 		if err != nil {
 			return err
 		}
 		if !confirmed {
-			fmt.Println("  Cancelled.")
+			fmt.Fprintln(nw, "  Cancelled.")
+			if jsonOut {
+				return emitDoc(map[string]any{
+					"device_id": deviceID,
+					"status":    "cancelled",
+					"revoked":   false,
+				})
+			}
 			return nil
 		}
 	}
@@ -110,12 +126,11 @@ func runRevoke(deviceID, profileID string, force, dryRun, revokeAll, jsonOut, qu
 	}
 
 	if jsonOut {
-		out, _ := json.MarshalIndent(map[string]string{
+		return emitDoc(map[string]any{
 			"device_id": deviceID,
 			"status":    "revoked",
-		}, "", "  ")
-		fmt.Println(string(out))
-		return nil
+			"revoked":   true,
+		})
 	}
 
 	if !quiet {
@@ -137,9 +152,25 @@ func revokeAllDevices(registry *mobile.Registry, profileID string, force, dryRun
 		}
 	}
 
+	if len(active) == 0 && jsonOut {
+		return emitDoc(map[string]any{"revoked": 0, "profile": profileID})
+	}
+
 	if len(active) == 0 {
 		fmt.Println(dimStyle.Render("  No active devices to revoke."))
 		return nil
+	}
+
+	if dryRun && jsonOut {
+		ids := make([]string, 0, len(active))
+		for _, d := range active {
+			ids = append(ids, d.AdapterID)
+		}
+		return emitDoc(map[string]any{
+			"profile": profileID,
+			"devices": ids,
+			"dry_run": true,
+		})
 	}
 
 	if dryRun {
@@ -152,9 +183,10 @@ func revokeAllDevices(registry *mobile.Registry, profileID string, force, dryRun
 	}
 
 	if !force {
-		fmt.Printf("  Revoke ALL %d devices for profile '%s'?\n\n", len(active), profileID)
+		nw := noteWriter(jsonOut)
+		fmt.Fprintf(nw, "  Revoke ALL %d devices for profile '%s'?\n\n", len(active), profileID)
 		for _, d := range active {
-			fmt.Printf("    %s  %s (%s)\n", dimStyle.Render(string(d.AdapterID)), d.AdapterName, d.Status)
+			fmt.Fprintf(nw, "    %s  %s (%s)\n", dimStyle.Render(string(d.AdapterID)), d.AdapterName, d.Status)
 		}
 
 		confirmed, err := prompt.Confirm(
@@ -163,7 +195,10 @@ func revokeAllDevices(registry *mobile.Registry, profileID string, force, dryRun
 			return err
 		}
 		if !confirmed {
-			fmt.Println("  Cancelled.")
+			fmt.Fprintln(nw, "  Cancelled.")
+			if jsonOut {
+				return emitDoc(map[string]any{"revoked": 0, "profile": profileID})
+			}
 			return nil
 		}
 	}
@@ -178,12 +213,10 @@ func revokeAllDevices(registry *mobile.Registry, profileID string, force, dryRun
 	}
 
 	if jsonOut {
-		out, _ := json.MarshalIndent(map[string]any{
+		return emitDoc(map[string]any{
 			"revoked": revoked,
 			"profile": profileID,
-		}, "", "  ")
-		fmt.Println(string(out))
-		return nil
+		})
 	}
 
 	if !quiet {

@@ -1,7 +1,6 @@
 package adapter
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"time"
@@ -59,11 +58,11 @@ provided.
 Read-only: no state mutation. Idempotent.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// T-0648 — read --profile from kit-managed global.
-			return runPending(globals.Profile(), jsonOutput)
+			return runPending(globals.Profile(), wantStructured(jsonOutput))
 		},
 	}
 
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Same as --format json (--format wins when both are given)")
 
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectRead)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyYes)
@@ -142,12 +141,7 @@ func renderPendingJSON(devices []*mobile.MobileAdapter) error {
 		})
 	}
 
-	data, err := json.MarshalIndent(out, "", "  ")
-	if err != nil {
-		return err
-	}
-	fmt.Println(string(data))
-	return nil
+	return emitRows(out)
 }
 
 // MobileStatusDot returns a status dot for mobile device pairing state

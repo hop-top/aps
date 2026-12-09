@@ -1,7 +1,6 @@
 package adapter
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"time"
@@ -36,11 +35,11 @@ Displays device status, last heartbeat, and sync lag information.`,
 			if wsID == "" {
 				return fmt.Errorf("workspace ID is required (as argument or --workspace flag)")
 			}
-			return runPresence(wsID, jsonOutput)
+			return runPresence(wsID, wantStructured(jsonOutput))
 		},
 	}
 
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Same as --format json (--format wins when both are given)")
 
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectRead)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyYes)
@@ -82,6 +81,10 @@ func runPresence(workspaceID string, jsonOut bool) error {
 		return err
 	}
 
+	if len(presences) == 0 && jsonOut {
+		return emitRows([]presenceRow{})
+	}
+
 	if len(presences) == 0 {
 		fmt.Printf(dimStyle.Render("No devices linked to workspace '%s'.")+"\n",
 			workspaceID)
@@ -108,12 +111,7 @@ func runPresence(workspaceID string, jsonOut bool) error {
 	}
 
 	if jsonOut {
-		data, err := json.MarshalIndent(rows, "", "  ")
-		if err != nil {
-			return err
-		}
-		fmt.Println(string(data))
-		return nil
+		return emitRows(rows)
 	}
 
 	fmt.Printf("%s\n\n",

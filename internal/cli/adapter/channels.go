@@ -1,7 +1,6 @@
 package adapter
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 
@@ -25,11 +24,11 @@ func newChannelsCmd() *cobra.Command {
 		Long:  "Lists channels from existing mappings across all profiles for a messenger device.",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runChannels(args[0], jsonOutput)
+			return runChannels(args[0], wantStructured(jsonOutput))
 		},
 	}
 
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Same as --format json (--format wins when both are given)")
 
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectRead)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyYes)
@@ -94,17 +93,15 @@ func buildChannelRows(links []msgtypes.ProfileMessengerLink) []channelRow {
 }
 
 func renderChannelsJSON(messengerName string, rows []channelRow) error {
+	if rows == nil {
+		rows = []channelRow{}
+	}
 	data := map[string]any{
 		"messenger": messengerName,
 		"channels":  rows,
 		"count":     len(rows),
 	}
-	out, err := json.MarshalIndent(data, "", "  ")
-	if err != nil {
-		return err
-	}
-	fmt.Println(string(out))
-	return nil
+	return emitDoc(data)
 }
 
 func renderChannelsTable(messengerName string, rows []channelRow) error {
