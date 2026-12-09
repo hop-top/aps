@@ -1,8 +1,8 @@
 package policy
 
 import (
-	"encoding/json"
 	"fmt"
+	"io"
 
 	"hop.top/aps/internal/cli/globals"
 	"hop.top/aps/internal/core/multidevice"
@@ -31,7 +31,7 @@ Workspace is supplied via the tool-level --workspace global:
 			if workspaceID == "" {
 				return fmt.Errorf("--workspace is required")
 			}
-			return runPolicyShow(workspaceID, jsonOutput)
+			return runPolicyShow(cmd.OutOrStdout(), workspaceID, docFormat(cmd, jsonOutput))
 		},
 	}
 
@@ -44,7 +44,7 @@ Workspace is supplied via the tool-level --workspace global:
 	return cmd
 }
 
-func runPolicyShow(workspaceID string, jsonOut bool) error {
+func runPolicyShow(w io.Writer, workspaceID, format string) error {
 	policy, err := multidevice.LoadPolicy(workspaceID)
 	if err != nil {
 		return err
@@ -53,41 +53,43 @@ func runPolicyShow(workspaceID string, jsonOut bool) error {
 	mgr := multidevice.NewManager()
 	links, _ := mgr.ListDeviceLinks(workspaceID)
 
-	if jsonOut {
-		out := map[string]interface{}{
-			"policy":         policy,
-			"linked_devices": len(links),
-		}
-		data, err := json.MarshalIndent(out, "", "  ")
-		if err != nil {
-			return err
-		}
-		fmt.Println(string(data))
-		return nil
+	if format != "" {
+		return renderDoc(w, format, struct {
+			Policy        policyDoc `json:"policy"         yaml:"policy"`
+			LinkedDevices int       `json:"linked_devices" yaml:"linked_devices"`
+		}{
+			Policy: policyDoc{
+				WorkspaceID:  policy.WorkspaceID,
+				Mode:         string(policy.Mode),
+				AllowDevices: nonNil(policy.AllowDevices),
+				DenyDevices:  nonNil(policy.DenyDevices),
+			},
+			LinkedDevices: len(links),
+		})
 	}
 
-	fmt.Printf("%s\n\n",
+	fmt.Fprintf(w, "%s\n\n",
 		headerStyle.Render(fmt.Sprintf("Policy: %s", workspaceID)))
 
-	fmt.Printf("  Mode:            %s\n", policyModeBadge(string(policy.Mode)))
-	fmt.Printf("  Linked Devices:  %d\n", len(links))
+	fmt.Fprintf(w, "  Mode:            %s\n", policyModeBadge(string(policy.Mode)))
+	fmt.Fprintf(w, "  Linked Devices:  %d\n", len(links))
 
 	switch policy.Mode {
 	case multidevice.PolicyAllowAll:
-		fmt.Println()
-		fmt.Println(dimStyle.Render(
+		fmt.Fprintln(w)
+		fmt.Fprintln(w, dimStyle.Render(
 			"  All linked devices have full access based on their roles."))
 
 	case multidevice.PolicyAllowList:
-		fmt.Println()
+		fmt.Fprintln(w)
 		if len(policy.AllowDevices) > 0 {
-			fmt.Println(boldStyle.Render("  Allowed Devices:"))
+			fmt.Fprintln(w, boldStyle.Render("  Allowed Devices:"))
 			for _, dev := range policy.AllowDevices {
 				accessDot := styles.PresenceDot("online")
-				fmt.Printf("    %s %s\n", accessDot, dev)
+				fmt.Fprintf(w, "    %s %s\n", accessDot, dev)
 			}
 		} else {
-			fmt.Println(warnStyle.Render(
+			fmt.Fprintln(w, warnStyle.Render(
 				"  No devices in allow list. All access is blocked."))
 		}
 
@@ -100,28 +102,28 @@ func runPolicyShow(workspaceID string, jsonOut bool) error {
 				}
 			}
 			if blocked > 0 {
-				fmt.Printf("\n  %s %d linked devices are blocked by this policy.\n",
+				fmt.Fprintf(w, "\n  %s %d linked devices are blocked by this policy.\n",
 					warnStyle.Render("Note:"), blocked)
 			}
 		}
 
 	case multidevice.PolicyDenyList:
-		fmt.Println()
+		fmt.Fprintln(w)
 		if len(policy.DenyDevices) > 0 {
-			fmt.Println(boldStyle.Render("  Denied Devices:"))
+			fmt.Fprintln(w, boldStyle.Render("  Denied Devices:"))
 			for _, dev := range policy.DenyDevices {
 				accessDot := styles.PresenceDot("offline")
-				fmt.Printf("    %s %s\n", accessDot, dev)
+				fmt.Fprintf(w, "    %s %s\n", accessDot, dev)
 			}
 		} else {
-			fmt.Println(dimStyle.Render(
+			fmt.Fprintln(w, dimStyle.Render(
 				"  No devices in deny list. All linked devices have access."))
 		}
 	}
 
-	fmt.Println()
-	fmt.Println(dimStyle.Render("  Change policy mode:"))
-	fmt.Printf(dimStyle.Render(
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, dimStyle.Render("  Change policy mode:"))
+	fmt.Fprintf(w, dimStyle.Render(
 		"    aps policy set --workspace %s --mode <mode>")+"\n", workspaceID)
 
 	return nil

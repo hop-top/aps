@@ -1,8 +1,8 @@
 package policy
 
 import (
-	"encoding/json"
 	"fmt"
+	"io"
 
 	"hop.top/aps/internal/cli/clinote"
 	"hop.top/aps/internal/cli/globals"
@@ -44,10 +44,10 @@ Workspace is supplied via the tool-level --workspace global:
 				return fmt.Errorf("--workspace is required")
 			}
 			return runPolicySet(
+				cmd.OutOrStdout(), cmd.ErrOrStderr(), docFormat(cmd, jsonOutput),
 				workspaceID, mode,
 				addAllow, removeAllow,
 				addDeny, removeDeny,
-				jsonOutput,
 			)
 		},
 	}
@@ -79,10 +79,16 @@ Workspace is supplied via the tool-level --workspace global:
 }
 
 func runPolicySet(
+	w, errW io.Writer, format string,
 	workspaceID, mode string,
 	addAllow, removeAllow, addDeny, removeDeny []string,
-	jsonOut bool,
 ) error {
+	// Notes go to stderr under a structured format so stdout holds only
+	// the document.
+	note := w
+	if format != "" {
+		note = errW
+	}
 	policy, err := multidevice.LoadPolicy(workspaceID)
 	if err != nil {
 		return err
@@ -125,40 +131,43 @@ func runPolicySet(
 	// Warn about allow-list with no devices.
 	if policy.Mode == multidevice.PolicyAllowList &&
 		len(policy.AllowDevices) == 0 {
-		fmt.Printf("%s allow-list mode with no allowed devices. "+
+		fmt.Fprintf(note, "%s allow-list mode with no allowed devices. "+
 			"No device will have access.\n",
 			warnStyle.Render("Warning:"))
-		fmt.Println(dimStyle.Render("  Add devices with --add-allow <device-id>"))
-		fmt.Println()
+		fmt.Fprintln(note, dimStyle.Render("  Add devices with --add-allow <device-id>"))
+		fmt.Fprintln(note)
 	}
 
 	// Show affected devices.
 	mgr := multidevice.NewManager()
 	links, _ := mgr.ListDeviceLinks(workspaceID)
 	if len(links) > 0 && mode != "" {
-		fmt.Printf("  %d devices linked to this workspace.\n", len(links))
-		fmt.Printf("  New policy mode: %s\n\n", policyModeBadge(mode))
+		fmt.Fprintf(note, "  %d devices linked to this workspace.\n", len(links))
+		fmt.Fprintf(note, "  New policy mode: %s\n\n", policyModeBadge(mode))
 	}
 
 	if err := multidevice.SavePolicy(workspaceID, policy); err != nil {
 		return err
 	}
 
-	if jsonOut {
-		data, _ := json.MarshalIndent(policy, "", "  ")
-		fmt.Println(string(data))
-		return nil
+	if format != "" {
+		return renderDoc(w, format, policyDoc{
+			WorkspaceID:  policy.WorkspaceID,
+			Mode:         string(policy.Mode),
+			AllowDevices: nonNil(policy.AllowDevices),
+			DenyDevices:  nonNil(policy.DenyDevices),
+		})
 	}
 
-	fmt.Printf("%s Policy updated for workspace '%s'\n",
+	fmt.Fprintf(w, "%s Policy updated for workspace '%s'\n",
 		successStyle.Render("OK"), workspaceID)
-	fmt.Printf("  Mode: %s\n", policyModeBadge(string(policy.Mode)))
+	fmt.Fprintf(w, "  Mode: %s\n", policyModeBadge(string(policy.Mode)))
 
 	if len(policy.AllowDevices) > 0 {
-		fmt.Printf("  Allow: %v\n", policy.AllowDevices)
+		fmt.Fprintf(w, "  Allow: %v\n", policy.AllowDevices)
 	}
 	if len(policy.DenyDevices) > 0 {
-		fmt.Printf("  Deny:  %v\n", policy.DenyDevices)
+		fmt.Fprintf(w, "  Deny:  %v\n", policy.DenyDevices)
 	}
 
 	return nil
