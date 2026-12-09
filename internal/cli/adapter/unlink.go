@@ -1,7 +1,6 @@
 package adapter
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"hop.top/aps/internal/cli/clinote"
@@ -48,11 +47,11 @@ second invocation against an already-unlinked device returns a
 			if profileID == "" {
 				return fmt.Errorf("--profile is required")
 			}
-			return runUnlink(args[0], profileID, jsonOutput, globals.DryRun(), clinote.FromCmd(cmd))
+			return runUnlink(args[0], profileID, wantStructured(jsonOutput), globals.DryRun(), clinote.FromCmd(cmd))
 		},
 	}
 
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Same as --format json (--format wins when both are given)")
 	clinote.AddFlag(cmd) // T-1291
 
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWriteLocal)
@@ -67,6 +66,14 @@ func runUnlink(deviceName, profileID string, jsonOut, dryRun bool, note string) 
 	}
 
 	if dryRun {
+		if jsonOut {
+			return emitDoc(map[string]any{
+				"device":  dev.Name,
+				"profile": profileID,
+				"linked":  dev.IsLinkedToProfile(profileID),
+				"dry_run": true,
+			})
+		}
 		return renderUnlinkDryRun(dev, profileID)
 	}
 
@@ -114,10 +121,5 @@ func renderUnlinkJSON(dev *coreadapter.Adapter, profileID string) error {
 		"profile": profileID,
 		"linked":  false,
 	}
-	out, err := json.MarshalIndent(data, "", "  ")
-	if err != nil {
-		return err
-	}
-	fmt.Println(string(out))
-	return nil
+	return emitDoc(data)
 }

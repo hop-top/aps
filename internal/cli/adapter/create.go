@@ -1,7 +1,6 @@
 package adapter
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"sort"
@@ -74,13 +73,13 @@ is exactly the <name> argument.`,
 			}
 			// T-0648 — read --profile from kit-managed global (root.Viper)
 			// instead of redeclaring locally.
-			return runCreate(args[0], deviceType, strategy, globals.Profile(), jsonOutput)
+			return runCreate(args[0], deviceType, strategy, globals.Profile(), wantStructured(jsonOutput))
 		},
 	}
 
 	cmd.Flags().StringVar(&deviceType, "type", "", "Device type (messenger, protocol, mobile, desktop, sense, actuator, scheduler)")
 	cmd.Flags().StringVar(&strategy, "strategy", "", "Loading strategy (subprocess, script, builtin)")
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Same as --format json (--format wins when both are given)")
 	clinote.AddFlag(cmd) // T-1291
 
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWriteLocal)
@@ -185,12 +184,7 @@ func renderCreateJSON(dev *coreadapter.Adapter) error {
 		"path":       dev.Path,
 		"created_at": dev.CreatedAt,
 	}
-	out, err := json.MarshalIndent(data, "", "  ")
-	if err != nil {
-		return err
-	}
-	fmt.Println(string(out))
-	return nil
+	return emitDoc(data)
 }
 
 func toEnvName(name string) string {

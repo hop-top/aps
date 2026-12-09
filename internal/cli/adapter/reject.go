@@ -1,7 +1,6 @@
 package adapter
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"hop.top/aps/internal/cli/clinote"
@@ -36,11 +35,11 @@ ID the user already passed.`,
 			if profileID == "" {
 				return fmt.Errorf("--profile is required")
 			}
-			return runReject(args[0], profileID, jsonOutput, globals.Quiet())
+			return runReject(args[0], profileID, wantStructured(jsonOutput), globals.Quiet())
 		},
 	}
 
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Same as --format json (--format wins when both are given)")
 	clinote.AddFlag(cmd) // T-1291
 
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWriteLocal)
@@ -65,12 +64,10 @@ func runReject(deviceID, profileID string, jsonOut, quiet bool) error {
 	}
 
 	if jsonOut {
-		out, _ := json.MarshalIndent(map[string]string{
+		return emitDoc(map[string]string{
 			"device_id": deviceID,
 			"status":    "rejected",
-		}, "", "  ")
-		fmt.Println(string(out))
-		return nil
+		})
 	}
 
 	if !quiet {

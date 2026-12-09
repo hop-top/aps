@@ -1,7 +1,6 @@
 package adapter
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 
@@ -49,7 +48,7 @@ preview would only echo the device ID the user already passed.`,
 			if profileID == "" {
 				return fmt.Errorf("--profile is required")
 			}
-			return runApprove(deviceID, profileID, approveAll, jsonOutput, globals.Quiet())
+			return runApprove(deviceID, profileID, approveAll, wantStructured(jsonOutput), globals.Quiet())
 		},
 	}
 
@@ -58,7 +57,7 @@ preview would only echo the device ID the user already passed.`,
 	// shadowed the globals on the leaf, tripping the local-globals
 	// signature check.
 	cmd.Flags().BoolVar(&approveAll, "all", false, "Approve all pending devices")
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Same as --format json (--format wins when both are given)")
 	clinote.AddFlag(cmd) // T-1291
 
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWriteLocal)
@@ -84,6 +83,9 @@ func runApprove(deviceID, profileID string, approveAll, jsonOut, quiet bool) err
 			return err
 		}
 		if len(pending) == 0 {
+			if jsonOut {
+				return emitDoc(map[string]any{"approved": 0, "profile": profileID})
+			}
 			if !quiet {
 				fmt.Println(dimStyle.Render("  No pending devices."))
 			}
@@ -100,12 +102,10 @@ func runApprove(deviceID, profileID string, approveAll, jsonOut, quiet bool) err
 		}
 
 		if jsonOut {
-			out, _ := json.MarshalIndent(map[string]any{
+			return emitDoc(map[string]any{
 				"approved": approved,
 				"profile":  profileID,
-			}, "", "  ")
-			fmt.Println(string(out))
-			return nil
+			})
 		}
 		if !quiet {
 			fmt.Printf("  %s Approved %d devices.\n", successStyle.Render("✓"), approved)
@@ -118,12 +118,10 @@ func runApprove(deviceID, profileID string, approveAll, jsonOut, quiet bool) err
 	}
 
 	if jsonOut {
-		out, _ := json.MarshalIndent(map[string]string{
+		return emitDoc(map[string]string{
 			"device_id": deviceID,
 			"status":    "approved",
-		}, "", "  ")
-		fmt.Println(string(out))
-		return nil
+		})
 	}
 
 	if !quiet {

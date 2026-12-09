@@ -1,7 +1,6 @@
 package adapter
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -34,7 +33,7 @@ Use --force to skip confirmation.`,
 			if workspaceID == "" {
 				return fmt.Errorf("--workspace is required")
 			}
-			return runDetach(args[0], workspaceID, force, jsonOutput)
+			return runDetach(args[0], workspaceID, force, wantStructured(jsonOutput))
 		},
 		ValidArgsFunction: completeDeviceNames,
 	}
@@ -43,7 +42,7 @@ Use --force to skip confirmation.`,
 	// redeclaring it locally (the local shadowed the global and tripped
 	// the local-globals signature check).
 	cmd.Flags().BoolVar(&force, "force", false, "Skip confirmation prompt")
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Same as --format json (--format wins when both are given)")
 	clinote.AddFlag(cmd) // T-1291
 
 	// T-0654 — detach discards any pending offline queue entries for
@@ -74,17 +73,25 @@ func runDetach(deviceID, workspaceID string, force, jsonOut bool) error {
 	}
 
 	if !force {
-		fmt.Printf("  Device:    %s\n", boldStyle.Render(deviceID))
-		fmt.Printf("  Workspace: %s\n", boldStyle.Render(workspaceID))
-		fmt.Printf("  Role:      %s\n", string(link.Permissions.Role))
-		fmt.Printf("  Status:    %s\n\n", string(link.Status))
+		nw := noteWriter(jsonOut)
+		fmt.Fprintf(nw, "  Device:    %s\n", boldStyle.Render(deviceID))
+		fmt.Fprintf(nw, "  Workspace: %s\n", boldStyle.Render(workspaceID))
+		fmt.Fprintf(nw, "  Role:      %s\n", string(link.Permissions.Role))
+		fmt.Fprintf(nw, "  Status:    %s\n\n", string(link.Status))
 
 		confirmed, err := prompt.Confirm("Detach this device?")
 		if err != nil {
 			return err
 		}
 		if !confirmed {
-			fmt.Println("  Cancelled.")
+			fmt.Fprintln(nw, "  Cancelled.")
+			if jsonOut {
+				return emitDoc(map[string]string{
+					"device_id":    deviceID,
+					"workspace_id": workspaceID,
+					"status":       "cancelled",
+				})
+			}
 			return nil
 		}
 	}
@@ -94,13 +101,11 @@ func runDetach(deviceID, workspaceID string, force, jsonOut bool) error {
 	}
 
 	if jsonOut {
-		out, _ := json.MarshalIndent(map[string]string{
+		return emitDoc(map[string]string{
 			"device_id":    deviceID,
 			"workspace_id": workspaceID,
 			"status":       "detached",
-		}, "", "  ")
-		fmt.Println(string(out))
-		return nil
+		})
 	}
 
 	fmt.Printf("%s Detached %s from %s\n",

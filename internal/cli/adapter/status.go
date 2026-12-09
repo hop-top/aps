@@ -1,7 +1,6 @@
 package adapter
 
 import (
-	"encoding/json"
 	"fmt"
 	"time"
 
@@ -27,18 +26,19 @@ and the list of profiles the device is linked to. Failed-state
 devices also show the captured LastError and a hint pointing at
 aps adapter logs <name>. --json emits the same fields as a
 structured payload; --verbose (root global) is plumbed through
-for future expansion. Output respects only the local --json flag
-because the human view is hand-rendered with styled badges.
+for future expansion. Output respects the root --format flag (json | yaml);
+the local --json flag is the same as --format json, and --format wins
+when both are given. The human view is hand-rendered with styled badges.
 
 Read-only: no state mutation. Idempotent.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// T-0648 — read --verbose from kit-managed global.
-			return runStatus(args[0], jsonOutput, globals.Verbose())
+			return runStatus(args[0], wantStructured(jsonOutput), globals.Verbose())
 		},
 	}
 
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Same as --format json (--format wins when both are given)")
 
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectRead)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyYes)
@@ -87,12 +87,7 @@ func renderStatusJSON(dev *coreadapter.Adapter, runtime *coreadapter.AdapterRunt
 		data["linked_profiles"] = dev.LinkedTo
 	}
 
-	out, err := json.MarshalIndent(data, "", "  ")
-	if err != nil {
-		return err
-	}
-	fmt.Println(string(out))
-	return nil
+	return emitDoc(data)
 }
 
 func renderStatusDetail(dev *coreadapter.Adapter, runtime *coreadapter.AdapterRuntime, verbose bool) error {

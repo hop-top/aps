@@ -2,7 +2,6 @@ package adapter
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"hop.top/aps/internal/cli/clinote"
@@ -39,11 +38,11 @@ because previewing would have to bisect the spawn-and-wait path
 that is the operation itself.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runStart(cmd.Context(), args[0], jsonOutput)
+			return runStart(cmd.Context(), args[0], wantStructured(jsonOutput))
 		},
 	}
 
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Same as --format json (--format wins when both are given)")
 	clinote.AddFlag(cmd) // T-1291
 
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWriteLocal)
@@ -127,10 +126,5 @@ func renderStartJSON(name string, runtime *coreadapter.AdapterRuntime) error {
 	if runtime.StartedAt != nil {
 		data["started_at"] = runtime.StartedAt
 	}
-	out, err := json.MarshalIndent(data, "", "  ")
-	if err != nil {
-		return err
-	}
-	fmt.Println(string(out))
-	return nil
+	return emitDoc(data)
 }

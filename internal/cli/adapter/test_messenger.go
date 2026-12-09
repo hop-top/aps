@@ -1,7 +1,6 @@
 package adapter
 
 import (
-	"encoding/json"
 	"fmt"
 	"time"
 
@@ -31,7 +30,7 @@ func newTestMessengerCmd() *cobra.Command {
 			if profileID == "" {
 				return fmt.Errorf("--profile is required")
 			}
-			return runTestMessenger(args[0], profileID, message, channelID, send, timeout, jsonOutput)
+			return runTestMessenger(args[0], profileID, message, channelID, send, timeout, wantStructured(jsonOutput))
 		},
 	}
 
@@ -39,7 +38,7 @@ func newTestMessengerCmd() *cobra.Command {
 	cmd.Flags().StringVar(&channelID, "channel", "", "Channel ID (defaults to first mapped channel)")
 	cmd.Flags().BoolVar(&send, "send", false, "Actually deliver the test message")
 	cmd.Flags().DurationVar(&timeout, "timeout", 30*time.Second, "Pipeline timeout")
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "JSON output")
+	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Same as --format json (--format wins when both are given)")
 
 	// T-0648 — without --send the command is a read-only pipeline probe;
 	// with --send it delivers a real message to the messenger (shared
@@ -261,12 +260,7 @@ func renderTestJSON(messengerName, profileID string, steps []testStep) error {
 		"healthy":   allOK,
 		"steps":     steps,
 	}
-	out, err := json.MarshalIndent(data, "", "  ")
-	if err != nil {
-		return err
-	}
-	fmt.Println(string(out))
-	return nil
+	return emitDoc(data)
 }
 
 func formatDuration(d time.Duration) string {
