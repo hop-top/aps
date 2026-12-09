@@ -25,7 +25,9 @@ header, token/secret env names, timestamp and replay headers, or
 (receives, executes, replies, maturity) is also printed.
 
 Read-only: loads the service record from the service store and
-prints it. Idempotent.`,
+prints it. Idempotent.
+
+--format json or --format yaml prints one document instead of the key: value lines.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			service, err := core.LoadService(args[0])
@@ -33,6 +35,9 @@ prints it. Idempotent.`,
 				return err
 			}
 			noteNativeTransport(service)
+			if format := structuredFormat(); format != "" {
+				return emitDoc(cmd, format, newShowDoc(service))
+			}
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "id: %s\n", service.ID)
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "type: %s\n", service.Type)
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "adapter: %s\n", service.Adapter)
@@ -166,12 +171,17 @@ core.DescribeServiceRuntime from the service's adapter type and
 configuration; "routes: none" prints when the adapter exposes no
 endpoints.
 
-Read-only: no service state mutation. Idempotent.`,
+Read-only: no service state mutation. Idempotent.
+
+--format json or --format yaml prints one document instead of the key: value lines.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			service, err := core.LoadService(args[0])
 			if err != nil {
 				return err
+			}
+			if format := structuredFormat(); format != "" {
+				return emitDoc(cmd, format, newRoutesDoc(service))
 			}
 			runtime := core.DescribeServiceRuntime(service)
 			if len(runtime.Routes) == 0 {
