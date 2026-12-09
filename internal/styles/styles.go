@@ -1,7 +1,11 @@
 package styles
 
 import (
+	"image/color"
+	"os"
 	"strings"
+
+	"github.com/mattn/go-isatty"
 
 	"charm.land/lipgloss/v2"
 )
@@ -25,24 +29,70 @@ var (
 
 // Renderers
 var (
-	Title   = lipgloss.NewStyle().Bold(true).Foreground(ColorTitle)
-	Accent  = lipgloss.NewStyle().Foreground(ColorAccent)
-	Success = lipgloss.NewStyle().Foreground(ColorSuccess)
-	Error   = lipgloss.NewStyle().Bold(true).Foreground(ColorError)
-	Warn    = lipgloss.NewStyle().Foreground(ColorWarn)
-	Dim     = lipgloss.NewStyle().Foreground(ColorDim)
-	Bold    = lipgloss.NewStyle().Bold(true)
+	Title   = paint(lipgloss.NewStyle().Bold(true).Foreground(ColorTitle))
+	Accent  = fg(ColorAccent)
+	Success = fg(ColorSuccess)
+	Error   = paint(lipgloss.NewStyle().Bold(true).Foreground(ColorError))
+	Warn    = fg(ColorWarn)
+	Dim     = fg(ColorDim)
+	Bold    = paint(lipgloss.NewStyle().Bold(true))
 )
+
+// colorOn is decided once at start-up; lipgloss v2 renders escape
+// sequences unconditionally, so plain output means plain styles.
+var colorOn = colorEnabled(os.Getenv, os.Args[1:], stdoutIsTerminal())
+
+func stdoutIsTerminal() bool {
+	return isatty.IsTerminal(os.Stdout.Fd()) || isatty.IsCygwinTerminal(os.Stdout.Fd())
+}
+
+// colorEnabled reports whether styled output is wanted. Order: NO_COLOR
+// (any non-empty value, no-color.org) and --no-color win; then
+// CLICOLOR_FORCE (explicit force, same switch kit honours); then TERM=dumb
+// and a non-terminal stdout turn colour off.
+func colorEnabled(getenv func(string) string, args []string, stdoutTTY bool) bool {
+	if getenv("NO_COLOR") != "" {
+		return false
+	}
+	for _, a := range args {
+		if a == "--" {
+			break
+		}
+		if a == "--no-color" || a == "--no-color=true" {
+			return false
+		}
+	}
+	if f := getenv("CLICOLOR_FORCE"); f != "" && f != "0" {
+		return true
+	}
+	if getenv("TERM") == "dumb" {
+		return false
+	}
+	return stdoutTTY
+}
+
+// paint returns s when colour is on and an unstyled style otherwise.
+func paint(s lipgloss.Style) lipgloss.Style {
+	if !colorOn {
+		return lipgloss.NewStyle()
+	}
+	return s
+}
+
+// fg is a foreground-only style that honours the colour decision.
+func fg(c color.Color) lipgloss.Style {
+	return paint(lipgloss.NewStyle().Foreground(c))
+}
 
 // KindBadge renders a colored badge for capability kind
 func KindBadge(kind string) string {
 	switch kind {
 	case "builtin":
-		return lipgloss.NewStyle().Foreground(ColorBuiltin).Render("builtin")
+		return fg(ColorBuiltin).Render("builtin")
 	case "external":
-		return lipgloss.NewStyle().Foreground(ColorDim).Render("external")
+		return fg(ColorDim).Render("external")
 	default:
-		return lipgloss.NewStyle().Foreground(ColorDim).Render(kind)
+		return fg(ColorDim).Render(kind)
 	}
 }
 
@@ -50,9 +100,9 @@ func KindBadge(kind string) string {
 func TypeBadge(typ string) string {
 	switch typ {
 	case "managed":
-		return lipgloss.NewStyle().Foreground(ColorManaged).Render("managed")
+		return fg(ColorManaged).Render("managed")
 	case "reference":
-		return lipgloss.NewStyle().Foreground(ColorRef).Render("reference")
+		return fg(ColorRef).Render("reference")
 	default:
 		return Dim.Render("--")
 	}
@@ -61,21 +111,21 @@ func TypeBadge(typ string) string {
 // StatusDot renders a colored dot for enabled/disabled state
 func StatusDot(enabled bool) string {
 	if enabled {
-		return lipgloss.NewStyle().Foreground(ColorSuccess).Render("●")
+		return fg(ColorSuccess).Render("●")
 	}
-	return lipgloss.NewStyle().Foreground(ColorDim).Render("○")
+	return fg(ColorDim).Render("○")
 }
 
 func DeviceTypeBadge(deviceType string) string {
 	switch deviceType {
 	case "messenger":
-		return lipgloss.NewStyle().Foreground(ColorMessenger).Render("messenger")
+		return fg(ColorMessenger).Render("messenger")
 	case "protocol":
-		return lipgloss.NewStyle().Foreground(ColorProtocol).Render("protocol")
+		return fg(ColorProtocol).Render("protocol")
 	case "desktop":
-		return lipgloss.NewStyle().Foreground(ColorDesktop).Render("desktop")
+		return fg(ColorDesktop).Render("desktop")
 	case "mobile":
-		return lipgloss.NewStyle().Foreground(ColorMobile).Render("mobile")
+		return fg(ColorMobile).Render("mobile")
 	case "sense", "actuator":
 		return Dim.Render(deviceType)
 	default:
@@ -86,39 +136,39 @@ func DeviceTypeBadge(deviceType string) string {
 func DeviceStateBadge(state string) string {
 	switch state {
 	case "running":
-		return lipgloss.NewStyle().Foreground(ColorSuccess).Render("● running")
+		return fg(ColorSuccess).Render("● running")
 	case "stopped":
-		return lipgloss.NewStyle().Foreground(ColorDim).Render("○ stopped")
+		return fg(ColorDim).Render("○ stopped")
 	case "starting":
-		return lipgloss.NewStyle().Foreground(ColorWarn).Render("◐ starting")
+		return fg(ColorWarn).Render("◐ starting")
 	case "failed":
-		return lipgloss.NewStyle().Foreground(ColorError).Render("● failed")
+		return fg(ColorError).Render("● failed")
 	default:
-		return lipgloss.NewStyle().Foreground(ColorDim).Render("○ unknown")
+		return fg(ColorDim).Render("○ unknown")
 	}
 }
 
 func DeviceStateDot(state string) string {
 	switch state {
 	case "running":
-		return lipgloss.NewStyle().Foreground(ColorSuccess).Render("●")
+		return fg(ColorSuccess).Render("●")
 	case "stopped":
-		return lipgloss.NewStyle().Foreground(ColorDim).Render("○")
+		return fg(ColorDim).Render("○")
 	case "starting":
-		return lipgloss.NewStyle().Foreground(ColorWarn).Render("◐")
+		return fg(ColorWarn).Render("◐")
 	case "failed":
-		return lipgloss.NewStyle().Foreground(ColorError).Render("●")
+		return fg(ColorError).Render("●")
 	default:
-		return lipgloss.NewStyle().Foreground(ColorDim).Render("○")
+		return fg(ColorDim).Render("○")
 	}
 }
 
 func HealthBadge(health string) string {
 	switch health {
 	case "healthy":
-		return lipgloss.NewStyle().Foreground(ColorSuccess).Render("healthy")
+		return fg(ColorSuccess).Render("healthy")
 	case "unhealthy":
-		return lipgloss.NewStyle().Foreground(ColorError).Render("unhealthy")
+		return fg(ColorError).Render("unhealthy")
 	default:
 		return Dim.Render("--")
 	}
@@ -131,7 +181,7 @@ func StrategyBadge(strategy string) string {
 	case "script":
 		return Dim.Render("script")
 	case "builtin":
-		return lipgloss.NewStyle().Foreground(ColorBuiltin).Render("builtin")
+		return fg(ColorBuiltin).Render("builtin")
 	default:
 		return Dim.Render(strategy)
 	}
@@ -150,13 +200,13 @@ func ScopeBadge(scope string) string {
 func PresenceBadge(state string) string {
 	switch state {
 	case "online":
-		return lipgloss.NewStyle().Foreground(ColorSuccess).Render("* online")
+		return fg(ColorSuccess).Render("* online")
 	case "away":
-		return lipgloss.NewStyle().Foreground(ColorWarn).Render("~ away")
+		return fg(ColorWarn).Render("~ away")
 	case "offline":
-		return lipgloss.NewStyle().Foreground(ColorDim).Render("o offline")
+		return fg(ColorDim).Render("o offline")
 	case "linking":
-		return lipgloss.NewStyle().Foreground(ColorBuiltin).Render(". linking")
+		return fg(ColorBuiltin).Render(". linking")
 	default:
 		return Dim.Render("? " + state)
 	}
@@ -166,13 +216,13 @@ func PresenceBadge(state string) string {
 func PresenceDot(state string) string {
 	switch state {
 	case "online":
-		return lipgloss.NewStyle().Foreground(ColorSuccess).Render("*")
+		return fg(ColorSuccess).Render("*")
 	case "away":
-		return lipgloss.NewStyle().Foreground(ColorWarn).Render("~")
+		return fg(ColorWarn).Render("~")
 	case "offline":
-		return lipgloss.NewStyle().Foreground(ColorDim).Render("o")
+		return fg(ColorDim).Render("o")
 	case "linking":
-		return lipgloss.NewStyle().Foreground(ColorBuiltin).Render(".")
+		return fg(ColorBuiltin).Render(".")
 	default:
 		return Dim.Render("?")
 	}
@@ -182,15 +232,15 @@ func PresenceDot(state string) string {
 func EventTypeBadge(eventType string) string {
 	switch {
 	case strings.HasPrefix(eventType, "profile."):
-		return lipgloss.NewStyle().Foreground(ColorAccent).Render(eventType)
+		return fg(ColorAccent).Render(eventType)
 	case strings.HasPrefix(eventType, "action."):
-		return lipgloss.NewStyle().Foreground(ColorBuiltin).Render(eventType)
+		return fg(ColorBuiltin).Render(eventType)
 	case strings.HasPrefix(eventType, "device."):
-		return lipgloss.NewStyle().Foreground(ColorManaged).Render(eventType)
+		return fg(ColorManaged).Render(eventType)
 	case strings.HasPrefix(eventType, "workspace."):
 		return Dim.Render(eventType)
 	case strings.HasPrefix(eventType, "conflict"):
-		return lipgloss.NewStyle().Foreground(ColorError).Render(eventType)
+		return fg(ColorError).Render(eventType)
 	default:
 		return Dim.Render(eventType)
 	}
@@ -200,9 +250,9 @@ func EventTypeBadge(eventType string) string {
 func ResultBadge(result string) string {
 	switch result {
 	case "allow":
-		return lipgloss.NewStyle().Foreground(ColorSuccess).Render("ALLOW")
+		return fg(ColorSuccess).Render("ALLOW")
 	case "deny":
-		return lipgloss.NewStyle().Foreground(ColorError).Render("DENY")
+		return fg(ColorError).Render("DENY")
 	default:
 		return Dim.Render(result)
 	}
@@ -212,13 +262,13 @@ func ResultBadge(result string) string {
 func ConflictStatusBadge(status string) string {
 	switch status {
 	case "pending":
-		return lipgloss.NewStyle().Foreground(ColorWarn).Render("pending")
+		return fg(ColorWarn).Render("pending")
 	case "manual":
-		return lipgloss.NewStyle().Foreground(ColorError).Render("manual")
+		return fg(ColorError).Render("manual")
 	case "auto_resolved":
-		return lipgloss.NewStyle().Foreground(ColorBuiltin).Render("auto-resolved")
+		return fg(ColorBuiltin).Render("auto-resolved")
 	case "resolved":
-		return lipgloss.NewStyle().Foreground(ColorSuccess).Render("resolved")
+		return fg(ColorSuccess).Render("resolved")
 	default:
 		return Dim.Render(status)
 	}
@@ -228,11 +278,11 @@ func ConflictStatusBadge(status string) string {
 func SessionStatusBadge(status string) string {
 	switch status {
 	case "active":
-		return lipgloss.NewStyle().Foreground(ColorSuccess).Render("● active")
+		return fg(ColorSuccess).Render("● active")
 	case "inactive":
-		return lipgloss.NewStyle().Foreground(ColorDim).Render("○ inactive")
+		return fg(ColorDim).Render("○ inactive")
 	case "errored":
-		return lipgloss.NewStyle().Foreground(ColorError).Render("● errored")
+		return fg(ColorError).Render("● errored")
 	default:
 		return Dim.Render("? " + status)
 	}
@@ -242,9 +292,9 @@ func SessionStatusBadge(status string) string {
 func TierBadge(tier string) string {
 	switch tier {
 	case "premium":
-		return lipgloss.NewStyle().Foreground(ColorAccent).Render(tier)
+		return fg(ColorAccent).Render(tier)
 	case "standard":
-		return lipgloss.NewStyle().Foreground(ColorBuiltin).Render(tier)
+		return fg(ColorBuiltin).Render(tier)
 	default:
 		return Dim.Render(tier)
 	}
@@ -254,9 +304,9 @@ func TierBadge(tier string) string {
 func RoleBadge(role string) string {
 	switch role {
 	case "owner":
-		return lipgloss.NewStyle().Foreground(ColorAccent).Bold(true).Render("owner")
+		return paint(lipgloss.NewStyle().Foreground(ColorAccent).Bold(true)).Render("owner")
 	case "collaborator":
-		return lipgloss.NewStyle().Foreground(ColorBuiltin).Render("collaborator")
+		return fg(ColorBuiltin).Render("collaborator")
 	case "viewer":
 		return Dim.Render("viewer")
 	default:
