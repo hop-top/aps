@@ -188,8 +188,9 @@ func TestRunModes(t *testing.T) {
 
 func groupNames(t *testing.T) []string {
 	t.Helper()
-	var names []string
-	for _, c := range sortedChildren(rootOrFail(t)) {
+	kids := sortedChildren(rootOrFail(t))
+	names := make([]string, 0, len(kids))
+	for _, c := range kids {
 		names = append(names, c.Name())
 	}
 	if len(names) < 2 {
@@ -346,7 +347,7 @@ func writeFiles(t *testing.T, dir string, names ...string) {
 func TestCheckFilesCatchesMissingAndOrphan(t *testing.T) {
 	root := rootOrFail(t)
 	dir := t.TempDir()
-	var all []string
+	all := make([]string, 0, len(groupNames(t)))
 	for _, n := range groupNames(t) {
 		all = append(all, n+".md")
 	}
