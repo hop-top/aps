@@ -2,9 +2,7 @@ package a2a
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"os"
 
 	a2a "github.com/a2aproject/a2a-go/a2a"
 	"github.com/spf13/cobra"
@@ -82,23 +80,17 @@ Example:
 
 			// T-0648 — read --format from root globals; "text" is the
 			// in-package fallback when no value is set.
-			switch globals.Format() {
-			case "json":
-				enc := json.NewEncoder(os.Stdout)
-				enc.SetIndent("", "  ")
-				if err := enc.Encode(task); err != nil {
-					return fmt.Errorf("encode task: %w", err)
-				}
-				return nil
-			default:
-				fmt.Printf("Task created/updated: %s\n", task.ID)
-				fmt.Printf("Status: %s\n", task.Status.State)
-				if len(task.History) > 0 {
-					lastMsg := task.History[len(task.History)-1]
-					fmt.Printf("Last message ID: %s\n", lastMsg.ID)
-				}
-				return nil
+			w := cmd.OutOrStdout()
+			if format := docFormat(cmd); format != "" {
+				return renderDoc(w, format, task, true)
 			}
+			fmt.Fprintf(w, "Task created/updated: %s\n", task.ID)
+			fmt.Fprintf(w, "Status: %s\n", task.Status.State)
+			if len(task.History) > 0 {
+				lastMsg := task.History[len(task.History)-1]
+				fmt.Fprintf(w, "Last message ID: %s\n", lastMsg.ID)
+			}
+			return nil
 		},
 	}
 
