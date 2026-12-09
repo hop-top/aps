@@ -28,15 +28,20 @@ Example:
 				return fmt.Errorf("failed to resolve DID: %w", err)
 			}
 
-			fmt.Printf("DID: %s\n", did)
-			fmt.Printf("Resolved: true\n")
+			w := cmd.OutOrStdout()
+			if format := docFormat(cmd); format != "" {
+				return renderDoc(w, format, verifyDoc{DID: did, Resolved: true, DIDDocument: plain(doc)})
+			}
+
+			fmt.Fprintf(w, "DID: %s\n", did)
+			fmt.Fprintf(w, "Resolved: true\n")
 
 			data, err := json.MarshalIndent(doc, "", "  ")
 			if err != nil {
 				return fmt.Errorf("failed to format DID document: %w", err)
 			}
 
-			fmt.Printf("\nDID Document:\n%s\n", string(data))
+			fmt.Fprintf(w, "\nDID Document:\n%s\n", string(data))
 
 			return nil
 		},

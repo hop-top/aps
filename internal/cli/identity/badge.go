@@ -72,10 +72,20 @@ Profile is supplied via the tool-level --profile global:
 				return fmt.Errorf("failed to update profile: %w", err)
 			}
 
-			fmt.Printf("Badge issued for profile: %s\n", profileID)
-			fmt.Printf("Capability: %s\n", capability)
-			fmt.Printf("Issuer:     %s\n", badge.Issuer)
-			fmt.Printf("Saved to:   %s\n", badgePath)
+			w := cmd.OutOrStdout()
+			if format := docFormat(cmd); format != "" {
+				return renderDoc(w, format, badgeIssueDoc{
+					Profile:    profileID,
+					Capability: capability,
+					Issuer:     badge.Issuer,
+					BadgePath:  badgePath,
+				})
+			}
+
+			fmt.Fprintf(w, "Badge issued for profile: %s\n", profileID)
+			fmt.Fprintf(w, "Capability: %s\n", capability)
+			fmt.Fprintf(w, "Issuer:     %s\n", badge.Issuer)
+			fmt.Fprintf(w, "Saved to:   %s\n", badgePath)
 
 			return nil
 		},
@@ -115,14 +125,28 @@ Example:
 				return fmt.Errorf("verification error: %w", err)
 			}
 
-			fmt.Printf("Badge:      %s\n", badgePath)
-			fmt.Printf("Valid:      %t\n", result.Valid)
-			fmt.Printf("Issuer:     %s\n", result.Issuer)
-			fmt.Printf("Capability: %s\n", result.Capability)
-			fmt.Printf("Subject:    %s\n", result.Subject)
+			w := cmd.OutOrStdout()
+			if format := docFormat(cmd); format != "" {
+				if err := renderDoc(w, format, badgeVerifyDoc{
+					Badge:      badgePath,
+					Valid:      result.Valid,
+					Issuer:     result.Issuer,
+					Capability: result.Capability,
+					Subject:    result.Subject,
+					Error:      result.Error,
+				}); err != nil {
+					return err
+				}
+			} else {
+				fmt.Fprintf(w, "Badge:      %s\n", badgePath)
+				fmt.Fprintf(w, "Valid:      %t\n", result.Valid)
+				fmt.Fprintf(w, "Issuer:     %s\n", result.Issuer)
+				fmt.Fprintf(w, "Capability: %s\n", result.Capability)
+				fmt.Fprintf(w, "Subject:    %s\n", result.Subject)
 
-			if result.Error != "" {
-				fmt.Printf("Error:      %s\n", result.Error)
+				if result.Error != "" {
+					fmt.Fprintf(w, "Error:      %s\n", result.Error)
+				}
 			}
 
 			if !result.Valid {

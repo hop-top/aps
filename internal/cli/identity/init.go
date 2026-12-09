@@ -73,9 +73,14 @@ Profile is supplied via the tool-level --profile global:
 				return fmt.Errorf("failed to save profile: %w", err)
 			}
 
-			fmt.Printf("Identity initialized for profile: %s\n", profileID)
-			fmt.Printf("DID:      %s\n", did)
-			fmt.Printf("Key path: %s\n", keyPath)
+			w := cmd.OutOrStdout()
+			if format := docFormat(cmd); format != "" {
+				return renderDoc(w, format, initDoc{Profile: profileID, DID: did, KeyPath: keyPath})
+			}
+
+			fmt.Fprintf(w, "Identity initialized for profile: %s\n", profileID)
+			fmt.Fprintf(w, "DID:      %s\n", did)
+			fmt.Fprintf(w, "Key path: %s\n", keyPath)
 
 			return nil
 		},
