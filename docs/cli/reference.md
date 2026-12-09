@@ -10,7 +10,7 @@ These flags are available on every aps subcommand:
 | Flag | Description |
 |------|-------------|
 | `-p`, `--profile` | Profile id. No default: `aps workspace` commands and the policy principal id fall back to `$APS_PROFILE` when it is not passed; other commands (`status`, `run`, `profile show`) do not read the variable |
-| `--format <text\|json\|yaml>` | Output format for list / show commands |
+| `--format <text\|json\|yaml>` | Output format for command results; `json` and `yaml` print one document on stdout |
 | `--quiet` | Suppress progress / non-essential stderr |
 | `--no-redact` | Disable kit/core/redact egress filter (audit only) |
 
