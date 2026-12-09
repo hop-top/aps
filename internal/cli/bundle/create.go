@@ -2,6 +2,7 @@ package bundle
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -36,7 +37,7 @@ the YAML once populated. --dry-run is opted out because the
 destination is a pure function of the name argument.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runCreate(args[0], force)
+			return runCreate(cmd, args[0], force)
 		},
 	}
 
@@ -58,7 +59,7 @@ destination is a pure function of the name argument.`,
 	return cmd
 }
 
-func runCreate(name string, force bool) error {
+func runCreate(cmd *cobra.Command, name string, force bool) error {
 	dest, err := userBundlePath(name)
 	if err != nil {
 		return err
@@ -79,8 +80,9 @@ func runCreate(name string, force bool) error {
 		return fmt.Errorf("failed to write bundle file: %w", err)
 	}
 
-	fmt.Printf("%s %s\n", successStyle.Render("Created"), dest)
-	return nil
+	return docOut(cmd,
+		func() any { return bundleFileDoc{Name: name, Source: "user", Path: dest, Created: true} },
+		func(w io.Writer) { _, _ = fmt.Fprintf(w, "%s %s\n", successStyle.Render("Created"), dest) })
 }
 
 // userBundlePath returns the canonical path for a user bundle by name.

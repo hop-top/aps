@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 	kitcli "hop.top/kit/go/console/cli"
+	"hop.top/kit/go/console/output"
 )
 
 func newShowCmd() *cobra.Command {
@@ -23,11 +24,13 @@ bundle list uses: user overrides at aps/bundles/<name>.yaml under
 the user config directory win over built-ins shipped with the
 binary. Pass --resolved to apply the inheritance chain and print
 the merged result instead of the raw record.
+--format json prints the same record as one JSON object; yaml (and
+the default) print the YAML shown here.
 
 Read-only: no state mutation. Idempotent.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runShow(args[0], resolved)
+			return runShow(cmd, args[0], resolved)
 		},
 	}
 
@@ -39,7 +42,7 @@ Read-only: no state mutation. Idempotent.`,
 	return cmd
 }
 
-func runShow(name string, resolved bool) error {
+func runShow(cmd *cobra.Command, name string, resolved bool) error {
 	reg, err := corebundle.NewRegistry()
 	if err != nil {
 		return fmt.Errorf("failed to load bundle registry: %w", err)
@@ -67,6 +70,17 @@ func runShow(name string, resolved bool) error {
 		return fmt.Errorf("failed to marshal bundle: %w", err)
 	}
 
-	fmt.Print(string(data))
+	// The bundle types carry yaml tags only, so a json document is built
+	// from the same yaml projection: the keys are the ones the yaml
+	// output and the bundle files use.
+	if f, ok := docFormat(cmd); ok && f == output.JSON {
+		var doc map[string]any
+		if err := yaml.Unmarshal(data, &doc); err != nil {
+			return fmt.Errorf("failed to project bundle: %w", err)
+		}
+		return output.Render(cmd.OutOrStdout(), f, doc)
+	}
+
+	_, _ = fmt.Fprint(cmd.OutOrStdout(), string(data))
 	return nil
 }
