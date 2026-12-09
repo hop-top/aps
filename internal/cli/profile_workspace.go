@@ -2,7 +2,7 @@ package cli
 
 import (
 	"fmt"
-	"os"
+	"io"
 
 	"hop.top/aps/internal/core"
 	"hop.top/aps/internal/events"
@@ -48,11 +48,14 @@ var profileSetWorkspaceCmd = &cobra.Command{
 			Note:      note,
 		})
 
-		fmt.Fprintf(os.Stdout, "%s workspace set to %s for profile %s\n",
-			styles.StatusDot(true),
-			styles.Bold.Render(workspaceName),
-			styles.Bold.Render(profileID))
-		return nil
+		return profileDocOut(cmd,
+			func() (any, error) { return profileLoadRecord(profileID, nil) },
+			func(w io.Writer) {
+				fmt.Fprintf(w, "%s workspace set to %s for profile %s\n",
+					styles.StatusDot(true),
+					styles.Bold.Render(workspaceName),
+					styles.Bold.Render(profileID))
+			})
 	},
 }
 

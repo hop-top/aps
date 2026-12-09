@@ -21,6 +21,15 @@ import (
 // maxSecretBytes bounds a secret read from stdin.
 const maxSecretBytes = 1 << 20
 
+// profileSecretDoc is the structured result of the secret verbs: names
+// and metadata only, never a value.
+type profileSecretDoc struct {
+	Profile string `json:"profile"           yaml:"profile"`
+	Name    string `json:"name"              yaml:"name"`
+	Set     bool   `json:"set,omitempty"     yaml:"set,omitempty"`
+	Deleted bool   `json:"deleted,omitempty" yaml:"deleted,omitempty"`
+}
+
 // profileSecretCmd is the `aps profile secret` mid-level command group
 // (set, delete, list).
 var profileSecretCmd = &cobra.Command{
@@ -150,8 +159,9 @@ same value again changes nothing.`,
 		if err := store.Set(context.Background(), name, val); err != nil {
 			return fmt.Errorf("storing secret %q for profile %q: %w", name, profileID, err)
 		}
-		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "secret %s set for profile %s\n", name, profileID)
-		return nil
+		return profileDocOut(cmd,
+			func() (any, error) { return profileSecretDoc{Profile: profileID, Name: name, Set: true}, nil },
+			func(w io.Writer) { _, _ = fmt.Fprintf(w, "secret %s set for profile %s\n", name, profileID) })
 	},
 }
 
@@ -178,8 +188,9 @@ secret that is not there is a no-op.`,
 		if err := store.Delete(context.Background(), name); err != nil && !errors.Is(err, secret.ErrNotFound) {
 			return fmt.Errorf("removing secret %q of profile %q: %w", name, profileID, err)
 		}
-		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "secret %s removed from profile %s\n", name, profileID)
-		return nil
+		return profileDocOut(cmd,
+			func() (any, error) { return profileSecretDoc{Profile: profileID, Name: name, Deleted: true}, nil },
+			func(w io.Writer) { _, _ = fmt.Fprintf(w, "secret %s removed from profile %s\n", name, profileID) })
 	},
 }
 
@@ -187,7 +198,8 @@ var profileSecretListCmd = &cobra.Command{
 	Use:   "list [profile]",
 	Short: "List the secret names of a profile (never values)",
 	Long: `Print the names of the secrets in the profile's secret store, one per
-line, sorted. Values are never printed.
+line, sorted. Values are never printed. With --format json|yaml it
+prints a list of {profile, name} records, [] when there are none.
 
 Profile: the optional first argument; without it --profile, then
 $APS_PROFILE, then the user name ($USER, $USERNAME on Windows), first match
@@ -209,10 +221,19 @@ Read-only. Idempotent.`,
 			return fmt.Errorf("listing secrets of profile %q: %w", profileID, err)
 		}
 		sort.Strings(names)
-		for _, n := range names {
-			_, _ = fmt.Fprintln(cmd.OutOrStdout(), n)
-		}
-		return nil
+		return profileDocOut(cmd,
+			func() (any, error) {
+				rows := make([]profileSecretDoc, 0, len(names))
+				for _, n := range names {
+					rows = append(rows, profileSecretDoc{Profile: profileID, Name: n})
+				}
+				return rows, nil
+			},
+			func(w io.Writer) {
+				for _, n := range names {
+					_, _ = fmt.Fprintln(w, n)
+				}
+			})
 	},
 }
 

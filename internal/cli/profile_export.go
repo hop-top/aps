@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 	kitcli "hop.top/kit/go/console/cli"
+	"hop.top/kit/go/console/output"
 
 	"hop.top/aps/internal/core"
 )
@@ -220,7 +221,18 @@ Read-only: loads profile state; writes only to stdout or the
 		format, _ := cmd.Flags().GetString("manifest-format")
 		outPath, _ := cmd.Flags().GetString("out")
 
-		var out io.Writer = os.Stdout
+		// The native record to stdout is itself the document: under a
+		// structured --format it renders in that format. The agentco
+		// manifest is markdown and stays as is.
+		if f, ok := profileDocFormat(); ok && outPath == "" && format == "" {
+			profile, err := core.LoadProfile(id)
+			if err != nil {
+				return fmt.Errorf("loading profile: %w", err)
+			}
+			return output.Render(cmd.OutOrStdout(), f, profile)
+		}
+
+		var out io.Writer = cmd.OutOrStdout()
 		if outPath != "" {
 			// #nosec G304 -- outPath is the operator's --out argument;
 			// writing there is the flag's purpose.
@@ -241,7 +253,9 @@ Read-only: loads profile state; writes only to stdout or the
 			return err
 		}
 		if outPath != "" {
-			fmt.Printf("Profile '%s' exported to %s.\n", id, outPath)
+			return profileDocOut(cmd,
+				func() (any, error) { return profilePathDoc{ID: id, Path: outPath}, nil },
+				func(w io.Writer) { _, _ = fmt.Fprintf(w, "Profile '%s' exported to %s.\n", id, outPath) })
 		}
 		return nil
 	},

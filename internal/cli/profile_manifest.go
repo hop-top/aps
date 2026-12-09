@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+	"hop.top/kit/go/console/output"
 
 	"hop.top/aps/internal/core"
 	"hop.top/aps/internal/core/capability"
@@ -171,6 +172,14 @@ func runManifestImport(ctx context.Context, path, idOverride string, dryRun, for
 
 	if dryRun {
 		profile.ID = id
+		if f, ok := profileDocFormat(); ok {
+			return output.Render(out, f, profileRecordDoc{
+				Profile:            profile,
+				DryRun:             true,
+				LinkedCapabilities: linkable,
+				SkippedCapability:  skipped,
+			})
+		}
 		data, err := yaml.Marshal(&profile)
 		if err != nil {
 			return fmt.Errorf("marshaling profile preview: %w", err)
@@ -220,6 +229,17 @@ func runManifestImport(ctx context.Context, path, idOverride string, dryRun, for
 	for _, s := range skipped {
 		//nolint:errcheck // CLI progress output; a failed write to stdout/stderr is not actionable
 		fmt.Fprintf(errOut, "Warning: skill %q not found in capability registry; skipped\n", s)
+	}
+
+	if f, ok := profileDocFormat(); ok {
+		doc, err := profileLoadRecord(id, func(d *profileRecordDoc) {
+			d.LinkedCapabilities = linkable
+			d.SkippedCapability = skipped
+		})
+		if err != nil {
+			return err
+		}
+		return output.Render(out, f, doc)
 	}
 
 	//nolint:errcheck // CLI progress output; a failed write to stdout/stderr is not actionable
