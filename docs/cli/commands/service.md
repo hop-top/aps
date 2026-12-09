@@ -60,7 +60,14 @@ accepted and warned about on stderr, once per flag; the service is still added.
 --format json, --format yaml and --quiet silence the warning.
 
 --format json or --format yaml prints one document for the added service
-(or the dry run) instead of the key: value lines.
+instead of the key: value lines.
+
+--dry-run resolves the type, validates the config and prints the plan (the
+resolved type and adapter, the effect on the service store, config issues
+and warnings) without saving anything. An existing id without --force fails as a real run
+does; config issues are reported as warnings and do not fail the preview.
+
+Dry-run support: this command honors --dry-run.
 
 ```
 aps service add <service-id> --type <type-or-adapter-alias> --profile <profile-id> [flags]

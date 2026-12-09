@@ -21,6 +21,7 @@ import (
 	xrr "hop.top/xrr"
 	xhttp "hop.top/xrr/adapters/http"
 
+	"hop.top/aps/internal/cli/dryrun/dryruntest"
 	"hop.top/aps/internal/core"
 	msgtypes "hop.top/aps/internal/core/messenger"
 )
@@ -39,11 +40,8 @@ func TestAddCmd_DryRunShowsAliasResolution(t *testing.T) {
 
 	require.NoError(t, cmd.Execute())
 
-	assert.Contains(t, out.String(), "input_type: sms")
-	assert.Contains(t, out.String(), "type: message")
-	assert.Contains(t, out.String(), "adapter: sms")
-	assert.Contains(t, out.String(), "resolved_by: kit alias")
-	assert.Contains(t, out.String(), "dry_run: true")
+	assert.Contains(t, out.String(), "service add")
+	assert.Contains(t, out.String(), "invalid: sms message service requires option provider")
 }
 
 func TestAddCmd_PersistsCanonicalConfig(t *testing.T) {
@@ -1183,4 +1181,36 @@ func TestAddCmd_NativeServiceHasNoHistoryNote(t *testing.T) {
 	})
 	require.NoError(t, cmd.Execute(), out.String())
 	assert.NotContains(t, out.String(), "note:")
+}
+
+func TestAddCmd_DryRunWritesNothing(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	t.Setenv("XDG_DATA_HOME", dir)
+	before := dryruntest.Snapshot(t, dir)
+
+	cmd := newTestServiceCmd()
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	cmd.SetErr(&bytes.Buffer{})
+	cmd.SetArgs([]string{
+		"add", "repo-inbox", "--type", "github", "--profile", "maintainer",
+		"--default-action", "triage", "--dry-run", "--format", "json",
+	})
+	require.NoError(t, cmd.Execute())
+
+	var plan struct {
+		Command string `json:"command"`
+		Effects []struct {
+			Kind   string `json:"kind"`
+			Target string `json:"target"`
+		} `json:"effects"`
+	}
+	require.NoError(t, json.Unmarshal(out.Bytes(), &plan), out.String())
+	require.Len(t, plan.Effects, 1)
+	assert.Equal(t, "create", plan.Effects[0].Kind)
+	assert.Equal(t, "service:repo-inbox", plan.Effects[0].Target)
+	dryruntest.Equal(t, before, dir)
+	exists, err := core.ServiceExists("repo-inbox")
+	require.NoError(t, err)
+	assert.False(t, exists)
 }

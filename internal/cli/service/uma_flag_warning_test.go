@@ -310,7 +310,7 @@ func TestUmaFlagWarning_DryRunWarnsAndSavesNothing(t *testing.T) {
 	stdout, stderr, err := runAddSplit(t, "svc-uma", with(umaTwilioArgs, "--dry-run", "--template-name", "hello")...)
 	require.NoError(t, err, stdout+stderr)
 	assert.Len(t, warningLines(stderr), 1)
-	assert.Contains(t, stdout, "dry_run: true")
+	assert.Contains(t, stdout, "service:svc-uma")
 	exists, existsErr := core.ServiceExists("svc-uma")
 	require.NoError(t, existsErr)
 	assert.False(t, exists)

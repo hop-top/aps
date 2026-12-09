@@ -427,7 +427,11 @@ $ aps profile list --format json
 ```
 
 - `--dry-run` previews commands that support it; the ones that cannot (`run`, `chat`,
-  `docs`) say why in `-h`.
+  `docs`) say why in `-h`. A preview writes nothing and prints a plan (the command, its
+  arguments and the effects a real run would have), in the active `--format`. `profile
+  create`, `profile edit`, `profile capability add|remove`, `capability install|enable|
+  disable|link|adopt|delete`, `workspace create`, `policy set`, `policy trust set`,
+  `service add` and `bundle create|delete` support it.
 - `--max-ops` caps mutating operations per invocation, and `--idempotency-key` on `run`,
   `action run`, and `profile import` replays the recorded result for a repeated key.
 - `--progress-format json`, the default alongside `--format json`, emits the exec and exit

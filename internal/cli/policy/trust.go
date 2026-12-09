@@ -6,6 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"hop.top/aps/internal/cli/dryrun"
 	"hop.top/aps/internal/cli/globals"
 	"hop.top/aps/internal/core"
 	kitcli "hop.top/kit/go/console/cli"
@@ -45,7 +46,9 @@ DIDs via --allowed-issuers.
 Profile is supplied via the tool-level --profile global:
   aps --profile worker policy trust set --require-identity
   aps --profile worker policy trust set --require-identity --allowed-issuers "did:key:z6Mk..."
-  aps --profile worker policy trust set --require-identity=false`,
+  aps --profile worker policy trust set --require-identity=false
+
+--dry-run prints the plan and writes nothing.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// T-0648 — read --profile from the tool-level global.
 			profileID := globals.Profile()
@@ -56,16 +59,6 @@ Profile is supplied via the tool-level --profile global:
 				return fmt.Errorf("failed to load profile %s: %w", profileID, err)
 			}
 
-			// Add capability
-			if err := core.AddCapabilityToProfile(profileID, "agntcy-trust"); err != nil {
-				return fmt.Errorf("failed to add trust capability: %w", err)
-			}
-
-			profile, err := core.LoadProfile(profileID)
-			if err != nil {
-				return fmt.Errorf("failed to reload profile: %w", err)
-			}
-
 			var issuers []string
 			if allowedIssuers != "" {
 				for _, s := range strings.Split(allowedIssuers, ",") {
@@ -74,6 +67,28 @@ Profile is supplied via the tool-level --profile global:
 						issuers = append(issuers, s)
 					}
 				}
+			}
+
+			if done, err := dryrun.Preview(cmd,
+				map[string]any{
+					"profile":          profileID,
+					"require_identity": requireIdentity,
+					"allowed_issuers":  nonNil(issuers),
+				},
+				dryrun.Effect("update", "profile:"+profileID, true, "enable capability agntcy-trust"),
+				dryrun.Effect("update", "profile:"+profileID, true, "set trust policy"),
+			); done {
+				return err
+			}
+
+			// Add capability
+			if err := core.AddCapabilityToProfile(profileID, "agntcy-trust"); err != nil {
+				return fmt.Errorf("failed to add trust capability: %w", err)
+			}
+
+			profile, err := core.LoadProfile(profileID)
+			if err != nil {
+				return fmt.Errorf("failed to reload profile: %w", err)
 			}
 
 			profile.Trust = &core.TrustConfig{
@@ -111,13 +126,6 @@ Profile is supplied via the tool-level --profile global:
 	// T-0648 — kit/cli signature annotations.
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWriteLocal)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyYes)
-	// T-0656 — trust writes the require-identity / allowed-issuers
-	// fields onto the profile policy YAML; preview would only restate
-	// the input flags.
-	kitcli.OptOutDryRun(cmd)
-	if err := kitcli.SetDryRunRationale(cmd, "trust writes the require-identity and allowed-issuers fields onto the profile policy YAML; previewing would only restate the flag values the user already supplied."); err != nil {
-		panic(err)
-	}
 
 	return cmd
 }

@@ -96,7 +96,10 @@ any state changes.
 
 Mutating: writes profile.yaml and emits a ProfileUpdated bus event
 with the --note metadata attached. Idempotent at the field level
-(re-adding an already-attached capability is a no-op).
+(re-adding an already-attached capability is a no-op). --dry-run prints
+the plan and writes nothing.
+
+Dry-run support: this command honors --dry-run.
 
 ```
 aps profile capability add <profile> <capability> [flags]
@@ -141,7 +144,10 @@ capability are unaffected.
 
 Mutating: writes profile.yaml and emits a ProfileUpdated bus event
 with the --note metadata attached. Idempotent: removing a
-capability that isn't on the profile is a no-op.
+capability that isn't on the profile is a no-op. --dry-run prints the
+plan and writes nothing.
+
+Dry-run support: this command honors --dry-run.
 
 ```
 aps profile capability remove <profile> <capability> [flags]
@@ -212,7 +218,10 @@ behavior when the flags are unset.
 Mutating: writes the profile.yaml record and (optionally) seeds the
 git config block. Emits a ProfileCreated bus event with the --note
 metadata attached. Not idempotent: a second create of the same id
-fails with a conflict (use --force to replace).
+fails with a conflict (use --force to replace). --dry-run validates the
+input, prints the plan (including that conflict) and writes nothing.
+
+Dry-run support: this command honors --dry-run.
 
 ```
 aps profile create <id> [flags]
@@ -337,6 +346,10 @@ reporting cycle; the would-be graph is checked before saving.
 
 The --auto-avatar / --auto-color flags generate a deterministic value
 from the profile id and overwrite the existing value when set.
+
+--dry-run validates the flags, prints the plan and saves nothing.
+
+Dry-run support: this command honors --dry-run.
 
 ```
 aps profile edit <id> [flags]

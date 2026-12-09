@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"hop.top/aps/internal/cli/clinote"
+	"hop.top/aps/internal/cli/dryrun"
 	"hop.top/aps/internal/cli/prompt"
 	collab "hop.top/aps/internal/core/collaboration"
 	kitcli "hop.top/kit/go/console/cli"
@@ -21,7 +22,8 @@ func NewCreateCmd() *cobra.Command {
 		Long: `Create a new multi-agent collaboration workspace.
 
 A workspace provides a shared context where agents coordinate,
-exchange tasks, and resolve conflicts.`,
+exchange tasks, and resolve conflicts. --dry-run validates the input,
+prints the plan and creates nothing.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
@@ -33,6 +35,23 @@ exchange tasks, and resolve conflicts.`,
 
 			description, _ := cmd.Flags().GetString("description")
 			policy, _ := cmd.Flags().GetString("resolution-policy")
+
+			if kitcli.IsDryRun(cmd) {
+				config := collab.WorkspaceConfig{
+					Name:           name,
+					Description:    description,
+					OwnerProfileID: profile,
+					DefaultPolicy:  collab.ResolutionStrategy(policy),
+				}
+				if err := config.Validate(); err != nil {
+					return fmt.Errorf("invalid workspace config: %w", err)
+				}
+				_, err := dryrun.Preview(cmd,
+					map[string]any{"name": name, "owner": profile, "description": description, "resolution_policy": policy},
+					dryrun.Effect("create", "workspace:"+name, true, "owned by "+profile+"; undo with: aps workspace remove"),
+				)
+				return err
+			}
 
 			// Interactive prompts when flags not provided and stdin is a
 			// terminal; headless callers get the flag defaults.
@@ -106,12 +125,6 @@ exchange tasks, and resolve conflicts.`,
 	// not natively idempotent.
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWriteLocal)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyNo)
-	// T-0656 — create is atomic-by-design; the prospective workspace
-	// ID is the name argument the user already supplied.
-	kitcli.OptOutDryRun(cmd)
-	if err := kitcli.SetDryRunRationale(cmd, "create is atomic-by-design; the prospective workspace ID is the name argument the user supplied, and preview would only restate it."); err != nil {
-		panic(err)
-	}
 
 	return cmd
 }

@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"hop.top/aps/internal/cli/clinote"
+	"hop.top/aps/internal/cli/dryrun"
 	"hop.top/aps/internal/core/capability"
 
 	"github.com/spf13/cobra"
@@ -24,9 +25,8 @@ capability patterns list) and, if <name> matches a known tool,
 links into that tool's conventional location.
 
 Local write of a single filesystem symlink. Idempotent on the
-source/target pair. --dry-run is opted out because the source and
-target paths are fully determined by --name and --target; preview
-would only echo the inputs. Use --note to attach an audit reason
+source/target pair. --dry-run prints the plan (the symlink it would
+create) and touches nothing. Use --note to attach an audit reason
 that flows to the event bus alongside the mutation.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -41,6 +41,15 @@ that flows to the event bus alongside the mutation.`,
 					return fmt.Errorf(
 						"--target required unless using a Smart Pattern name")
 				}
+			}
+
+			if _, dest, err := capability.PlanLink(name, target); err != nil {
+				return err
+			} else if done, err := dryrun.Preview(cmd,
+				map[string]any{"name": name, "target": target},
+				dryrun.Effect("create", dest, true, "symlink to capability "+name+"; undo by removing the link"),
+			); done {
+				return err
 			}
 
 			if err := capability.Link(name, target); err != nil {
@@ -64,11 +73,5 @@ that flows to the event bus alongside the mutation.`,
 
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWriteLocal)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyYes)
-	// T-0656 — link creates a symlink to the --target path; preview
-	// would only restate the source and target paths from the flags.
-	kitcli.OptOutDryRun(cmd)
-	if err := kitcli.SetDryRunRationale(cmd, "link creates one filesystem symlink whose source and target are fully determined by --name and --target; previewing would only echo the inputs."); err != nil {
-		panic(err)
-	}
 	return cmd
 }

@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"hop.top/aps/internal/cli/clinote"
+	"hop.top/aps/internal/cli/dryrun"
 	"hop.top/aps/internal/cli/globals"
 	"hop.top/aps/internal/core/multidevice"
 	kitcli "hop.top/kit/go/console/cli"
@@ -34,6 +35,7 @@ Modes:
 
 Use --add-allow / --remove-allow to manage the allow list.
 Use --add-deny / --remove-deny to manage the deny list.
+--dry-run prints the resulting policy as a plan and saves nothing.
 
 Workspace is supplied via the tool-level --workspace global:
   aps --workspace <id> policy set --mode allow-list`,
@@ -44,7 +46,7 @@ Workspace is supplied via the tool-level --workspace global:
 				return fmt.Errorf("--workspace is required")
 			}
 			return runPolicySet(
-				cmd.OutOrStdout(), cmd.ErrOrStderr(), docFormat(cmd, jsonOutput),
+				cmd, cmd.OutOrStdout(), cmd.ErrOrStderr(), docFormat(cmd, jsonOutput),
 				workspaceID, mode,
 				addAllow, removeAllow,
 				addDeny, removeDeny,
@@ -68,17 +70,12 @@ Workspace is supplied via the tool-level --workspace global:
 	// T-0648 — kit/cli signature annotations.
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWriteLocal)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyYes)
-	// T-0656 — set applies add/remove diffs to the allow/deny lists in
-	// the profile policy YAML; preview would only echo the flag values.
-	kitcli.OptOutDryRun(cmd)
-	if err := kitcli.SetDryRunRationale(cmd, "set applies add/remove diffs to the allow/deny lists in the profile policy YAML; previewing would only echo the flag values the user already supplied."); err != nil {
-		panic(err)
-	}
 
 	return cmd
 }
 
 func runPolicySet(
+	cmd *cobra.Command,
 	w, errW io.Writer, format string,
 	workspaceID, mode string,
 	addAllow, removeAllow, addDeny, removeDeny []string,
@@ -144,6 +141,18 @@ func runPolicySet(
 	if len(links) > 0 && mode != "" {
 		_, _ = fmt.Fprintf(note, "  %d devices linked to this workspace.\n", len(links))
 		_, _ = fmt.Fprintf(note, "  New policy mode: %s\n\n", policyModeBadge(mode))
+	}
+
+	if done, err := dryrun.Preview(cmd,
+		map[string]any{
+			"workspace":     workspaceID,
+			"mode":          string(policy.Mode),
+			"allow_devices": nonNil(policy.AllowDevices),
+			"deny_devices":  nonNil(policy.DenyDevices),
+		},
+		dryrun.Effect("update", "policy:"+workspaceID, true, "set mode "+string(policy.Mode)),
+	); done {
+		return err
 	}
 
 	if err := multidevice.SavePolicy(workspaceID, policy); err != nil {

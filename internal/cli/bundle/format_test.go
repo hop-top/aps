@@ -31,6 +31,7 @@ func runBundle(t *testing.T, format string, args ...string) (string, string, err
 	t.Helper()
 	root := &cobra.Command{Use: "aps", SilenceUsage: true, SilenceErrors: true}
 	root.PersistentFlags().String("format", "", "output format")
+	root.PersistentFlags().Bool("dry-run", false, "preview side effects")
 	root.AddCommand(NewBundleCmd())
 	var out, errb bytes.Buffer
 	root.SetOut(&out)

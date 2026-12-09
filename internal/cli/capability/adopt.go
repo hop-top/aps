@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"hop.top/aps/internal/cli/clinote"
+	"hop.top/aps/internal/cli/dryrun"
 	"hop.top/aps/internal/core/capability"
 
 	"github.com/spf13/cobra"
@@ -27,12 +28,24 @@ into other profiles or hosts.
 Mints a new local record. Not idempotent — re-running with the same
 path after adoption either fails or shadows the prior record. Pair
 with aps capability link to add more symlinks elsewhere, or aps
-capability delete to undo. --dry-run is opted out because the
-destination path is a pure function of --name.`,
+capability delete to undo. --dry-run prints the plan (the move, the
+symlink back and the new record) and touches nothing.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if name == "" {
 				return fmt.Errorf("--name is required")
+			}
+			absTarget, dest, err := capability.PlanAdopt(args[0], name)
+			if err != nil {
+				return err
+			}
+			if done, err := dryrun.Preview(cmd,
+				map[string]any{"path": args[0], "name": name},
+				dryrun.Effect("move", absTarget, true, "into "+dest),
+				dryrun.Effect("create", absTarget, true, "symlink back to the moved path"),
+				dryrun.Effect("create", "capability:"+name, true, "undo with: aps capability delete "+name+" --force"),
+			); done {
+				return err
 			}
 			if err := capability.Adopt(args[0], name); err != nil {
 				return err
@@ -55,11 +68,5 @@ destination path is a pure function of --name.`,
 
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectWriteLocal)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyNo)
-	// T-0656 — adopt copies the source bundle into the user capability
-	// dir; the destination path is a pure function of the --name flag.
-	kitcli.OptOutDryRun(cmd)
-	if err := kitcli.SetDryRunRationale(cmd, "adopt copies the source bundle into the user capability directory under a path derived from --name; previewing would only restate that path."); err != nil {
-		panic(err)
-	}
 	return cmd
 }

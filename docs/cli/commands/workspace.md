@@ -466,7 +466,10 @@ Create a collaboration workspace
 Create a new multi-agent collaboration workspace.
 
 A workspace provides a shared context where agents coordinate,
-exchange tasks, and resolve conflicts.
+exchange tasks, and resolve conflicts. --dry-run validates the input,
+prints the plan and creates nothing.
+
+Dry-run support: this command honors --dry-run.
 
 ```
 aps workspace create <name> [flags]
