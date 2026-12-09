@@ -3,6 +3,7 @@ package core
 import (
 	"embed"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 )
@@ -12,6 +13,15 @@ var docsFS embed.FS
 
 // GenerateDocs extracts embedded documentation to the destination directory
 func GenerateDocs(dest string) error {
+	return GenerateDocsTo(dest, os.Stdout)
+}
+
+// GenerateDocsTo is GenerateDocs with the "Generated <file>" progress
+// lines written to log; a nil log discards them.
+func GenerateDocsTo(dest string, log io.Writer) error {
+	if log == nil {
+		log = io.Discard
+	}
 	if err := os.MkdirAll(dest, 0755); err != nil {
 		return fmt.Errorf("failed to create docs directory: %w", err)
 	}
@@ -36,7 +46,7 @@ func GenerateDocs(dest string) error {
 		if err := os.WriteFile(destPath, data, 0644); err != nil {
 			return fmt.Errorf("failed to write doc file %s: %w", destPath, err)
 		}
-		fmt.Printf("Generated %s\n", destPath)
+		fmt.Fprintf(log, "Generated %s\n", destPath)
 	}
 
 	return nil

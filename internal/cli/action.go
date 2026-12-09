@@ -99,6 +99,9 @@ profile: id, title, inferred runtime type, on-disk path, and whether
 the action declares stdin input. Useful before invoking aps action
 run to confirm what will execute.
 
+Output respects the global --format flag: json and yaml emit one
+document (id, title, type, path, accepts_stdin).
+
 Read-only: loads the action record from the profile's actions/
 directory and prints it. Idempotent.`,
 	Args: cobra.ExactArgs(2),
@@ -111,12 +114,13 @@ directory and prints it. Idempotent.`,
 			return fmt.Errorf("getting action: %w", err)
 		}
 
-		fmt.Printf("ID: %s\n", action.ID)
-		fmt.Printf("Title: %s\n", action.Title)
-		fmt.Printf("Type: %s\n", action.Type)
-		fmt.Printf("Path: %s\n", action.Path)
-		fmt.Printf("Accepts Stdin: %v\n", action.AcceptsStdin)
-		return nil
+		return writeActionShow(cmd.OutOrStdout(), miscDocFormat(cmd), &actionDoc{
+			ID:           action.ID,
+			Title:        action.Title,
+			Type:         action.Type,
+			Path:         action.Path,
+			AcceptsStdin: action.AcceptsStdin,
+		})
 	},
 }
 
@@ -132,7 +136,10 @@ Payload sources are mutually exclusive: --payload-file reads the
 named file into the action's stdin; --payload-stdin streams the
 current process stdin through. Without either flag aps inherits
 stdin directly. The inherited --dry-run global previews the
-resolved action path without executing.
+resolved action path without executing; with --format json or yaml
+the preview is one document (profile, action, path, dry_run). A real
+run streams the script's own stdout and stderr and prints no
+document.
 
 Mutating: invokes an opaque user-supplied script whose side effects
 aps cannot enumerate. Idempotency is conditional on the action.`,
@@ -152,9 +159,7 @@ aps cannot enumerate. Idempotency is conditional on the action.`,
 		}
 
 		if dryRun {
-			fmt.Printf("Would run action '%s' from profile '%s'\n", actionID, profileID)
-			fmt.Printf("Path: %s\n", action.Path)
-			return nil
+			return writeActionPreview(cmd.OutOrStdout(), miscDocFormat(cmd), profileID, actionID, action.Path)
 		}
 
 		var payload []byte

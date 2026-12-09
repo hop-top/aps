@@ -2,6 +2,7 @@ package migrate
 
 import (
 	"bytes"
+	"io"
 	"strings"
 	"testing"
 
@@ -23,7 +24,7 @@ func TestExecuteMigration_EmitsPerItemProgress(t *testing.T) {
 		{Name: "beta", Type: "messenger", Scope: "global"},
 	}
 
-	if err := executeMigration(ctx, messengers); err != nil {
+	if err := executeMigration(ctx, io.Discard, "", messengers); err != nil {
 		t.Fatalf("executeMigration: %v", err)
 	}
 
