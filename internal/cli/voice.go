@@ -38,8 +38,7 @@ voice service status to inspect.`,
 		if err := mgr.Start(nil); err != nil {
 			return fmt.Errorf("starting voice backend: %w", err)
 		}
-		fmt.Println("Voice backend started.")
-		return nil
+		return writeVoiceService(cmd.OutOrStdout(), miscDocFormat(cmd), true, "Voice backend started.")
 	},
 }
 
@@ -59,8 +58,7 @@ OS signal path that defines the operation.`,
 		if err := mgr.Stop(); err != nil {
 			return fmt.Errorf("stopping voice backend: %w", err)
 		}
-		fmt.Println("Voice backend stopped.")
-		return nil
+		return writeVoiceService(cmd.OutOrStdout(), miscDocFormat(cmd), false, "Voice backend stopped.")
 	},
 }
 
@@ -68,17 +66,19 @@ var voiceServiceStatusCmd = &cobra.Command{
 	Use:   statusCmdName,
 	Short: "Show voice backend service status",
 	Long: `Print the voice backend daemon's running state: "running"
-if the manager reports the process is up, "stopped" otherwise.
-Used as a quick liveness probe before invoking aps voice start.
+if the manager reports the process is up, "stopped" otherwise;
+with --format json or yaml, one document (state, running). Used as
+a quick liveness probe before invoking aps voice start.
 
 Read-only: no daemon state mutation. Idempotent.`,
-	Run: func(cmd *cobra.Command, args []string) {
+	RunE: func(cmd *cobra.Command, args []string) error {
 		mgr := voice.NewBackendManager(voice.GlobalBackendConfig{})
-		if mgr.IsRunning() {
-			fmt.Println("running")
-		} else {
-			fmt.Println("stopped")
+		running := mgr.IsRunning()
+		human := "stopped"
+		if running {
+			human = "running"
 		}
+		return writeVoiceService(cmd.OutOrStdout(), miscDocFormat(cmd), running, human)
 	},
 }
 

@@ -3,6 +3,7 @@ package migrate
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -82,7 +83,7 @@ after a successful migration is a no-op when no legacy entries remain.`,
 			// inherited flag set instead of redeclaring locally
 			// (signature validator local-globals check, T-0648).
 			dryRun, _ := cmd.Flags().GetBool("dry-run")
-			return runMessengersMigrate(cmd.Context(), dryRun, backup, only)
+			return runMessengersMigrate(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), docFormat(cmd), dryRun, backup, only)
 		},
 	}
 
@@ -94,7 +95,7 @@ after a successful migration is a no-op when no legacy entries remain.`,
 	return cmd
 }
 
-func runMessengersMigrate(ctx context.Context, dryRun, backup bool, only string) error {
+func runMessengersMigrate(ctx context.Context, w, errW io.Writer, format string, dryRun, backup bool, only string) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
@@ -102,10 +103,13 @@ func runMessengersMigrate(ctx context.Context, dryRun, backup bool, only string)
 
 	messengersDir := filepath.Join(home, ".aps", "messengers")
 	if _, err := os.Stat(messengersDir); os.IsNotExist(err) {
-		fmt.Println(dimStyle.Render("No messengers directory found"))
-		fmt.Println()
-		fmt.Println("  Create an adapter instead:")
-		fmt.Println("    aps adapter create my-telegram --type=messenger")
+		if format != "" {
+			return renderDoc(w, format, []messengerReport{})
+		}
+		fmt.Fprintln(w, dimStyle.Render("No messengers directory found"))
+		fmt.Fprintln(w)
+		fmt.Fprintln(w, "  Create an adapter instead:")
+		fmt.Fprintln(w, "    aps adapter create my-telegram --type=messenger")
 		return nil
 	}
 
@@ -115,7 +119,10 @@ func runMessengersMigrate(ctx context.Context, dryRun, backup bool, only string)
 	}
 
 	if len(messengers) == 0 {
-		fmt.Println(dimStyle.Render("No messengers found to migrate"))
+		if format != "" {
+			return renderDoc(w, format, []messengerReport{})
+		}
+		fmt.Fprintln(w, dimStyle.Render("No messengers found to migrate"))
 		return nil
 	}
 
@@ -124,7 +131,7 @@ func runMessengersMigrate(ctx context.Context, dryRun, backup bool, only string)
 	}
 
 	if dryRun {
-		return renderDryRun(messengers)
+		return renderDryRun(w, format, messengers)
 	}
 
 	if backup {
@@ -139,12 +146,18 @@ func runMessengersMigrate(ctx context.Context, dryRun, backup bool, only string)
 		if err := createBackup(messengersDir, backupDir); err != nil {
 			return fmt.Errorf("backup failed: %w", err)
 		}
-		fmt.Printf("Backing up %s -> %s\n\n",
+		// Notes go to stderr under a structured format so stdout holds
+		// only the document.
+		note := w
+		if format != "" {
+			note = errW
+		}
+		fmt.Fprintf(note, "Backing up %s -> %s\n\n",
 			dimStyle.Render(messengersDir),
 			dimStyle.Render(backupDir))
 	}
 
-	return executeMigration(ctx, messengers)
+	return executeMigration(ctx, w, format, messengers)
 }
 
 func discoverMessengers(dir string) ([]messengerMigrate, error) {
@@ -212,9 +225,16 @@ func splitList(s string) []string {
 	return result
 }
 
-func renderDryRun(messengers []messengerMigrate) error {
-	fmt.Println(headerStyle.Render("Migration Preview: messengers -> adapters"))
-	fmt.Println()
+func renderDryRun(w io.Writer, format string, messengers []messengerMigrate) error {
+	if format != "" {
+		reports := make([]messengerReport, 0, len(messengers))
+		for _, m := range messengers {
+			reports = append(reports, newMessengerReport(m, m.Status, ""))
+		}
+		return renderDoc(w, format, reports)
+	}
+	fmt.Fprintln(w, headerStyle.Render("Migration Preview: messengers -> adapters"))
+	fmt.Fprintln(w)
 
 	rows := make([]migrateDryRunRow, 0, len(messengers))
 	for _, m := range messengers {
@@ -229,21 +249,21 @@ func renderDryRun(messengers []messengerMigrate) error {
 			Action:    m.Status,
 		})
 	}
-	if err := listing.RenderList(os.Stdout, output.Table, rows); err != nil {
+	if err := listing.RenderList(w, output.Table, rows); err != nil {
 		return err
 	}
 
 	home, _ := os.UserHomeDir()
-	fmt.Println()
-	fmt.Println(dimStyle.Render("  Summary:"))
-	fmt.Printf("    %d messengers will be migrated\n", len(messengers))
-	fmt.Printf("    Paths: %s -> %s\n",
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, dimStyle.Render("  Summary:"))
+	fmt.Fprintf(w, "    %d messengers will be migrated\n", len(messengers))
+	fmt.Fprintf(w, "    Paths: %s -> %s\n",
 		dimStyle.Render(filepath.Join(home, ".aps", "messengers")),
 		dimStyle.Render(filepath.Join(home, ".aps", "adapters")))
-	fmt.Println("    Symlinks: created for backward compat")
-	fmt.Println("    Aliases: 'aps messengers' will still work")
-	fmt.Println()
-	fmt.Println(dimStyle.Render("  No changes made. Remove --dry-run to migrate."))
+	fmt.Fprintln(w, "    Symlinks: created for backward compat")
+	fmt.Fprintln(w, "    Aliases: 'aps messengers' will still work")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, dimStyle.Render("  No changes made. Remove --dry-run to migrate."))
 
 	return nil
 }
@@ -274,17 +294,23 @@ func createBackup(source, target string) error {
 	})
 }
 
-func executeMigration(ctx context.Context, messengers []messengerMigrate) error {
-	fmt.Println("Migrating messengers to adapters...")
+func executeMigration(ctx context.Context, w io.Writer, format string, messengers []messengerMigrate) error {
+	structured := format != ""
+	if !structured {
+		fmt.Fprintln(w, "Migrating messengers to adapters...")
+	}
 
 	r := progress.FromContext(ctx)
 	total := int64(len(messengers))
 
 	success := 0
 	failed := 0
+	reports := make([]messengerReport, 0, len(messengers))
 
 	for i, m := range messengers {
-		fmt.Printf("  [%d/%d] %-16s ", i+1, len(messengers), m.Name)
+		if !structured {
+			fmt.Fprintf(w, "  [%d/%d] %-16s ", i+1, len(messengers), m.Name)
+		}
 
 		r.Emit(ctx, progress.Event{Phase: "migrate", Item: m.Name, Bytes: int64(i), Total: total})
 
@@ -292,28 +318,44 @@ func executeMigration(ctx context.Context, messengers []messengerMigrate) error 
 		if err != nil {
 			okFalse := false
 			r.Emit(ctx, progress.Event{Phase: "migrate", Item: m.Name, OK: &okFalse})
-			fmt.Printf("%s: %s\n", errorStyle.Render("failed"), dimStyle.Render(err.Error()))
+			if !structured {
+				fmt.Fprintf(w, "%s: %s\n", errorStyle.Render("failed"), dimStyle.Render(err.Error()))
+			}
+			reports = append(reports, newMessengerReport(m, "failed", err.Error()))
 			failed++
 			continue
 		}
 
 		okTrue := true
 		r.Emit(ctx, progress.Event{Phase: "migrate", Item: m.Name, OK: &okTrue})
-		fmt.Println(successStyle.Render("migrated"))
+		if !structured {
+			fmt.Fprintln(w, successStyle.Render("migrated"))
+		}
+		reports = append(reports, newMessengerReport(m, "migrated", ""))
 		success++
 	}
 
-	fmt.Println()
+	if structured {
+		if err := renderDoc(w, format, reports); err != nil {
+			return err
+		}
+		if failed > 0 {
+			return fmt.Errorf("%d migrations failed", failed)
+		}
+		return nil
+	}
+
+	fmt.Fprintln(w)
 	if failed > 0 {
-		fmt.Printf("Migration partially complete (%d of %d).\n", success, len(messengers))
-		fmt.Println()
-		fmt.Println("  Rollback: aps migrate messengers --rollback")
+		fmt.Fprintf(w, "Migration partially complete (%d of %d).\n", success, len(messengers))
+		fmt.Fprintln(w)
+		fmt.Fprintln(w, "  Rollback: aps migrate messengers --rollback")
 		return fmt.Errorf("%d migrations failed", failed)
 	}
 
-	fmt.Println(headerStyle.Render("Migration complete."))
-	fmt.Printf("  %d messengers migrated to adapters\n", success)
-	fmt.Printf("  Verify: aps adapter list --type=messenger\n")
+	fmt.Fprintln(w, headerStyle.Render("Migration complete."))
+	fmt.Fprintf(w, "  %d messengers migrated to adapters\n", success)
+	fmt.Fprintf(w, "  Verify: aps adapter list --type=messenger\n")
 
 	return nil
 }

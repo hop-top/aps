@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"io"
 	"path/filepath"
 
 	"hop.top/aps/internal/core"
@@ -26,6 +27,9 @@ reference), so rerunning overwrites existing files with identical
 content for the same binary. --dry-run is opted out because the
 preview would have to list the same files the command writes.
 
+With --format json or yaml, prints one document (path) instead of
+the confirmation line.
+
 Idempotent overwrite: safe to rerun. No network calls.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		agentsDir, err := core.GetAgentsDir()
@@ -34,12 +38,18 @@ Idempotent overwrite: safe to rerun. No network calls.`,
 		}
 
 		docsDest := filepath.Join(agentsDir, "docs")
-		if err := core.GenerateDocs(docsDest); err != nil {
+		// Under a structured format stdout holds only the document; the
+		// per-file progress lines go to stderr.
+		format := miscDocFormat(cmd)
+		var progress io.Writer = cmd.OutOrStdout()
+		if format != "" {
+			progress = cmd.ErrOrStderr()
+		}
+		if err := core.GenerateDocsTo(docsDest, progress); err != nil {
 			return fmt.Errorf("generating docs: %w", err)
 		}
 
-		fmt.Printf("Documentation generated at: %s\n", docsDest)
-		return nil
+		return writeDocsResult(cmd.OutOrStdout(), format, docsDest)
 	},
 }
 
