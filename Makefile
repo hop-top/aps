@@ -76,22 +76,31 @@ test-scripts: ## Test script logic (link-check retry, site checks, messenger set
 # Generated doc regions (cog markers). Marker files are discovered
 # dynamically, so both targets are a green no-op until the first
 # marked file lands. --untracked lets authors iterate before `git add`.
+# The per-command-group reference pages (docs/cli/commands/*.md) each run
+# climd once: the targets build it once and hand the binary to cog blocks
+# via CLIMD_BIN instead of paying one `go run` link per page. The file
+# list is resolved inside the recipe so stubs created by --init-files
+# are picked up in the same run.
 COG := uvx --from cogapp==3.6.0 cog
-COG_FILES := $(shell git grep -lF --untracked '[[[cog' -- '*.md' 2>/dev/null)
+COG_LIST := git grep -lF --untracked '[[[cog' -- '*.md' 2>/dev/null
+CLIMD_SRC := ./internal/tools/climd
+CLIMD_FILES_DIR := docs/cli/commands
 
-docs-gen: ## Regenerate generated doc regions (cog markers)
-	@if [ -n "$(strip $(COG_FILES))" ]; then \
-		$(COG) -r $(COG_FILES); \
-	else \
-		echo "No cog-marked markdown files; nothing to regenerate."; \
-	fi
+docs-gen: ## Regenerate generated doc regions (cog markers); creates missing command-group stubs
+	@tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
+	go build -o "$$tmp/climd" $(CLIMD_SRC) && \
+	"$$tmp/climd" --init-files $(CLIMD_FILES_DIR) && \
+	files=$$($(COG_LIST)) && \
+	if [ -n "$$files" ]; then CLIMD_BIN="$$tmp/climd" $(COG) -r $$files; \
+	else echo "No cog-marked markdown files; nothing to regenerate."; fi
 
-docs-check: ## Fail when generated doc regions are stale
-	@if [ -n "$(strip $(COG_FILES))" ]; then \
-		$(COG) --check $(COG_FILES); \
-	else \
-		echo "No cog-marked markdown files; nothing to check."; \
-	fi
+docs-check: ## Fail when generated doc regions are stale or a command group has no page
+	@tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
+	go build -o "$$tmp/climd" $(CLIMD_SRC) && \
+	"$$tmp/climd" --check-files $(CLIMD_FILES_DIR) && \
+	files=$$($(COG_LIST)) && \
+	if [ -n "$$files" ]; then CLIMD_BIN="$$tmp/climd" $(COG) --check $$files; \
+	else echo "No cog-marked markdown files; nothing to check."; fi
 
 run: ## Run the CLI locally
 	@go run ./cmd/aps $(ARGS)

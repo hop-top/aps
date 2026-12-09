@@ -1,12 +1,23 @@
 // Command climd renders the full aps command reference — every
 // available command, its synopsis, flags, and intra-page links — from
 // the live cobra command tree exposed by internal/cli. Invoked by the
-// cog marker embedded in docs/cli/commands.md (see `make docs-gen`);
-// never run in production paths.
+// cog markers embedded in docs/cli/commands.md and
+// docs/cli/commands/<group>.md (see `make docs-gen`); never run in
+// production paths.
 //
 // Modes:
 //
-//	climd                 full reference (docs/cli/commands.md)
+//	climd                 full single-page reference (all commands)
+//	climd --index         docs/cli/commands.md body: table of command
+//	                      groups plus the root command section
+//	climd --group NAME    docs/cli/commands/NAME.md body: the top-level
+//	                      command NAME and all its subcommands
+//	climd --check-files [DIR]
+//	                      fail unless DIR (default docs/cli/commands)
+//	                      holds exactly one NAME.md per top-level command
+//	climd --init-files [DIR]
+//	                      write the missing NAME.md stubs (cog block
+//	                      only); never overwrites an existing file
 //	climd --top           global flags + top-level command table for the
 //	                      site reference page
 //	climd --paths         one line per valid command path:
@@ -27,6 +38,11 @@ import (
 	"hop.top/aps/internal/cli"
 )
 
+const (
+	defaultFilesDir = "docs/cli/commands"
+	usage           = "usage: climd [--top | --paths | --index | --group NAME | --check-files [DIR] | --init-files [DIR]]"
+)
+
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
@@ -36,13 +52,21 @@ func run(args []string, stdout, stderr io.Writer) int {
 		out string
 		err error
 	)
-	mode := ""
+	mode, arg := "", ""
 	switch {
 	case len(args) == 0:
-	case len(args) == 1 && (args[0] == "--top" || args[0] == "--paths"):
+	case len(args) == 1 && (args[0] == "--top" || args[0] == "--paths" || args[0] == "--index"):
 		mode = args[0]
+	case len(args) == 2 && args[0] == "--group":
+		mode, arg = args[0], args[1]
+	case (len(args) == 1 || len(args) == 2) &&
+		(args[0] == "--check-files" || args[0] == "--init-files"):
+		mode, arg = args[0], defaultFilesDir
+		if len(args) == 2 {
+			arg = args[1]
+		}
 	default:
-		_, _ = fmt.Fprintln(stderr, "usage: climd [--top | --paths]")
+		_, _ = fmt.Fprintln(stderr, usage)
 		return 2
 	}
 	root, err := cli.RootCommand()
@@ -51,6 +75,27 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	switch mode {
+	case "--index":
+		out, err = renderIndex(root)
+	case "--group":
+		out, err = renderGroup(root, arg)
+	case "--check-files":
+		probs := checkFiles(root, arg)
+		if len(probs) > 0 {
+			_, _ = fmt.Fprintln(stderr, strings.Join(probs, "\n"))
+			return 1
+		}
+		return 0
+	case "--init-files":
+		created, ierr := initFiles(root, arg)
+		for _, f := range created {
+			_, _ = fmt.Fprintln(stdout, "created "+f)
+		}
+		if ierr != nil {
+			_, _ = fmt.Fprintf(stderr, "creating stubs: %v\n", ierr)
+			return 1
+		}
+		return 0
 	case "--top":
 		out = renderTop(root)
 	case "--paths":

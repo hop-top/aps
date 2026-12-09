@@ -1,0 +1,255 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/cobra/doc"
+)
+
+// The reference is split by top-level command: docs/cli/commands.md is
+// the index (command-group table + root command section) and
+// docs/cli/commands/<group>.md holds one top-level command with all its
+// descendants. Hidden and deprecated commands are not listed anywhere,
+// same as the single-page reference (see available).
+
+// pageFile is the file name cobra uses for cmd's page; it is also the
+// link target cobra writes in SEE ALSO lists.
+func pageFile(cmd *cobra.Command) string {
+	return strings.ReplaceAll(cmd.CommandPath(), " ", "_") + ".md"
+}
+
+// groupIndex maps every listed command page file to the group that owns
+// it ("" for the root command, which lives in the index).
+func groupIndex(root *cobra.Command) map[string]string {
+	owner := map[string]string{pageFile(root): ""}
+	for _, g := range sortedChildren(root) {
+		var walk func(c *cobra.Command)
+		walk = func(c *cobra.Command) {
+			owner[pageFile(c)] = g.Name()
+			for _, ch := range sortedChildren(c) {
+				walk(ch)
+			}
+		}
+		walk(g)
+	}
+	return owner
+}
+
+// linkerFor returns a cobra link handler that resolves each SEE ALSO
+// target relative to the file that holds `from` ("" = the index).
+func linkerFor(owner map[string]string, from string) func(string) string {
+	return func(link string) string {
+		anchor := anchorLink(link)
+		to, ok := owner[link]
+		switch {
+		case !ok, to == from:
+			return anchor
+		case from == "":
+			return "commands/" + to + ".md" + anchor
+		case to == "":
+			return "../commands.md" + anchor
+		default:
+			return to + ".md" + anchor
+		}
+	}
+}
+
+// shiftHeadings moves every Markdown heading outside code fences by
+// delta levels (clamped to 1..6).
+func shiftHeadings(page string, delta int) string {
+	if delta == 0 {
+		return page
+	}
+	lines := strings.Split(page, "\n")
+	inFence := false
+	for i, line := range lines {
+		if strings.HasPrefix(line, "```") {
+			inFence = !inFence
+			continue
+		}
+		if inFence || !strings.HasPrefix(line, "#") {
+			continue
+		}
+		n := len(line) - len(strings.TrimLeft(line, "#"))
+		if n > 6 || !strings.HasPrefix(line[n:], " ") {
+			continue
+		}
+		lvl := n + delta
+		if lvl < 1 {
+			lvl = 1
+		}
+		if lvl > 6 {
+			lvl = 6
+		}
+		lines[i] = strings.Repeat("#", lvl) + line[n:]
+	}
+	return strings.Join(lines, "\n")
+}
+
+// pageOf renders cmd's cobra page with links resolved for file `from`.
+func pageOf(cmd *cobra.Command, link func(string) string) (string, error) {
+	var b strings.Builder
+	cmd.DisableAutoGenTag = true
+	if err := doc.GenMarkdownCustom(cmd, &b, link); err != nil {
+		return "", fmt.Errorf("rendering %q: %w", cmd.CommandPath(), err)
+	}
+	return b.String(), nil
+}
+
+// renderGroup renders the top-level command `name` and its listed
+// descendants. The group heading is level 1, its subcommands level 2,
+// deeper commands one level further each; a command's own sections
+// (Synopsis, Options, ...) sit one level under its heading.
+func renderGroup(root *cobra.Command, name string) (string, error) {
+	var group *cobra.Command
+	var names []string
+	for _, c := range sortedChildren(root) {
+		names = append(names, c.Name())
+		if c.Name() == name {
+			group = c
+		}
+	}
+	if group == nil {
+		return "", fmt.Errorf("no top-level command %q (have: %s)", name, strings.Join(names, ", "))
+	}
+	link := linkerFor(groupIndex(root), name)
+	var b strings.Builder
+	var walk func(cmd *cobra.Command, depth int) error
+	walk = func(cmd *cobra.Command, depth int) error {
+		page, err := pageOf(cmd, link)
+		if err != nil {
+			return err
+		}
+		b.WriteString(shiftHeadings(page, depth-2))
+		for _, ch := range sortedChildren(cmd) {
+			if err := walk(ch, depth+1); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := walk(group, 1); err != nil {
+		return "", err
+	}
+	return b.String(), nil
+}
+
+// countCommands counts cmd and its listed descendants.
+func countCommands(cmd *cobra.Command) int {
+	n := 1
+	for _, c := range sortedChildren(cmd) {
+		n += countCommands(c)
+	}
+	return n
+}
+
+// renderIndex renders the body of docs/cli/commands.md: a table of the
+// command groups followed by the root command section.
+func renderIndex(root *cobra.Command) (string, error) {
+	var b strings.Builder
+	b.WriteString("## Command groups\n\n")
+	b.WriteString("| Group | Description | Commands |\n")
+	b.WriteString("| --- | --- | --- |\n")
+	for _, c := range sortedChildren(root) {
+		fmt.Fprintf(&b, "| [`%s`](commands/%s.md) | %s | %d |\n",
+			c.CommandPath(), c.Name(), mdText(c.Short), countCommands(c))
+	}
+	b.WriteString("\n")
+	page, err := pageOf(root, linkerFor(groupIndex(root), ""))
+	if err != nil {
+		return "", err
+	}
+	b.WriteString(page)
+	return b.String(), nil
+}
+
+// stubFor is the minimal file that makes cog generate group `name`.
+func stubFor(name string) string {
+	return fmt.Sprintf(`<!-- Generated by `+"`make docs-gen`"+` from the command tree; do not edit by hand. -->
+
+<!-- [[[cog
+import os, subprocess
+climd = [os.environ["CLIMD_BIN"]] if os.environ.get("CLIMD_BIN") else ["go", "run", "./internal/tools/climd"]
+cog.out(subprocess.check_output(climd + ["--group", "%s"], text=True))
+]]] -->
+<!-- [[[end]]] -->
+`, name)
+}
+
+// checkFiles compares dir with the top-level commands and returns one
+// message per missing file (with the exact stub to create) and per
+// orphan file.
+func checkFiles(root *cobra.Command, dir string) []string {
+	want := map[string]bool{}
+	for _, c := range sortedChildren(root) {
+		want[c.Name()+".md"] = true
+	}
+	have := map[string]bool{}
+	entries, err := os.ReadDir(dir)
+	if err != nil && !os.IsNotExist(err) {
+		return []string{fmt.Sprintf("reading %s: %v", dir, err)}
+	}
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".md") {
+			have[e.Name()] = true
+		}
+	}
+	var probs []string
+	for _, n := range sortedKeys(want) {
+		if !have[n] {
+			probs = append(probs, fmt.Sprintf(
+				"missing %s for top-level command %q: run `make docs-gen` (or `go run ./internal/tools/climd --init-files`) to create the stub, or create it by hand:\n%s",
+				filepath.Join(dir, n), strings.TrimSuffix(n, ".md"), stubFor(strings.TrimSuffix(n, ".md"))))
+		}
+	}
+	for _, n := range sortedKeys(have) {
+		if !want[n] {
+			probs = append(probs, fmt.Sprintf(
+				"orphan %s: no top-level command %q; delete the file",
+				filepath.Join(dir, n), strings.TrimSuffix(n, ".md")))
+		}
+	}
+	return probs
+}
+
+// initFiles writes the stub for every top-level command that has no
+// file yet; existing files are never touched.
+func initFiles(root *cobra.Command, dir string) ([]string, error) {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	var created []string
+	for _, c := range sortedChildren(root) {
+		path := filepath.Join(dir, c.Name()+".md")
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if os.IsExist(err) {
+			continue
+		}
+		if err != nil {
+			return created, err
+		}
+		_, werr := f.WriteString(stubFor(c.Name()))
+		if cerr := f.Close(); werr == nil {
+			werr = cerr
+		}
+		if werr != nil {
+			return created, werr
+		}
+		created = append(created, path)
+	}
+	return created, nil
+}
+
+func sortedKeys(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
