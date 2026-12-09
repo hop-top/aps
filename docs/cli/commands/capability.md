@@ -104,8 +104,9 @@ Remove the on-disk capability directory at
 $APS_DATA_PATH/capabilities/<name>/ along with any symlinks it
 holds. Builtins cannot be deleted — use aps capability disable on a
 profile to drop the linkage. If the capability has active links to
-external targets the command refuses unless --force is passed, since
-deleting an active source leaves dangling symlinks at the targets.
+external targets the command fails with a conflict error (exit 4)
+and removes nothing unless --force is passed, since deleting an
+active source leaves dangling symlinks at the targets.
 
 Destructive: the on-disk directory and its symlinks are removed
 irreversibly. The destructive-token confirmation flow gates the

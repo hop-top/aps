@@ -3,7 +3,6 @@ package capability
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -129,17 +128,9 @@ func TestCapabilityVerbsRenderStructured(t *testing.T) {
 				t.Errorf("link doc = %v", m)
 			}
 
-			// delete: held back by the link, then forced
-			out, errOut, err := runCap(t, format, "delete", "mytool")
-			if err != nil {
-				t.Fatalf("delete: %v", err)
-			}
-			m = decodeMap(t, format, out)
-			if m["name"] != "mytool" || m["deleted"] != false || fmt.Sprint(m["links"]) != "1" {
-				t.Errorf("held-back delete doc = %v", m)
-			}
-			if !strings.Contains(errOut, "active links") {
-				t.Errorf("warning must go to stderr, got %q", errOut)
+			// delete: refused by the link, then forced
+			if _, _, err := runCap(t, format, "delete", "mytool"); err == nil {
+				t.Fatal("delete with active links and no --force must fail")
 			}
 			out, _, err = runCap(t, format, "delete", "mytool", "--force")
 			if err != nil {

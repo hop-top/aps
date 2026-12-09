@@ -6,6 +6,7 @@ import (
 
 	"hop.top/aps/internal/cli/clinote"
 	"hop.top/aps/internal/core/capability"
+	"hop.top/kit/go/runtime/domain"
 
 	"github.com/spf13/cobra"
 	"hop.top/aps/internal/cli/confirmtoken"
@@ -22,8 +23,9 @@ func newDeleteCmd() *cobra.Command {
 $APS_DATA_PATH/capabilities/<name>/ along with any symlinks it
 holds. Builtins cannot be deleted — use aps capability disable on a
 profile to drop the linkage. If the capability has active links to
-external targets the command refuses unless --force is passed, since
-deleting an active source leaves dangling symlinks at the targets.
+external targets the command fails with a conflict error (exit 4)
+and removes nothing unless --force is passed, since deleting an
+active source leaves dangling symlinks at the targets.
 
 Destructive: the on-disk directory and its symlinks are removed
 irreversibly. The destructive-token confirmation flow gates the
@@ -38,21 +40,9 @@ restate the capability name. Idempotent on already-absent records.`,
 				return fmt.Errorf("capability '%s' not found", name)
 			}
 
-			if len(cap.Links) > 0 && !force {
-				nLinks := len(cap.Links)
-				return docOut(cmd,
-					func() (any, error) {
-						_, _ = fmt.Fprintln(cmd.ErrOrStderr(), warnStyle.Render(fmt.Sprintf(
-							"Warning: '%s' has %d active links that will break.",
-							name, nLinks)))
-						return deleteDoc{Name: name, Links: nLinks}, nil
-					},
-					func(w io.Writer) {
-						_, _ = fmt.Fprintln(w, warnStyle.Render(fmt.Sprintf(
-							"Warning: '%s' has %d active links that will break.",
-							name, nLinks)))
-						_, _ = fmt.Fprintln(w, dimStyle.Render("  Use --force to delete anyway."))
-					})
+			if n := len(cap.Links); n > 0 && !force {
+				return fmt.Errorf("%w: capability '%s' has %d active links that would break; use --force to delete anyway",
+					domain.ErrConflict, name, n)
 			}
 
 			if err := capability.Delete(name); err != nil {
