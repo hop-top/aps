@@ -152,7 +152,7 @@ func runPolicySet(
 		},
 		dryrun.Effect("update", "policy:"+workspaceID, true, "set mode "+string(policy.Mode)),
 	); done {
-		return err
+		return dryrun.Wrap(err)
 	}
 
 	if err := multidevice.SavePolicy(workspaceID, policy); err != nil {

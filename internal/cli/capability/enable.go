@@ -51,7 +51,7 @@ event bus alongside the mutation.`,
 					"add capability "+capName+"; undo with: aps capability disable "+profileID+" "+capName)}
 			}
 			if done, err := dryrun.PreviewWith(cmd, plan); done {
-				return err
+				return dryrun.Wrap(err)
 			}
 
 			if already {
@@ -121,7 +121,7 @@ event bus alongside the mutation.`,
 				plan.Warnings = []string{"'" + capName + "' not enabled on '" + profileID + "'; nothing to change"}
 			}
 			if done, err := dryrun.PreviewWith(cmd, plan); done {
-				return err
+				return dryrun.Wrap(err)
 			}
 
 			if !enabled {

@@ -78,7 +78,7 @@ Profile is supplied via the tool-level --profile global:
 				dryrun.Effect("update", "profile:"+profileID, true, "enable capability agntcy-trust"),
 				dryrun.Effect("update", "profile:"+profileID, true, "set trust policy"),
 			); done {
-				return err
+				return dryrun.Wrap(err)
 			}
 
 			// Add capability

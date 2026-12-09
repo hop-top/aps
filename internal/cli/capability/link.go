@@ -44,12 +44,12 @@ that flows to the event bus alongside the mutation.`,
 			}
 
 			if _, dest, err := capability.PlanLink(name, target); err != nil {
-				return err
+				return fmt.Errorf("link: %w", err)
 			} else if done, err := dryrun.Preview(cmd,
-				map[string]any{"name": name, "target": target},
+				map[string]any{argName: name, "target": target},
 				dryrun.Effect("create", dest, true, "symlink to capability "+name+"; undo by removing the link"),
 			); done {
-				return err
+				return dryrun.Wrap(err)
 			}
 
 			if err := capability.Link(name, target); err != nil {

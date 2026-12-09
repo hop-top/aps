@@ -59,15 +59,19 @@ func Confirm(title, bypass string) (bool, error) {
 	return confirmed, nil
 }
 
-// Select prompts the user to pick one of options. Without a terminal it returns the usage error from Require naming answer, the
-// flag or argument that supplies the choice.
+// Select prompts the user to pick one of options. Without a terminal it
+// returns the usage error from Require naming answer, the flag or
+// argument that supplies the choice.
 func Select(title, answer string, options []huh.Option[string], value *string) error {
 	if err := Require(answer); err != nil {
 		return err
 	}
-	return huh.NewSelect[string]().
+	if err := huh.NewSelect[string]().
 		Title(title).
 		Options(options...).
 		Value(value).
-		Run()
+		Run(); err != nil {
+		return fmt.Errorf("select %q: %w", title, err)
+	}
+	return nil
 }

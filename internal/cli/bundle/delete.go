@@ -70,7 +70,7 @@ func runDelete(cmd *cobra.Command, name string, force bool) error {
 		map[string]any{"name": name},
 		dryrun.Effect("delete", path, false, "removes the user bundle file"),
 	); done {
-		return err
+		return dryrun.Wrap(err)
 	}
 
 	if !force {
