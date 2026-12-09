@@ -183,7 +183,8 @@ Modules:
 `aps --help` groups commands by intent (interact, organize, pipelines, security, instance);
 `--help-all` adds the management group, and `-h` after any command prints its flags. The
 generated reference for every command and flag is
-[docs/cli/commands.md](docs/cli/commands.md).
+[docs/cli/commands.md](docs/cli/commands.md), an index linking one page per
+command group.
 
 | Command | Purpose |
 |---|---|
@@ -457,7 +458,7 @@ pages linked below.
 - Getting started: [install](docs/user/getting-started/install.md),
   [tutorial](docs/user/getting-started/tutorial.md), [glossary](docs/glossary.md).
 - CLI: [reference](docs/cli/reference.md) (global flags, exit codes, `--note` inventory,
-  export formats), [commands](docs/cli/commands.md) (generated),
+  export formats), [commands](docs/cli/commands.md) (generated, one page per command group),
   [human cheatsheet](docs/cheatsheet-human.md), [agent cheatsheet](docs/cheatsheet-agent.md),
   [redaction](docs/cli/redaction.md).
 - Isolation: [levels and status](docs/user/isolation.md). Adapter design notes for the
