@@ -41,7 +41,7 @@ can perform this action. Use --force to skip confirmation.`,
 					return err
 				}
 				if !confirmed {
-					fmt.Println("Cancelled.")
+					cancelled(cmd, "Cancelled.")
 					return nil
 				}
 			}
@@ -57,13 +57,13 @@ can perform this action. Use --force to skip confirmation.`,
 				return err
 			}
 
-			if isJSON(cmd) {
-				return outputJSON(map[string]string{
-					"workspace": wsID,
-					"agent":     targetAgent,
-					"actor":     actor,
-					"status":    "removed",
-				})
+			if done, err := emit(cmd, map[string]string{
+				"workspace": wsID,
+				"agent":     targetAgent,
+				"actor":     actor,
+				"status":    "removed",
+			}); done || err != nil {
+				return err
 			}
 
 			fmt.Printf("Removed '%s' from workspace '%s'\n", targetAgent, wsID)

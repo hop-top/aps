@@ -78,8 +78,8 @@ against a task description.`,
 				return err
 			}
 
-			if isJSON(cmd) {
-				return outputJSON(matches)
+			if done, err := emit(cmd, orEmpty(matches)); done || err != nil {
+				return err
 			}
 
 			if len(matches) == 0 {

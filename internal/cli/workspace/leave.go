@@ -38,7 +38,7 @@ If no workspace is specified, the active workspace is used.`,
 					return err
 				}
 				if !confirmed {
-					fmt.Println("Cancelled.")
+					cancelled(cmd, "Cancelled.")
 					return nil
 				}
 			}
@@ -53,12 +53,12 @@ If no workspace is specified, the active workspace is used.`,
 				return err
 			}
 
-			if isJSON(cmd) {
-				return outputJSON(map[string]string{
-					"workspace": wsID,
-					"profile":   profile,
-					"status":    "left",
-				})
+			if done, err := emit(cmd, map[string]string{
+				"workspace": wsID,
+				"profile":   profile,
+				"status":    "left",
+			}); done || err != nil {
+				return err
 			}
 
 			fmt.Printf("Left workspace '%s'\n", wsID)

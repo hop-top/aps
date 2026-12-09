@@ -135,8 +135,8 @@ invisible to other profiles' workspace ctx get/list.`,
 				return fmt.Errorf("saving context: %w", err)
 			}
 
-			if isJSON(cmd) {
-				return outputJSON(v)
+			if done, err := emit(cmd, v); done || err != nil {
+				return err
 			}
 
 			fmt.Printf("Set '%s' = '%s' (v%d)\n", key, value, v.Version)
@@ -214,8 +214,8 @@ Read-only; idempotent.`,
 				return fmt.Errorf("context variable %q not found", key)
 			}
 
-			if isJSON(cmd) {
-				return outputJSON(v)
+			if done, err := emit(cmd, v); done || err != nil {
+				return err
 			}
 
 			fmt.Println(v.Value)
@@ -453,11 +453,11 @@ returns a not-found error rather than silently succeeding.`,
 				return fmt.Errorf("saving context: %w", err)
 			}
 
-			if isJSON(cmd) {
-				return outputJSON(map[string]string{
-					"key":    key,
-					"status": "deleted",
-				})
+			if done, err := emit(cmd, map[string]string{
+				"key":    key,
+				"status": "deleted",
+			}); done || err != nil {
+				return err
 			}
 
 			fmt.Printf("Deleted '%s'\n", key)
@@ -532,8 +532,8 @@ Read-only; idempotent.`,
 				mutations = mutations[len(mutations)-limit:]
 			}
 
-			if isJSON(cmd) {
-				return outputJSON(mutations)
+			if done, err := emit(cmd, orEmpty(mutations)); done || err != nil {
+				return err
 			}
 
 			if len(mutations) == 0 {

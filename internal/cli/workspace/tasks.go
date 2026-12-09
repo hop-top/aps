@@ -67,8 +67,8 @@ func NewTasksCmd() *cobra.Command {
 				return err
 			}
 
-			if isJSON(cmd) {
-				return outputJSON(tasks)
+			if done, err := emit(cmd, orEmpty(tasks)); done || err != nil {
+				return err
 			}
 
 			if len(tasks) == 0 {

@@ -62,8 +62,8 @@ Filter with --since, --actor, --event, and --limit.`,
 				return err
 			}
 
-			if isJSON(cmd) {
-				return outputJSON(events)
+			if done, err := emit(cmd, orEmpty(events)); done || err != nil {
+				return err
 			}
 
 			if len(events) == 0 {

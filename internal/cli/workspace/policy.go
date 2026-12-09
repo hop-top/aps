@@ -11,6 +11,7 @@ import (
 	"hop.top/aps/internal/cli/listing"
 	collab "hop.top/aps/internal/core/collaboration"
 	kitcli "hop.top/kit/go/console/cli"
+	"hop.top/kit/go/console/output"
 )
 
 // policySummaryRow is the per-rule row rendered by
@@ -119,8 +120,8 @@ func setPolicyAction(
 		return fmt.Errorf("saving workspace: %w", err)
 	}
 
-	if isJSON(cmd) {
-		return outputJSON(ws.Policy)
+	if legacyJSON(cmd) {
+		return renderDoc(cmd.OutOrStdout(), output.JSON, ws.Policy)
 	}
 
 	if key != "" {
@@ -133,8 +134,8 @@ func setPolicyAction(
 }
 
 func showPolicy(cmd *cobra.Command, ws *collab.Workspace) error {
-	if isJSON(cmd) {
-		return outputJSON(ws.Policy)
+	if legacyJSON(cmd) {
+		return renderDoc(cmd.OutOrStdout(), output.JSON, ws.Policy)
 	}
 
 	rows := buildPolicyRows(ws)

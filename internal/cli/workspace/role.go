@@ -71,12 +71,12 @@ If role is not provided, an interactive selector is shown.`,
 				return err
 			}
 
-			if isJSON(cmd) {
-				return outputJSON(map[string]string{
-					"workspace": wsID,
-					"agent":     agent,
-					"role":      string(role),
-				})
+			if done, err := emit(cmd, map[string]string{
+				"workspace": wsID,
+				"agent":     agent,
+				"role":      string(role),
+			}); done || err != nil {
+				return err
 			}
 
 			fmt.Printf("Set role of '%s' to '%s' in workspace '%s'\n", agent, role, wsID)

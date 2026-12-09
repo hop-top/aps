@@ -32,7 +32,7 @@ and cannot accept new agents or tasks. Use --force to skip confirmation.`,
 					return err
 				}
 				if !confirmed {
-					fmt.Println("Cancelled.")
+					cancelled(cmd, "Cancelled.")
 					return nil
 				}
 			}
@@ -47,11 +47,11 @@ and cannot accept new agents or tasks. Use --force to skip confirmation.`,
 				return err
 			}
 
-			if isJSON(cmd) {
-				return outputJSON(map[string]string{
-					"workspace": wsID,
-					"status":    "archived",
-				})
+			if done, err := emit(cmd, map[string]string{
+				"workspace": wsID,
+				"status":    "archived",
+			}); done || err != nil {
+				return err
 			}
 
 			fmt.Printf("Archived workspace '%s'\n", wsID)

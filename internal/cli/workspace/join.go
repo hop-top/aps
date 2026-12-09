@@ -37,8 +37,8 @@ You must specify your profile to identify which agent is joining.`,
 				return err
 			}
 
-			if isJSON(cmd) {
-				return outputJSON(agent)
+			if done, err := emit(cmd, agent); done || err != nil {
+				return err
 			}
 
 			fmt.Printf("Joined '%s' as contributor\n", wsID)

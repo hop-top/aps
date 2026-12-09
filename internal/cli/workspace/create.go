@@ -80,8 +80,8 @@ exchange tasks, and resolve conflicts.`,
 				return err
 			}
 
-			if isJSON(cmd) {
-				return outputJSON(ws)
+			if done, err := emit(cmd, ws); done || err != nil {
+				return err
 			}
 
 			fmt.Printf("Created workspace '%s'\n", name)
