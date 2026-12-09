@@ -42,7 +42,9 @@ configuration validation issues.
 
 The --base-url flag overrides the default http://127.0.0.1:8080
 public base used to render reachable URLs. Read-only: no service
-or upstream state is touched. Idempotent.`,
+or upstream state is touched. Idempotent.
+
+--format json or --format yaml prints one document instead of the key: value lines.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			service, err := core.LoadService(args[0])
@@ -50,6 +52,9 @@ or upstream state is touched. Idempotent.`,
 				return err
 			}
 			noteNativeTransport(service)
+			if format := structuredFormat(); format != "" {
+				return emitDoc(cmd, format, newStatusDoc(service, opts.baseURL))
+			}
 			renderStatus(cmd, service, opts.baseURL)
 			return nil
 		},
@@ -87,7 +92,9 @@ that the endpoint is down. --timeout bounds the probe round-trip;
 the default is 5s.
 
 Read-only on aps state; --probe makes a live outbound HTTP call
-each invocation so the kit-level idempotency tag is Conditional.`,
+each invocation so the kit-level idempotency tag is Conditional.
+
+--format json or --format yaml prints one document instead of the key: value lines.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			service, err := core.LoadService(args[0])
@@ -95,6 +102,9 @@ each invocation so the kit-level idempotency tag is Conditional.`,
 				return err
 			}
 			validation := core.ValidateServiceConfig(service)
+			if format := structuredFormat(); format != "" {
+				return runTestStructured(cmd, format, service, validation, opts)
+			}
 			renderValidation(cmd, validation)
 			webhookURL, urlErr := core.ServiceWebhookURL(service, opts.baseURL)
 			if urlErr == nil {
@@ -139,7 +149,10 @@ func newStartCmd() *cobra.Command {
 APS serves message services through the shared protocol server. This command
 validates the selected service, reports its reachable webhook URL, starts the
 same mounted service routes as aps serve, and runs in the foreground until
-interrupted.`,
+interrupted.
+
+--format json or --format yaml prints the startup details as one document
+before the server starts.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			service, err := core.LoadService(args[0])
@@ -147,6 +160,12 @@ interrupted.`,
 				return err
 			}
 			validation := core.ValidateServiceConfig(service)
+			if format := structuredFormat(); format != "" {
+				if err := emitStartDoc(cmd, format, service, validation, opts); err != nil {
+					return err
+				}
+				return serveServiceHTTP(cmd.Context(), opts.addr)
+			}
 			renderValidation(cmd, validation)
 			if !validation.Valid {
 				return fmt.Errorf("service config is invalid")
@@ -179,11 +198,16 @@ in the foreground, so stop prints the canonical "interrupt the
 process" instruction rather than sending any signal itself.
 
 Read-only: loads the service record to confirm the id exists,
-then prints the lifecycle hint. Idempotent.`,
+then prints the lifecycle hint. Idempotent.
+
+--format json or --format yaml prints one document instead of the key: value lines.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if _, err := core.LoadService(args[0]); err != nil {
 				return err
+			}
+			if format := structuredFormat(); format != "" {
+				return emitDoc(cmd, format, newStopDoc(args[0]))
 			}
 			_, _ = fmt.Fprintln(cmd.OutOrStdout(), "lifecycle: external")
 			_, _ = fmt.Fprintln(cmd.OutOrStdout(), "stop: interrupt the aps service start or aps serve process that owns this service")
@@ -346,37 +370,80 @@ func deliveryHealth(service *core.ServiceConfig) string {
 }
 
 func probeServiceWebhook(cmd *cobra.Command, service *core.ServiceConfig, webhookURL string, timeout time.Duration) error {
-	payload, identity, err := core.SyntheticServiceWebhookPayload(service)
+	res, err := sendProbe(cmd, service, webhookURL, timeout)
+	if res.haveIdentity {
+		renderProbeIdentity(cmd, res.identity)
+	}
 	if err != nil {
 		return err
 	}
-	renderProbeIdentity(cmd, identity)
+	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "probe_status: %d\n", res.status)
+	if res.hasBody {
+		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "probe_response: %s\n", res.body)
+	}
+	if err := probeStatusError(res.status); err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintln(cmd.OutOrStdout(), "probe_verified: webhook reachable; synthetic inbound accepted through request auth and allowlist checks")
+	return nil
+}
+
+// probeResult is the outcome of one synthetic webhook POST.
+type probeResult struct {
+	identity     core.SyntheticProbeIdentity
+	haveIdentity bool
+	status       int
+	body         string
+	hasBody      bool
+}
+
+// sendProbe POSTs the synthetic inbound. The error covers building and
+// sending the request only; probeStatusError judges the HTTP status.
+func sendProbe(cmd *cobra.Command, service *core.ServiceConfig, webhookURL string, timeout time.Duration) (probeResult, error) {
+	var res probeResult
+	payload, identity, err := core.SyntheticServiceWebhookPayload(service)
+	if err != nil {
+		return res, err
+	}
+	res.identity, res.haveIdentity = identity, true
 	ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, webhookURL, bytes.NewReader(payload))
 	if err != nil {
-		return err
+		return res, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	signProviderProbe(req, service, payload)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("webhook probe failed: %w", err)
+		return res, fmt.Errorf("webhook probe failed: %w", err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "probe_status: %d\n", resp.StatusCode)
-	if len(body) > 0 {
-		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "probe_response: %s\n", strings.TrimSpace(string(body)))
-	}
-	if resp.StatusCode == http.StatusForbidden {
+	res.status = resp.StatusCode
+	res.body = strings.TrimSpace(string(body))
+	res.hasBody = len(body) > 0
+	return res, nil
+}
+
+func probeStatusError(status int) error {
+	if status == http.StatusForbidden {
 		return fmt.Errorf("webhook probe returned HTTP 403: synthetic inbound rejected; check the service allowed_* options against probe_sender/probe_channel above")
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("webhook probe returned HTTP %d", resp.StatusCode)
+	if status < 200 || status >= 300 {
+		return fmt.Errorf("webhook probe returned HTTP %d", status)
 	}
-	_, _ = fmt.Fprintln(cmd.OutOrStdout(), "probe_verified: webhook reachable; synthetic inbound accepted through request auth and allowlist checks")
 	return nil
+}
+
+// newProbeDoc is the structured form of a probe outcome.
+func newProbeDoc(res probeResult, err error) *probeDoc {
+	doc := &probeDoc{Status: res.status, Response: res.body}
+	if res.haveIdentity {
+		doc.Sender, doc.Channel, doc.Workspace = res.identity.Sender, res.identity.Channel, res.identity.Workspace
+	}
+	doc.Verified = err == nil && probeStatusError(res.status) == nil
+	return doc
 }
 
 // renderProbeIdentity states which identities the synthetic inbound carries

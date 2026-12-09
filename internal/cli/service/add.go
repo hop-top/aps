@@ -29,7 +29,10 @@ aliases are resolved through kit aliasing before APS persists the service.
 uma engine instead of the aps-native provider; pick the provider with
 --uma-adapter. A flag the uma bridge ignores (--template-name, for one) is
 accepted and warned about on stderr, once per flag; the service is still added.
---format json, --format yaml and --quiet silence the warning.`,
+--format json, --format yaml and --quiet silence the warning.
+
+--format json or --format yaml prints one document for the added service
+(or the dry run) instead of the key: value lines.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts.profile, _ = cmd.Flags().GetString("profile")
@@ -208,14 +211,32 @@ func runAdd(cmd *cobra.Command, id string, opts addOptions) error {
 	}
 
 	noteNativeTransport(service)
-	printResolved(cmd, resolved)
 	validation := core.ValidateServiceConfig(service)
-	renderValidation(cmd, validation)
 	warnIgnoredUmaOptions(cmd, service)
+	format := structuredFormat()
+	var doc *addDoc
+	if format != "" {
+		doc = &addDoc{
+			ID: service.ID, InputType: resolved.InputType, Type: resolved.Type,
+			Adapter: resolved.Adapter, Profile: service.Profile,
+			validationDoc: newValidationDoc(validation), DryRun: opts.dryRun,
+		}
+		if resolved.Aliased {
+			doc.ResolvedBy = "kit alias"
+		}
+	} else {
+		printResolved(cmd, resolved)
+		renderValidation(cmd, validation)
+	}
 	if opts.dryRun {
-		_, _ = fmt.Fprintln(cmd.OutOrStdout(), "dry_run: true")
+		if doc == nil {
+			_, _ = fmt.Fprintln(cmd.OutOrStdout(), "dry_run: true")
+		}
 		if err := refuseExisting(id, opts.force); err != nil {
 			return err
+		}
+		if doc != nil {
+			return emitDoc(cmd, format, doc)
 		}
 		return nil
 	}
@@ -226,6 +247,11 @@ func runAdd(cmd *cobra.Command, id string, opts addOptions) error {
 	// invalid record must never be persisted (it would mount a webhook
 	// route for a service that cannot dispatch).
 	if !validation.Valid {
+		if doc != nil {
+			if err := emitDoc(cmd, format, doc); err != nil {
+				return err
+			}
+		}
 		return fmt.Errorf("service config is invalid")
 	}
 
@@ -236,6 +262,13 @@ func runAdd(cmd *cobra.Command, id string, opts addOptions) error {
 	path, err := core.GetServicePath(id)
 	if err != nil {
 		return err
+	}
+	if doc != nil {
+		doc.Saved = path
+		if service.Adapter == core.AdapterUma {
+			doc.Note = historyNote(id, replacing)
+		}
+		return emitDoc(cmd, format, doc)
 	}
 	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "saved: %s\n", path)
 	if service.Adapter == core.AdapterUma {
@@ -276,17 +309,19 @@ func machineReadableFormat(format string) bool {
 	return false
 }
 
-// printHistoryNote tells the operator what keeps conversation history across
-// a conversion: history is keyed by the service id, uma or native alike.
-func printHistoryNote(cmd *cobra.Command, id string, replacing bool) {
+// historyNote is what keeps conversation history across a conversion:
+// history is keyed by the service id, uma or native alike.
+func historyNote(id string, replacing bool) string {
 	if replacing {
-		_, _ = fmt.Fprintf(cmd.OutOrStdout(),
-			"note: replacing existing service %s; its conversation history continues under the same id\n", id)
-		return
+		return fmt.Sprintf("replacing existing service %s; its conversation history continues under the same id", id)
 	}
-	_, _ = fmt.Fprintln(cmd.OutOrStdout(),
-		"note: conversation history is keyed by the service id; to keep the history of a native service "+
-			"you convert, add the uma service under its id with --force")
+	return "conversation history is keyed by the service id; to keep the history of a native service " +
+		"you convert, add the uma service under its id with --force"
+}
+
+// printHistoryNote writes historyNote as a note line.
+func printHistoryNote(cmd *cobra.Command, id string, replacing bool) {
+	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "note: %s\n", historyNote(id, replacing))
 }
 
 // refuseExisting rejects re-adding an existing service ID unless --force
