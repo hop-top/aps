@@ -33,7 +33,7 @@ If no workspace is specified, the active workspace is used.`,
 
 			if !force {
 				confirmed, err := prompt.Confirm(
-					fmt.Sprintf("Leave workspace '%s'? This removes access to shared context.", wsID))
+					fmt.Sprintf("Leave workspace '%s'? This removes access to shared context.", wsID), "--force")
 				if err != nil {
 					return err
 				}

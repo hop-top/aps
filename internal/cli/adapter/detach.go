@@ -79,7 +79,7 @@ func runDetach(deviceID, workspaceID string, force, jsonOut bool) error {
 		_, _ = fmt.Fprintf(nw, "  Role:      %s\n", string(link.Permissions.Role))
 		_, _ = fmt.Fprintf(nw, "  Status:    %s\n\n", string(link.Status))
 
-		confirmed, err := prompt.Confirm("Detach this device?")
+		confirmed, err := prompt.Confirm("Detach this device?", "--force")
 		if err != nil {
 			return err
 		}

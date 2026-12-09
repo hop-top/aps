@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"hop.top/aps/internal/cli/clinote"
+	"hop.top/aps/internal/cli/prompt"
 	collab "hop.top/aps/internal/core/collaboration"
 	kitcli "hop.top/kit/go/console/cli"
 )
@@ -41,15 +42,16 @@ If role is not provided, an interactive selector is shown.`,
 			}
 
 			if roleStr == "" {
-				if err := huh.NewSelect[string]().
-					Title(fmt.Sprintf("Role for %s", agent)).
-					Options(
+				if err := prompt.Select(
+					fmt.Sprintf("Role for %s", agent),
+					"the role argument (owner, contributor or observer)",
+					[]huh.Option[string]{
 						huh.NewOption("owner", "owner"),
 						huh.NewOption("contributor", "contributor"),
 						huh.NewOption("observer", "observer"),
-					).
-					Value(&roleStr).
-					Run(); err != nil {
+					},
+					&roleStr,
+				); err != nil {
 					return err
 				}
 			}

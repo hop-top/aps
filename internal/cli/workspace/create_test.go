@@ -5,6 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"hop.top/aps/internal/cli/prompt"
 	collab "hop.top/aps/internal/core/collaboration"
 )
 
@@ -21,9 +22,9 @@ func TestCreate_NonTTYDefaultsWithoutPrompt(t *testing.T) {
 	t.Setenv("APS_DATA_PATH", dir)
 	t.Setenv("XDG_DATA_HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", dir)
-	prev := stdinIsTerminal
-	stdinIsTerminal = func() bool { return false }
-	t.Cleanup(func() { stdinIsTerminal = prev })
+	prev := prompt.StdinIsTerminal
+	prompt.StdinIsTerminal = func() bool { return false }
+	t.Cleanup(func() { prompt.StdinIsTerminal = prev })
 
 	cmd := newCreateWithProfile()
 	cmd.SetArgs([]string{"demo-ws", "--profile", "alice"})
@@ -50,9 +51,9 @@ func TestShow_ByNameAfterCreate(t *testing.T) {
 	t.Setenv("APS_DATA_PATH", dir)
 	t.Setenv("XDG_DATA_HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", dir)
-	prev := stdinIsTerminal
-	stdinIsTerminal = func() bool { return false }
-	t.Cleanup(func() { stdinIsTerminal = prev })
+	prev := prompt.StdinIsTerminal
+	prompt.StdinIsTerminal = func() bool { return false }
+	t.Cleanup(func() { prompt.StdinIsTerminal = prev })
 
 	create := newCreateWithProfile()
 	create.SetArgs([]string{"demo-ws", "--profile", "alice"})

@@ -81,7 +81,7 @@ func runStop(ctx context.Context, name string, force, dryRun, jsonOut bool) erro
 		}
 		fmt.Println()
 
-		confirmed, err := prompt.Confirm("Stop anyway?")
+		confirmed, err := prompt.Confirm("Stop anyway?", "--force")
 		if err != nil {
 			return err
 		}

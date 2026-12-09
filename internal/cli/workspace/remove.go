@@ -36,7 +36,7 @@ can perform this action. Use --force to skip confirmation.`,
 
 			if !force {
 				confirmed, err := prompt.Confirm(
-					fmt.Sprintf("Remove agent '%s' from workspace '%s'?", targetAgent, wsID))
+					fmt.Sprintf("Remove agent '%s' from workspace '%s'?", targetAgent, wsID), "--force")
 				if err != nil {
 					return err
 				}

@@ -104,7 +104,7 @@ func runRevoke(deviceID, profileID string, force, dryRun, revokeAll, jsonOut, qu
 		_, _ = fmt.Fprintf(nw, "  Device: %s\n", device.AdapterName)
 		_, _ = fmt.Fprintf(nw, "  Status: %s\n\n", device.Status)
 
-		confirmed, err := prompt.Confirm("Revoke this device?")
+		confirmed, err := prompt.Confirm("Revoke this device?", "--force")
 		if err != nil {
 			return err
 		}
@@ -190,7 +190,7 @@ func revokeAllDevices(registry *mobile.Registry, profileID string, force, dryRun
 		}
 
 		confirmed, err := prompt.Confirm(
-			fmt.Sprintf("Revoke all %d devices for profile '%s'?", len(active), profileID))
+			fmt.Sprintf("Revoke all %d devices for profile '%s'?", len(active), profileID), "--force")
 		if err != nil {
 			return err
 		}

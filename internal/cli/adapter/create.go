@@ -11,6 +11,7 @@ import (
 
 	"hop.top/aps/internal/cli/clinote"
 	"hop.top/aps/internal/cli/globals"
+	"hop.top/aps/internal/cli/prompt"
 	coreadapter "hop.top/aps/internal/core/adapter"
 )
 
@@ -63,11 +64,7 @@ is exactly the <name> argument.`,
 							fmt.Sprintf("%s — %s", t, meta.Description),
 							t))
 				}
-				if err := huh.NewSelect[string]().
-					Title("Device type").
-					Options(opts...).
-					Value(&deviceType).
-					Run(); err != nil {
+				if err := prompt.Select("Device type", "--type", opts, &deviceType); err != nil {
 					return err
 				}
 			}

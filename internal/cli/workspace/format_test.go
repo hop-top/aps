@@ -19,6 +19,7 @@ import (
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 
+	"hop.top/aps/internal/cli/prompt"
 	"hop.top/aps/internal/core/multidevice"
 )
 
@@ -33,9 +34,9 @@ func isolate(t *testing.T) string {
 	t.Setenv("XDG_STATE_HOME", filepath.Join(tmp, "state"))
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(tmp, "cache"))
 	t.Setenv("APS_PROFILE", "")
-	prev := stdinIsTerminal
-	stdinIsTerminal = func() bool { return false }
-	t.Cleanup(func() { stdinIsTerminal = prev })
+	prev := prompt.StdinIsTerminal
+	prompt.StdinIsTerminal = func() bool { return false }
+	t.Cleanup(func() { prompt.StdinIsTerminal = prev })
 	return tmp
 }
 
