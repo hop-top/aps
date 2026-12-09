@@ -45,8 +45,11 @@ Whole-org (or subtree) export. Scopes:
 ## Output formats
 
 `--snapshot-format json|yaml|tree|mermaid` (default `tree`). This is a
-local flag, deliberately distinct from kit's global `--format` — the
-snapshot formats (`tree`, `mermaid`) are not generic output encodings.
+local flag next to kit's global `--format` — the snapshot formats
+(`tree`, `mermaid`) are not generic output encodings. The global
+`--format json|yaml` selects the same document as the matching
+`--snapshot-format`; a `--snapshot-format` naming a different
+rendering than a global `--format json|yaml` is an error.
 
 - **json / yaml** — carry `nodes` (`id`, `display_name`, `type`,
   `channels`, `squads`), `edges`, and `captured_at`.

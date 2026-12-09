@@ -1,7 +1,7 @@
 package org
 
 import (
-	"encoding/json"
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,17 +10,19 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
-	"gopkg.in/yaml.v3"
 
+	"hop.top/aps/internal/cli/globals"
 	"hop.top/aps/internal/core"
 	coreorg "hop.top/aps/internal/core/org"
 	kitcli "hop.top/kit/go/console/cli"
+	"hop.top/kit/go/console/output"
 )
 
-// Snapshot format names accepted by --snapshot-format. Deliberately a
-// LOCAL flag, not kit's global --format: the global enumerates
+// Snapshot format names accepted by --snapshot-format. A LOCAL flag
+// next to kit's global --format: the global enumerates
 // table|json|yaml, while snapshots add tree and mermaid — the same
-// collision --manifest-format solved for `aps profile export`.
+// collision --manifest-format solved for `aps profile export`. The
+// global json|yaml selects the same documents as the local ones.
 const (
 	snapshotFormatJSON    = "json"
 	snapshotFormatYAML    = "yaml"
@@ -78,9 +80,11 @@ reports, and --squad <id> to the profiles whose squads list contains
 the given squad id. The scope flags are mutually exclusive.
 
 The rendering is selected with the LOCAL --snapshot-format flag
-(json|yaml|tree|mermaid, default tree); the global --format flag is
-ignored here because snapshots support formats the global enum does
-not. json/yaml emit a {captured_at, scope, nodes, edges} document
+(json|yaml|tree|mermaid, default tree), or with the global --format
+json|yaml, which selects the same document. A --snapshot-format
+that names a different rendering than a global --format json|yaml is
+an error: stdout cannot be both. json/yaml emit a
+{captured_at, scope, nodes, edges} document
 with nodes and edges sorted by id; tree emits an ASCII forest (roots
 first, reports indented, humans marked); mermaid emits a flowchart TD
 with manager --> report edges. tree and mermaid carry no timestamp,
@@ -98,6 +102,10 @@ operator-directed local file. Idempotent.`,
 			rootID, _ := cmd.Flags().GetString("root")
 			squadID, _ := cmd.Flags().GetString("squad")
 			snapFormat, _ := cmd.Flags().GetString("snapshot-format")
+			snapFormat, err := resolveSnapshotFormat(cmd, snapFormat)
+			if err != nil {
+				return err
+			}
 			outPath, _ := cmd.Flags().GetString("output")
 			return runSnapshot(rootID, squadID, snapFormat, outPath)
 		},
@@ -114,6 +122,26 @@ operator-directed local file. Idempotent.`,
 	kitcli.SetSideEffect(cmd, kitcli.SideEffectRead)
 	kitcli.SetIdempotency(cmd, kitcli.IdempotencyYes)
 	return cmd
+}
+
+// resolveSnapshotFormat reconciles the local --snapshot-format with the
+// global --format. A structured global (json|yaml) selects that
+// document when --snapshot-format is left at its default and agrees
+// with it when set to the same name; any other explicit
+// --snapshot-format conflicts with it.
+func resolveSnapshotFormat(cmd *cobra.Command, snapFormat string) (string, error) {
+	global, _ := cmd.Flags().GetString("format")
+	if global == "" {
+		global = globals.Format()
+	}
+	global = strings.ToLower(global)
+	if global != output.JSON && global != output.YAML {
+		return snapFormat, nil
+	}
+	if !cmd.Flags().Changed("snapshot-format") || snapFormat == global {
+		return global, nil
+	}
+	return "", fmt.Errorf("--snapshot-format %s conflicts with --format %s: pass one of them", snapFormat, global)
 }
 
 func runSnapshot(rootID, squadID, snapFormat, outPath string) error {
@@ -255,18 +283,11 @@ func renderSnapshotDoc(snapFormat string, scope snapshotScope, selected []core.P
 		Nodes:      nodes,
 		Edges:      snapshotEdges(selected),
 	}
-	if snapFormat == snapshotFormatJSON {
-		data, err := json.MarshalIndent(doc, "", "  ")
-		if err != nil {
-			return "", fmt.Errorf("marshaling snapshot: %w", err)
-		}
-		return string(data) + "\n", nil
-	}
-	data, err := yaml.Marshal(doc)
-	if err != nil {
+	var buf bytes.Buffer
+	if err := output.Render(&buf, snapFormat, doc); err != nil {
 		return "", fmt.Errorf("marshaling snapshot: %w", err)
 	}
-	return string(data), nil
+	return buf.String(), nil
 }
 
 // renderSnapshotTree renders the selection as an ASCII forest: roots

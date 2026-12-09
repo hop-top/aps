@@ -151,9 +151,11 @@ reports, and --squad <id> to the profiles whose squads list contains
 the given squad id. The scope flags are mutually exclusive.
 
 The rendering is selected with the LOCAL --snapshot-format flag
-(json|yaml|tree|mermaid, default tree); the global --format flag is
-ignored here because snapshots support formats the global enum does
-not. json/yaml emit a {captured_at, scope, nodes, edges} document
+(json|yaml|tree|mermaid, default tree), or with the global --format
+json|yaml, which selects the same document. A --snapshot-format
+that names a different rendering than a global --format json|yaml is
+an error: stdout cannot be both. json/yaml emit a
+{captured_at, scope, nodes, edges} document
 with nodes and edges sorted by id; tree emits an ASCII forest (roots
 first, reports indented, humans marked); mermaid emits a flowchart TD
 with manager --> report edges. tree and mermaid carry no timestamp,

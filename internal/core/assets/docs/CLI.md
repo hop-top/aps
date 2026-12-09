@@ -306,7 +306,7 @@ aps org snapshot [flags]
 - `--all` - Snapshot every profile on disk (default scope)
 - `--root <profile-id>` - Snapshot a profile and its transitive reports
 - `--squad <id>` - Snapshot the members of a squad
-- `--snapshot-format <fmt>` - Rendering: `json`, `yaml`, `tree` (default), or `mermaid`
+- `--snapshot-format <fmt>` - Rendering: `json`, `yaml`, `tree` (default), or `mermaid`; global `--format json|yaml` selects the same document
 - `--output <path>` - Write to a file (atomic) instead of stdout
 
 Output is deterministic (sorted nodes and edges); `tree` and `mermaid`
