@@ -185,3 +185,232 @@ func TestRunModes(t *testing.T) {
 		}
 	}
 }
+
+func groupNames(t *testing.T) []string {
+	t.Helper()
+	var names []string
+	for _, c := range sortedChildren(rootOrFail(t)) {
+		names = append(names, c.Name())
+	}
+	if len(names) < 2 {
+		t.Fatalf("expected several command groups, got %v", names)
+	}
+	return names
+}
+
+func headingsOf(out string) []string {
+	var hs []string
+	inFence := false
+	for _, line := range strings.Split(out, "\n") {
+		if strings.HasPrefix(line, "```") {
+			inFence = !inFence
+		}
+		if !inFence && strings.HasPrefix(line, "#") {
+			hs = append(hs, line)
+		}
+	}
+	return hs
+}
+
+func TestRenderGroupHoldsOnlyThatGroup(t *testing.T) {
+	root := rootOrFail(t)
+	out, err := renderGroup(root, "adapter")
+	if err != nil {
+		t.Fatalf("renderGroup: %v", err)
+	}
+	if !strings.HasPrefix(out, "# aps adapter\n") {
+		t.Errorf("group page must start with a level-1 group heading:\n%.100s", out)
+	}
+	if !strings.Contains(out, "\n## aps adapter messenger\n") {
+		t.Error("missing child page at level 2")
+	}
+	for _, h := range headingsOf(out) {
+		if strings.Contains(h, " aps ") || strings.HasSuffix(h, " aps") {
+			if !strings.Contains(h, "aps adapter") {
+				t.Errorf("heading outside the group: %q", h)
+			}
+		}
+	}
+	// Depth-3 command: heading level 3, its sections level 4.
+	if !strings.Contains(out, "\n### aps adapter messenger ") {
+		t.Error("depth-3 command heading is not level 3")
+	}
+	if strings.Contains(out, "](#aps)") || strings.Contains(out, "(#aps-profile") {
+		t.Error("link to a page outside the group left as an in-page anchor")
+	}
+	if !strings.Contains(out, "](../commands.md#aps)") {
+		t.Error("parent link does not point to the index")
+	}
+	if !strings.Contains(out, "](#aps-adapter-messenger)") {
+		t.Error("link inside the group is not an in-page anchor")
+	}
+	if again, _ := renderGroup(root, "adapter"); again != out {
+		t.Error("unstable output")
+	}
+}
+
+func TestRenderGroupUnknown(t *testing.T) {
+	if _, err := renderGroup(rootOrFail(t), "no-such-group"); err == nil {
+		t.Fatal("expected an error for an unknown group")
+	}
+}
+
+func TestGroupsCoverFullReference(t *testing.T) {
+	root := rootOrFail(t)
+	idx, err := renderIndex(root)
+	if err != nil {
+		t.Fatalf("renderIndex: %v", err)
+	}
+	full := renderOrFail(t)
+	sections := func(s string) map[string]bool {
+		m := map[string]bool{}
+		for _, h := range headingsOf(s) {
+			if i := strings.Index(h, " aps"); i > 0 && strings.Trim(h[:i], "#") == "" {
+				m[strings.TrimSpace(h[i:])] = true
+			}
+		}
+		return m
+	}
+	got := sections(idx)
+	for _, name := range groupNames(t) {
+		g, err := renderGroup(root, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for k := range sections(g) {
+			if got[k] {
+				t.Errorf("section %q rendered twice", k)
+			}
+			got[k] = true
+		}
+	}
+	want := sections(full)
+	if len(got) != len(want) {
+		t.Errorf("sections: index+groups %d, full reference %d", len(got), len(want))
+	}
+	for k := range want {
+		if !got[k] {
+			t.Errorf("section %q lost", k)
+		}
+	}
+}
+
+func TestRenderIndexListsEveryGroup(t *testing.T) {
+	root := rootOrFail(t)
+	out, err := renderIndex(root)
+	if err != nil {
+		t.Fatalf("renderIndex: %v", err)
+	}
+	if !strings.Contains(out, "\n## aps\n") {
+		t.Error("index lacks the root command section")
+	}
+	for _, c := range sortedChildren(root) {
+		link := "(commands/" + c.Name() + ".md)"
+		row := ""
+		for _, line := range strings.Split(out, "\n") {
+			if strings.HasPrefix(line, "| [") && strings.Contains(line, link) {
+				row = line
+			}
+		}
+		if row == "" {
+			t.Errorf("no table row linking %s", link)
+			continue
+		}
+		if !strings.Contains(row, mdText(c.Short)) {
+			t.Errorf("row for %s lacks the short description: %q", c.Name(), row)
+		}
+	}
+	if strings.Contains(out, "](#aps-profile") {
+		t.Error("root section links to a page that is not in the index")
+	}
+}
+
+func TestStubHasCogBlockForGroup(t *testing.T) {
+	s := stubFor("adapter")
+	for _, want := range []string{"[[[cog", `"--group", "adapter"`, "]]]", "[[[end]]]"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("stub lacks %q:\n%s", want, s)
+		}
+	}
+}
+
+func writeFiles(t *testing.T, dir string, names ...string) {
+	t.Helper()
+	for _, n := range names {
+		if err := os.WriteFile(dir+"/"+n, []byte("x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestCheckFilesCatchesMissingAndOrphan(t *testing.T) {
+	root := rootOrFail(t)
+	dir := t.TempDir()
+	var all []string
+	for _, n := range groupNames(t) {
+		all = append(all, n+".md")
+	}
+	writeFiles(t, dir, all...)
+	if probs := checkFiles(root, dir); len(probs) != 0 {
+		t.Fatalf("complete set reported problems: %v", probs)
+	}
+	if err := os.Remove(dir + "/" + all[0]); err != nil {
+		t.Fatal(err)
+	}
+	probs := strings.Join(checkFiles(root, dir), "\n")
+	if !strings.Contains(probs, all[0]) || !strings.Contains(probs, "[[[cog") {
+		t.Errorf("missing file not reported with the stub:\n%s", probs)
+	}
+	writeFiles(t, dir, all[0], "ghost.md")
+	probs = strings.Join(checkFiles(root, dir), "\n")
+	if !strings.Contains(probs, "ghost.md") || strings.Contains(probs, all[0]) {
+		t.Errorf("orphan not reported (or false positive):\n%s", probs)
+	}
+}
+
+func TestInitFilesCreatesOnlyMissing(t *testing.T) {
+	root := rootOrFail(t)
+	dir := t.TempDir()
+	first := groupNames(t)[0] + ".md"
+	if err := os.WriteFile(dir+"/"+first, []byte("keep me\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	created, err := initFiles(root, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(created) != len(groupNames(t))-1 {
+		t.Errorf("created %d files, want %d", len(created), len(groupNames(t))-1)
+	}
+	if b, _ := os.ReadFile(dir + "/" + first); string(b) != "keep me\n" {
+		t.Error("existing file was overwritten")
+	}
+	if probs := checkFiles(root, dir); len(probs) != 0 {
+		t.Errorf("tree still inconsistent after init: %v", probs)
+	}
+	if again, _ := initFiles(root, dir); len(again) != 0 {
+		t.Errorf("second init created %v", again)
+	}
+}
+
+func TestRunNewModes(t *testing.T) {
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		args []string
+		want int
+	}{
+		{[]string{"--index"}, 0},
+		{[]string{"--group", "adapter"}, 0},
+		{[]string{"--group"}, 2},
+		{[]string{"--group", "no-such-group"}, 1},
+		{[]string{"--check-files", dir}, 1},
+		{[]string{"--init-files", dir}, 0},
+		{[]string{"--check-files", dir}, 0},
+		{[]string{"--index", "x"}, 2},
+	} {
+		var stdout, stderr bytes.Buffer
+		if got := run(tc.args, &stdout, &stderr); got != tc.want {
+			t.Errorf("run(%v) = %d, want %d (stderr %s)", tc.args, got, tc.want, stderr.String())
+		}
+	}
+}
