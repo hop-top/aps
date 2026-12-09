@@ -58,10 +58,10 @@ can perform this action. Use --force to skip confirmation.`,
 			}
 
 			if done, err := emit(cmd, map[string]string{
-				"workspace": wsID,
-				"agent":     targetAgent,
-				"actor":     actor,
-				"status":    "removed",
+				keyWorkspace: wsID,
+				"agent":      targetAgent,
+				"actor":      actor,
+				keyStatus:    "removed",
 			}); done || err != nil {
 				return err
 			}

@@ -80,8 +80,8 @@ func runSync(cmd *cobra.Command, workspaceID, deviceID string) error {
 
 	if jsonOut {
 		_, err := emit(cmd, map[string]interface{}{
-			"workspace_id":       workspaceID,
-			"device_id":          deviceID,
+			keyWorkspaceID:       workspaceID,
+			keyDeviceID:          deviceID,
 			"events_processed":   result.EventsProcessed,
 			"duration_ms":        result.Duration.Milliseconds(),
 			"conflicts_detected": result.ConflictsDetected,

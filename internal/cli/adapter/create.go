@@ -177,7 +177,7 @@ func renderCreateSuccess(dev *coreadapter.Adapter, profileID string) error {
 
 func renderCreateJSON(dev *coreadapter.Adapter) error {
 	data := map[string]interface{}{
-		"name":       dev.Name,
+		keyName:      dev.Name,
 		"type":       dev.Type,
 		"scope":      dev.Scope,
 		"strategy":   dev.Strategy,

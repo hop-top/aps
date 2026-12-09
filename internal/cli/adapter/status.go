@@ -62,10 +62,10 @@ func runStatus(name string, jsonOut, verbose bool) error {
 
 func renderStatusJSON(dev *coreadapter.Adapter, runtime *coreadapter.AdapterRuntime) error {
 	data := map[string]interface{}{
-		"name":       dev.Name,
+		keyName:      dev.Name,
 		"type":       dev.Type,
 		"scope":      dev.Scope,
-		"state":      runtime.State,
+		keyState:     runtime.State,
 		"health":     runtime.Health,
 		"strategy":   dev.Strategy,
 		"created_at": dev.CreatedAt,

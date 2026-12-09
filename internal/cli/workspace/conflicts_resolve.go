@@ -86,8 +86,8 @@ func runConflictResolve(
 		if jsonOut {
 			_, err := emit(cmd, map[string]string{
 				"conflict_id":  conflictID,
-				"workspace_id": workspaceID,
-				"status":       "already_resolved",
+				keyWorkspaceID: workspaceID,
+				keyStatus:      "already_resolved",
 			})
 			return err
 		}
@@ -146,9 +146,9 @@ func runConflictResolve(
 		if jsonOut {
 			_, err := emit(cmd, map[string]string{
 				"conflict_id":  conflictID,
-				"workspace_id": workspaceID,
+				keyWorkspaceID: workspaceID,
 				"strategy":     strategy,
-				"status":       "dry_run",
+				keyStatus:      "dry_run",
 			})
 			return err
 		}
@@ -174,9 +174,9 @@ func runConflictResolve(
 
 	if done, err := emit(cmd, map[string]string{
 		"conflict_id":  conflictID,
-		"workspace_id": workspaceID,
+		keyWorkspaceID: workspaceID,
 		"strategy":     strategy,
-		"status":       "resolved",
+		keyStatus:      "resolved",
 	}); done || err != nil {
 		return err
 	}

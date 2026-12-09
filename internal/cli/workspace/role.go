@@ -72,9 +72,9 @@ If role is not provided, an interactive selector is shown.`,
 			}
 
 			if done, err := emit(cmd, map[string]string{
-				"workspace": wsID,
-				"agent":     agent,
-				"role":      string(role),
+				keyWorkspace: wsID,
+				"agent":      agent,
+				"role":       string(role),
 			}); done || err != nil {
 				return err
 			}

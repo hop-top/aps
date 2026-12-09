@@ -83,10 +83,10 @@ func runRevoke(deviceID, profileID string, force, dryRun, revokeAll, jsonOut, qu
 
 	if dryRun && jsonOut {
 		return emitDoc(map[string]any{
-			"device_id": deviceID,
-			"profile":   profileID,
-			"status":    string(device.Status),
-			"dry_run":   true,
+			keyDeviceID: deviceID,
+			keyProfile:  profileID,
+			keyStatus:   string(device.Status),
+			keyDryRun:   true,
 		})
 	}
 
@@ -112,9 +112,9 @@ func runRevoke(deviceID, profileID string, force, dryRun, revokeAll, jsonOut, qu
 			_, _ = fmt.Fprintln(nw, "  Cancelled.")
 			if jsonOut {
 				return emitDoc(map[string]any{
-					"device_id": deviceID,
-					"status":    "cancelled",
-					"revoked":   false,
+					keyDeviceID: deviceID,
+					keyStatus:   "cancelled",
+					keyRevoked:  false,
 				})
 			}
 			return nil
@@ -127,9 +127,9 @@ func runRevoke(deviceID, profileID string, force, dryRun, revokeAll, jsonOut, qu
 
 	if jsonOut {
 		return emitDoc(map[string]any{
-			"device_id": deviceID,
-			"status":    "revoked",
-			"revoked":   true,
+			keyDeviceID: deviceID,
+			keyStatus:   "revoked",
+			keyRevoked:  true,
 		})
 	}
 
@@ -153,7 +153,7 @@ func revokeAllDevices(registry *mobile.Registry, profileID string, force, dryRun
 	}
 
 	if len(active) == 0 && jsonOut {
-		return emitDoc(map[string]any{"revoked": 0, "profile": profileID})
+		return emitDoc(map[string]any{keyRevoked: 0, keyProfile: profileID})
 	}
 
 	if len(active) == 0 {
@@ -167,9 +167,9 @@ func revokeAllDevices(registry *mobile.Registry, profileID string, force, dryRun
 			ids = append(ids, d.AdapterID)
 		}
 		return emitDoc(map[string]any{
-			"profile": profileID,
-			"devices": ids,
-			"dry_run": true,
+			keyProfile: profileID,
+			"devices":  ids,
+			keyDryRun:  true,
 		})
 	}
 
@@ -197,7 +197,7 @@ func revokeAllDevices(registry *mobile.Registry, profileID string, force, dryRun
 		if !confirmed {
 			_, _ = fmt.Fprintln(nw, "  Cancelled.")
 			if jsonOut {
-				return emitDoc(map[string]any{"revoked": 0, "profile": profileID})
+				return emitDoc(map[string]any{keyRevoked: 0, keyProfile: profileID})
 			}
 			return nil
 		}
@@ -214,8 +214,8 @@ func revokeAllDevices(registry *mobile.Registry, profileID string, force, dryRun
 
 	if jsonOut {
 		return emitDoc(map[string]any{
-			"revoked": revoked,
-			"profile": profileID,
+			keyRevoked: revoked,
+			keyProfile: profileID,
 		})
 	}
 

@@ -54,9 +54,9 @@ If no workspace is specified, the active workspace is used.`,
 			}
 
 			if done, err := emit(cmd, map[string]string{
-				"workspace": wsID,
-				"profile":   profile,
-				"status":    "left",
+				keyWorkspace: wsID,
+				keyProfile:   profile,
+				keyStatus:    "left",
 			}); done || err != nil {
 				return err
 			}
