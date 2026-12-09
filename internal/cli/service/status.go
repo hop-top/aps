@@ -403,14 +403,14 @@ func sendProbe(cmd *cobra.Command, service *core.ServiceConfig, webhookURL strin
 	var res probeResult
 	payload, identity, err := core.SyntheticServiceWebhookPayload(service)
 	if err != nil {
-		return res, err
+		return res, fmt.Errorf("build webhook probe payload: %w", err)
 	}
 	res.identity, res.haveIdentity = identity, true
 	ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, webhookURL, bytes.NewReader(payload))
 	if err != nil {
-		return res, err
+		return res, fmt.Errorf("build webhook probe request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	signProviderProbe(req, service, payload)

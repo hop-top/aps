@@ -51,7 +51,7 @@ var profileSetWorkspaceCmd = &cobra.Command{
 		return profileDocOut(cmd,
 			func() (any, error) { return profileLoadRecord(profileID, nil) },
 			func(w io.Writer) {
-				fmt.Fprintf(w, "%s workspace set to %s for profile %s\n",
+				_, _ = fmt.Fprintf(w, "%s workspace set to %s for profile %s\n",
 					styles.StatusDot(true),
 					styles.Bold.Render(workspaceName),
 					styles.Bold.Render(profileID))

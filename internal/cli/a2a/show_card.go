@@ -38,19 +38,19 @@ func NewShowCardCmd() *cobra.Command {
 			if format := docFormat(cmd); format != "" {
 				return renderDoc(w, format, card, false)
 			}
-			fmt.Fprintf(w, "Agent Card for Profile: %s\n", profile.ID)
-			fmt.Fprintf(w, "Display Name: %s\n", profile.DisplayName)
-			fmt.Fprintf(w, "URL: %s\n", card.URL)
-			fmt.Fprintf(w, "Transport: %s\n", card.PreferredTransport)
+			_, _ = fmt.Fprintf(w, "Agent Card for Profile: %s\n", profile.ID)
+			_, _ = fmt.Fprintf(w, "Display Name: %s\n", profile.DisplayName)
+			_, _ = fmt.Fprintf(w, "URL: %s\n", card.URL)
+			_, _ = fmt.Fprintf(w, "Transport: %s\n", card.PreferredTransport)
 			if card.Description != "" {
-				fmt.Fprintf(w, "Description: %s\n", card.Description)
+				_, _ = fmt.Fprintf(w, "Description: %s\n", card.Description)
 			}
-			fmt.Fprintf(w, "\nCapabilities:\n")
-			fmt.Fprintf(w, "  - Streaming: %v\n", card.Capabilities.Streaming)
-			fmt.Fprintf(w, "  - Push Notifications: %v\n", card.Capabilities.PushNotifications)
-			fmt.Fprintf(w, "  - State Transition History: %v\n", card.Capabilities.StateTransitionHistory)
+			_, _ = fmt.Fprintf(w, "\nCapabilities:\n")
+			_, _ = fmt.Fprintf(w, "  - Streaming: %v\n", card.Capabilities.Streaming)
+			_, _ = fmt.Fprintf(w, "  - Push Notifications: %v\n", card.Capabilities.PushNotifications)
+			_, _ = fmt.Fprintf(w, "  - State Transition History: %v\n", card.Capabilities.StateTransitionHistory)
 			if len(card.Capabilities.Extensions) > 0 {
-				fmt.Fprintf(w, "  - Extensions: %d\n", len(card.Capabilities.Extensions))
+				_, _ = fmt.Fprintf(w, "  - Extensions: %d\n", len(card.Capabilities.Extensions))
 			}
 			return nil
 		},

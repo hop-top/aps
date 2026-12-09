@@ -202,34 +202,34 @@ are scanned. Read-only: no skill content is modified. Idempotent.`,
 			}
 
 			// Display details
-			fmt.Fprintf(w, "Name:          %s\n", skill.Name)
-			fmt.Fprintf(w, "Description:   %s\n", skill.Description)
+			_, _ = fmt.Fprintf(w, "Name:          %s\n", skill.Name)
+			_, _ = fmt.Fprintf(w, "Description:   %s\n", skill.Description)
 			if skill.License != "" {
-				fmt.Fprintf(w, "License:       %s\n", skill.License)
+				_, _ = fmt.Fprintf(w, "License:       %s\n", skill.License)
 			}
 			if skill.Compatibility != "" {
-				fmt.Fprintf(w, "Compatibility: %s\n", skill.Compatibility)
+				_, _ = fmt.Fprintf(w, "Compatibility: %s\n", skill.Compatibility)
 			}
 			if len(skill.Metadata) > 0 {
-				fmt.Fprintln(w, "Metadata:")
+				_, _ = fmt.Fprintln(w, "Metadata:")
 				for k, v := range skill.Metadata {
-					fmt.Fprintf(w, "  %s: %s\n", k, v)
+					_, _ = fmt.Fprintf(w, "  %s: %s\n", k, v)
 				}
 			}
-			fmt.Fprintf(w, "\nLocation:      %s\n", skill.BasePath)
-			fmt.Fprintf(w, "Source:        %s\n", skill.SourcePath)
+			_, _ = fmt.Fprintf(w, "\nLocation:      %s\n", skill.BasePath)
+			_, _ = fmt.Fprintf(w, "Source:        %s\n", skill.SourcePath)
 
 			// List scripts
 			if len(scripts) > 0 {
-				fmt.Fprintln(w, "\nScripts:")
+				_, _ = fmt.Fprintln(w, "\nScripts:")
 				for _, script := range scripts {
-					fmt.Fprintf(w, "  • %s\n", script)
+					_, _ = fmt.Fprintf(w, "  • %s\n", script)
 				}
 			}
 
 			// List references
 			if len(refs) > 0 {
-				fmt.Fprintln(w, "\nReferences:")
+				_, _ = fmt.Fprintln(w, "\nReferences:")
 				for _, ref := range refs {
 					refPath := skill.GetReferencePath(ref)
 					info, _ := os.Stat(refPath)
@@ -237,18 +237,18 @@ are scanned. Read-only: no skill content is modified. Idempotent.`,
 					if info != nil {
 						size = fmt.Sprintf(" (%d bytes)", info.Size())
 					}
-					fmt.Fprintf(w, "  • %s%s\n", ref, size)
+					_, _ = fmt.Fprintf(w, "  • %s%s\n", ref, size)
 				}
 			}
 
 			// Show body content preview (first 500 chars)
 			if skill.BodyContent != "" {
-				fmt.Fprintln(w, "\nInstructions (preview):")
+				_, _ = fmt.Fprintln(w, "\nInstructions (preview):")
 				preview := skill.BodyContent
 				if len(preview) > 500 {
 					preview = preview[:500] + "..."
 				}
-				fmt.Fprintln(w, strings.TrimSpace(preview))
+				_, _ = fmt.Fprintln(w, strings.TrimSpace(preview))
 			}
 
 			return nil
@@ -329,7 +329,7 @@ func newInstallCmd() *cobra.Command {
 					Name: skill.Name, Path: targetPath, Installed: true, Scope: scope,
 				})
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "✓ Installed skill '%s' to %s\n", skill.Name, targetPath)
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "✓ Installed skill '%s' to %s\n", skill.Name, targetPath)
 			return nil
 		},
 	}
@@ -367,7 +367,7 @@ func newValidateCmd() *cobra.Command {
 						return rerr
 					}
 				} else {
-					fmt.Fprintf(w, "✗ Invalid skill: %v\n", err)
+					_, _ = fmt.Fprintf(w, "✗ Invalid skill: %v\n", err)
 				}
 				return fmt.Errorf("validate skill %q: %w", skillPath, err)
 			}
@@ -378,9 +378,9 @@ func newValidateCmd() *cobra.Command {
 				})
 			}
 
-			fmt.Fprintln(w, "✓ Valid Agent Skill")
-			fmt.Fprintf(w, "  Name:        %s\n", skill.Name)
-			fmt.Fprintf(w, "  Description: %s\n", skill.Description)
+			_, _ = fmt.Fprintln(w, "✓ Valid Agent Skill")
+			_, _ = fmt.Fprintf(w, "  Name:        %s\n", skill.Name)
+			_, _ = fmt.Fprintf(w, "  Description: %s\n", skill.Description)
 			return nil
 		},
 	}
@@ -506,21 +506,21 @@ func newSuggestCmd() *cobra.Command {
 			}
 
 			if len(suggestions) == 0 {
-				fmt.Fprintln(w, "No IDE skill paths detected.")
+				_, _ = fmt.Fprintln(w, "No IDE skill paths detected.")
 				return nil
 			}
 
-			fmt.Fprintln(w, "Detected IDE skill paths:")
-			fmt.Fprintln(w)
+			_, _ = fmt.Fprintln(w, "Detected IDE skill paths:")
+			_, _ = fmt.Fprintln(w)
 			for _, path := range suggestions {
-				fmt.Fprintf(w, "  %s\n", path)
+				_, _ = fmt.Fprintf(w, "  %s\n", path)
 			}
-			fmt.Fprintln(w)
-			fmt.Fprintln(w, "To add these paths, update ~/.config/aps/config.yaml:")
-			fmt.Fprintln(w)
-			fmt.Fprintln(w, "skill_sources:")
+			_, _ = fmt.Fprintln(w)
+			_, _ = fmt.Fprintln(w, "To add these paths, update ~/.config/aps/config.yaml:")
+			_, _ = fmt.Fprintln(w)
+			_, _ = fmt.Fprintln(w, "skill_sources:")
 			for _, path := range suggestions {
-				fmt.Fprintf(w, "  - %s\n", path)
+				_, _ = fmt.Fprintf(w, "  - %s\n", path)
 			}
 
 			return nil

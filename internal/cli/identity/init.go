@@ -78,9 +78,9 @@ Profile is supplied via the tool-level --profile global:
 				return renderDoc(w, format, initDoc{Profile: profileID, DID: did, KeyPath: keyPath})
 			}
 
-			fmt.Fprintf(w, "Identity initialized for profile: %s\n", profileID)
-			fmt.Fprintf(w, "DID:      %s\n", did)
-			fmt.Fprintf(w, "Key path: %s\n", keyPath)
+			_, _ = fmt.Fprintf(w, "Identity initialized for profile: %s\n", profileID)
+			_, _ = fmt.Fprintf(w, "DID:      %s\n", did)
+			_, _ = fmt.Fprintf(w, "Key path: %s\n", keyPath)
 
 			return nil
 		},

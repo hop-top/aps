@@ -42,8 +42,10 @@ func renderDoc(w io.Writer, format string, v any, redact bool) error {
 		body = logging.ApplyBytes(body)
 	}
 	if format == output.JSON {
-		_, err := w.Write(body)
-		return err
+		if _, err := w.Write(body); err != nil {
+			return fmt.Errorf("render a2a: %w", err)
+		}
+		return nil
 	}
 	// yaml: re-shape through the json document so field names match.
 	var generic any

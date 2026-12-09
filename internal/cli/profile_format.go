@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"io"
 	"strings"
 
@@ -74,7 +75,7 @@ type profilePathDoc struct {
 func profileLoadRecord(id string, extra func(*profileRecordDoc)) (any, error) {
 	p, err := core.LoadProfile(id)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("load profile %q: %w", id, err)
 	}
 	doc := profileRecordDoc{Profile: *p}
 	if extra != nil {

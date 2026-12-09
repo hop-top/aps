@@ -107,10 +107,10 @@ func runConflictResolve(
 
 	if strategy == "manual" && choice == "" {
 		// List events for the user to choose from.
-		fmt.Fprintln(pw, boldStyle.Render("Choose a winning event:"))
-		fmt.Fprintln(pw)
+		_, _ = fmt.Fprintln(pw, boldStyle.Render("Choose a winning event:"))
+		_, _ = fmt.Fprintln(pw)
 		for i, evt := range conflict.Events {
-			fmt.Fprintf(pw, "  %d. %s (device: %s, time: %s)\n",
+			_, _ = fmt.Fprintf(pw, "  %d. %s (device: %s, time: %s)\n",
 				i+1, evt.ID, evt.DeviceID,
 				evt.Timestamp.Format("15:04:05"))
 		}
@@ -118,11 +118,11 @@ func runConflictResolve(
 	}
 
 	// Show what will happen.
-	fmt.Fprintf(pw, "  Conflict:  %s\n", boldStyle.Render(conflictID))
-	fmt.Fprintf(pw, "  Resource:  %s\n", conflict.Resource)
-	fmt.Fprintf(pw, "  Strategy:  %s\n", strategy)
-	fmt.Fprintf(pw, "  Events:    %d conflicting versions\n", len(conflict.Events))
-	fmt.Fprintln(pw)
+	_, _ = fmt.Fprintf(pw, "  Conflict:  %s\n", boldStyle.Render(conflictID))
+	_, _ = fmt.Fprintf(pw, "  Resource:  %s\n", conflict.Resource)
+	_, _ = fmt.Fprintf(pw, "  Strategy:  %s\n", strategy)
+	_, _ = fmt.Fprintf(pw, "  Events:    %d conflicting versions\n", len(conflict.Events))
+	_, _ = fmt.Fprintln(pw)
 
 	if strategy == "lww" {
 		// Preview LWW winner.
@@ -133,16 +133,16 @@ func runConflictResolve(
 			}
 		}
 		if latest != nil {
-			fmt.Fprintf(pw, "  Winner:    %s (device: %s, latest write)\n",
+			_, _ = fmt.Fprintf(pw, "  Winner:    %s (device: %s, latest write)\n",
 				latest.ID, latest.DeviceID)
 		}
 	} else if choice != "" {
-		fmt.Fprintf(pw, "  Winner:    %s (manual choice)\n", choice)
+		_, _ = fmt.Fprintf(pw, "  Winner:    %s (manual choice)\n", choice)
 	}
 
 	if dryRun {
-		fmt.Fprintln(pw)
-		fmt.Fprintln(pw, dimStyle.Render("  No changes made. Remove --dry-run to apply."))
+		_, _ = fmt.Fprintln(pw)
+		_, _ = fmt.Fprintln(pw, dimStyle.Render("  No changes made. Remove --dry-run to apply."))
 		if jsonOut {
 			_, err := emit(cmd, map[string]string{
 				"conflict_id":  conflictID,
@@ -161,7 +161,7 @@ func runConflictResolve(
 			return err
 		}
 		if !confirmed {
-			fmt.Fprintln(pw, "  Cancelled.")
+			_, _ = fmt.Fprintln(pw, "  Cancelled.")
 			return nil
 		}
 	}

@@ -56,7 +56,7 @@ func writeDeleteResult(w io.Writer, format, profileID string) error {
 	if format != "" {
 		return renderDoc(w, format, deleteDoc{Profile: profileID, Deleted: true})
 	}
-	fmt.Fprintf(w, "Deleted profile %s from AGNTCY Directory\n", profileID)
+	_, _ = fmt.Fprintf(w, "Deleted profile %s from AGNTCY Directory\n", profileID)
 	return nil
 }
 
@@ -69,8 +69,8 @@ func writeRegisterResult(w io.Writer, format, profileID string, record map[strin
 	if err != nil {
 		return fmt.Errorf("failed to format record: %w", err)
 	}
-	fmt.Fprintf(w, "Registered profile %s with AGNTCY Directory\n", profileID)
-	fmt.Fprintf(w, "OASF Record:\n%s\n", formatted)
+	_, _ = fmt.Fprintf(w, "Registered profile %s with AGNTCY Directory\n", profileID)
+	_, _ = fmt.Fprintf(w, "OASF Record:\n%s\n", formatted)
 	return nil
 }
 
@@ -83,7 +83,7 @@ func writeShowRecord(w io.Writer, format string, record map[string]any) error {
 	if err != nil {
 		return fmt.Errorf("failed to format record: %w", err)
 	}
-	fmt.Fprintln(w, formatted)
+	_, _ = fmt.Fprintln(w, formatted)
 	return nil
 }
 
@@ -102,21 +102,21 @@ func writeDiscoverResults(w io.Writer, format string, results []discovery.Discov
 		return renderDoc(w, format, docs)
 	}
 	if len(results) == 0 {
-		fmt.Fprintln(w, "No agents found matching the query.")
+		_, _ = fmt.Fprintln(w, "No agents found matching the query.")
 		return nil
 	}
 
-	fmt.Fprintf(w, "Found %d agent(s):\n\n", len(results))
+	_, _ = fmt.Fprintf(w, "Found %d agent(s):\n\n", len(results))
 	for _, r := range results {
-		fmt.Fprintf(w, "  Name: %s\n", r.Name)
+		_, _ = fmt.Fprintf(w, "  Name: %s\n", r.Name)
 		if r.DID != "" {
-			fmt.Fprintf(w, "  DID:  %s\n", r.DID)
+			_, _ = fmt.Fprintf(w, "  DID:  %s\n", r.DID)
 		}
-		fmt.Fprintf(w, "  URL:  %s\n", r.Endpoint)
+		_, _ = fmt.Fprintf(w, "  URL:  %s\n", r.Endpoint)
 		if len(r.Capabilities) > 0 {
-			fmt.Fprintf(w, "  Caps: %v\n", r.Capabilities)
+			_, _ = fmt.Fprintf(w, "  Caps: %v\n", r.Capabilities)
 		}
-		fmt.Fprintln(w)
+		_, _ = fmt.Fprintln(w)
 	}
 	return nil
 }

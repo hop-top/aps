@@ -74,17 +74,17 @@ func runDetach(deviceID, workspaceID string, force, jsonOut bool) error {
 
 	if !force {
 		nw := noteWriter(jsonOut)
-		fmt.Fprintf(nw, "  Device:    %s\n", boldStyle.Render(deviceID))
-		fmt.Fprintf(nw, "  Workspace: %s\n", boldStyle.Render(workspaceID))
-		fmt.Fprintf(nw, "  Role:      %s\n", string(link.Permissions.Role))
-		fmt.Fprintf(nw, "  Status:    %s\n\n", string(link.Status))
+		_, _ = fmt.Fprintf(nw, "  Device:    %s\n", boldStyle.Render(deviceID))
+		_, _ = fmt.Fprintf(nw, "  Workspace: %s\n", boldStyle.Render(workspaceID))
+		_, _ = fmt.Fprintf(nw, "  Role:      %s\n", string(link.Permissions.Role))
+		_, _ = fmt.Fprintf(nw, "  Status:    %s\n\n", string(link.Status))
 
 		confirmed, err := prompt.Confirm("Detach this device?")
 		if err != nil {
 			return err
 		}
 		if !confirmed {
-			fmt.Fprintln(nw, "  Cancelled.")
+			_, _ = fmt.Fprintln(nw, "  Cancelled.")
 			if jsonOut {
 				return emitDoc(map[string]string{
 					"device_id":    deviceID,

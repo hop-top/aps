@@ -19,7 +19,7 @@ func writeCancelResult(w io.Writer, format, taskID, target string) error {
 	if format != "" {
 		return renderDoc(w, format, cancelDoc{TaskID: taskID, Target: target, Cancelled: true}, false)
 	}
-	fmt.Fprintf(w, "Task %s cancelled successfully\n", taskID)
+	_, _ = fmt.Fprintf(w, "Task %s cancelled successfully\n", taskID)
 	return nil
 }
 

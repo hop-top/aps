@@ -46,7 +46,7 @@ func GenerateDocsTo(dest string, log io.Writer) error {
 		if err := os.WriteFile(destPath, data, 0644); err != nil {
 			return fmt.Errorf("failed to write doc file %s: %w", destPath, err)
 		}
-		fmt.Fprintf(log, "Generated %s\n", destPath)
+		_, _ = fmt.Fprintf(log, "Generated %s\n", destPath)
 	}
 
 	return nil

@@ -169,13 +169,13 @@ func renderDoc(w io.Writer, format string, v any) error {
 func toGeneric(v any) (any, error) {
 	raw, err := json.Marshal(v)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("encode document: %w", err)
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	var out any
 	if err := dec.Decode(&out); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("decode document: %w", err)
 	}
 	return normalizeNumbers(out), nil
 }
@@ -213,12 +213,6 @@ func orEmpty[T any](s []T) []T {
 	return s
 }
 
-// note writes a human note to stderr, keeping stdout for the document
-// under a structured format.
-func note(cmd *cobra.Command, format string, a ...any) {
-	fmt.Fprintf(cmd.ErrOrStderr(), format, a...)
-}
-
 // addWorkspaceFlag is a no-op. --workspace is a persistent global flag
 // declared in cli.Config.Globals (T-0376). Subcommands read it via
 // cmd.Flags().GetString("workspace") which falls through to the
@@ -253,7 +247,7 @@ func addLimitFlag(cmd *cobra.Command) {
 // stderr when stdout is reserved for a structured document.
 func cancelled(cmd *cobra.Command, msg string) {
 	if structured(formatOf(cmd)) {
-		fmt.Fprintln(cmd.ErrOrStderr(), msg)
+		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), msg)
 		return
 	}
 	fmt.Println(msg)

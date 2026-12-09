@@ -131,19 +131,19 @@ func runPolicySet(
 	// Warn about allow-list with no devices.
 	if policy.Mode == multidevice.PolicyAllowList &&
 		len(policy.AllowDevices) == 0 {
-		fmt.Fprintf(note, "%s allow-list mode with no allowed devices. "+
+		_, _ = fmt.Fprintf(note, "%s allow-list mode with no allowed devices. "+
 			"No device will have access.\n",
 			warnStyle.Render("Warning:"))
-		fmt.Fprintln(note, dimStyle.Render("  Add devices with --add-allow <device-id>"))
-		fmt.Fprintln(note)
+		_, _ = fmt.Fprintln(note, dimStyle.Render("  Add devices with --add-allow <device-id>"))
+		_, _ = fmt.Fprintln(note)
 	}
 
 	// Show affected devices.
 	mgr := multidevice.NewManager()
 	links, _ := mgr.ListDeviceLinks(workspaceID)
 	if len(links) > 0 && mode != "" {
-		fmt.Fprintf(note, "  %d devices linked to this workspace.\n", len(links))
-		fmt.Fprintf(note, "  New policy mode: %s\n\n", policyModeBadge(mode))
+		_, _ = fmt.Fprintf(note, "  %d devices linked to this workspace.\n", len(links))
+		_, _ = fmt.Fprintf(note, "  New policy mode: %s\n\n", policyModeBadge(mode))
 	}
 
 	if err := multidevice.SavePolicy(workspaceID, policy); err != nil {
@@ -159,15 +159,15 @@ func runPolicySet(
 		})
 	}
 
-	fmt.Fprintf(w, "%s Policy updated for workspace '%s'\n",
+	_, _ = fmt.Fprintf(w, "%s Policy updated for workspace '%s'\n",
 		successStyle.Render("OK"), workspaceID)
-	fmt.Fprintf(w, "  Mode: %s\n", policyModeBadge(string(policy.Mode)))
+	_, _ = fmt.Fprintf(w, "  Mode: %s\n", policyModeBadge(string(policy.Mode)))
 
 	if len(policy.AllowDevices) > 0 {
-		fmt.Fprintf(w, "  Allow: %v\n", policy.AllowDevices)
+		_, _ = fmt.Fprintf(w, "  Allow: %v\n", policy.AllowDevices)
 	}
 	if len(policy.DenyDevices) > 0 {
-		fmt.Fprintf(w, "  Deny:  %v\n", policy.DenyDevices)
+		_, _ = fmt.Fprintf(w, "  Deny:  %v\n", policy.DenyDevices)
 	}
 
 	return nil

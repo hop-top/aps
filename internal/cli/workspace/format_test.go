@@ -155,9 +155,8 @@ type readCase struct {
 	// args builds the command; id is the seeded workspace ID.
 	args func(id string) []string
 	// prep runs extra setup and may return a per-run args rewriter data.
-	prep   func(t *testing.T, id string)
-	check  func(t *testing.T, doc any)
-	noJSON bool // command has no legacy --json flag
+	prep  func(t *testing.T, id string)
+	check func(t *testing.T, doc any)
 }
 
 func TestFormat_Reads(t *testing.T) {
@@ -413,7 +412,7 @@ func TestFormat_Writes(t *testing.T) {
 			args: func(id string) []string {
 				return []string{"remove", "bob", id, "--profile", "alice", "--force"}
 			},
-			check: func(t *testing.T, id string, doc any) {
+			check: func(t *testing.T, _ string, doc any) {
 				m := obj(t, doc)
 				if m["status"] != "removed" || m["agent"] != "bob" || m["actor"] != "alice" {
 					t.Errorf("remove doc: %v", m)
@@ -457,7 +456,7 @@ func TestFormat_Writes(t *testing.T) {
 			name:   "sync",
 			legacy: true,
 			args:   func(id string) []string { return []string{"sync", id, "--device", "dev-1"} },
-			check: func(t *testing.T, id string, doc any) {
+			check: func(t *testing.T, _ string, doc any) {
 				m := obj(t, doc)
 				hasKeys(t, m, "workspace_id", "device_id", "events_processed",
 					"duration_ms", "conflicts_detected", "auto_resolved", "manual_pending")
@@ -606,10 +605,14 @@ func seedConflict(t *testing.T, wsID, conflictID string) {
 		Resource:    "profile/alice",
 		DetectedAt:  now,
 		Events: []*multidevice.WorkspaceEvent{
-			{ID: "e1", WorkspaceID: wsID, DeviceID: "dev-1", Timestamp: now.Add(-time.Minute),
-				EventType: multidevice.EventProfileUpdated, Version: 1},
-			{ID: "e2", WorkspaceID: wsID, DeviceID: "dev-2", Timestamp: now,
-				EventType: multidevice.EventProfileUpdated, Version: 2},
+			{
+				ID: "e1", WorkspaceID: wsID, DeviceID: "dev-1", Timestamp: now.Add(-time.Minute),
+				EventType: multidevice.EventProfileUpdated, Version: 1,
+			},
+			{
+				ID: "e2", WorkspaceID: wsID, DeviceID: "dev-2", Timestamp: now,
+				EventType: multidevice.EventProfileUpdated, Version: 2,
+			},
 		},
 	}
 	if err := multidevice.NewConflictStore(wsID).Save(c); err != nil {

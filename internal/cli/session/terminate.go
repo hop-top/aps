@@ -98,7 +98,7 @@ audit reason that flows to the SessionStopped event payload.`,
 
 func terminateSession(ctx context.Context, sess *session.SessionInfo, force bool, timeout int) error {
 	format := structuredFormat()
-	fmt.Fprintf(noteWriter(format), "Terminating session %s...\n", sess.ID)
+	_, _ = fmt.Fprintf(noteWriter(format), "Terminating session %s...\n", sess.ID)
 
 	r := progress.FromContext(ctx)
 	phase := "terminate"

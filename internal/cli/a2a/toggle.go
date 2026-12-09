@@ -171,10 +171,10 @@ func enableA2A(w io.Writer, format string, profile *core.Profile, protocol, host
 		}, false)
 	}
 
-	fmt.Fprintf(w, "A2A enabled for profile: %s\n", profileID)
-	fmt.Fprintf(w, "Protocol binding: %s\n", protocol)
-	fmt.Fprintf(w, "Listen address: %s\n", listenAddr)
-	fmt.Fprintf(w, "Public endpoint: %s\n", publicEndpoint)
+	_, _ = fmt.Fprintf(w, "A2A enabled for profile: %s\n", profileID)
+	_, _ = fmt.Fprintf(w, "Protocol binding: %s\n", protocol)
+	_, _ = fmt.Fprintf(w, "Listen address: %s\n", listenAddr)
+	_, _ = fmt.Fprintf(w, "Public endpoint: %s\n", publicEndpoint)
 
 	return nil
 }
@@ -205,7 +205,7 @@ func disableA2A(w io.Writer, format string, profile *core.Profile) error {
 		return renderDoc(w, format, toggleDoc{Profile: profileID}, false)
 	}
 
-	fmt.Fprintf(w, "A2A disabled for profile: %s\n", profileID)
+	_, _ = fmt.Fprintf(w, "A2A disabled for profile: %s\n", profileID)
 
 	return nil
 }

@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"io"
 	"path/filepath"
 
 	"hop.top/aps/internal/core"
@@ -41,7 +40,7 @@ Idempotent overwrite: safe to rerun. No network calls.`,
 		// Under a structured format stdout holds only the document; the
 		// per-file progress lines go to stderr.
 		format := miscDocFormat(cmd)
-		var progress io.Writer = cmd.OutOrStdout()
+		progress := cmd.OutOrStdout()
 		if format != "" {
 			progress = cmd.ErrOrStderr()
 		}

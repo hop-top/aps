@@ -1,3 +1,4 @@
+// Package styles holds the shared terminal color and text styles of the aps CLI.
 package styles
 
 import (

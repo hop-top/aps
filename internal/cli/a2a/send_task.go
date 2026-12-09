@@ -84,11 +84,11 @@ Example:
 			if format := docFormat(cmd); format != "" {
 				return renderDoc(w, format, task, true)
 			}
-			fmt.Fprintf(w, "Task created/updated: %s\n", task.ID)
-			fmt.Fprintf(w, "Status: %s\n", task.Status.State)
+			_, _ = fmt.Fprintf(w, "Task created/updated: %s\n", task.ID)
+			_, _ = fmt.Fprintf(w, "Status: %s\n", task.Status.State)
 			if len(task.History) > 0 {
 				lastMsg := task.History[len(task.History)-1]
-				fmt.Fprintf(w, "Last message ID: %s\n", lastMsg.ID)
+				_, _ = fmt.Fprintf(w, "Last message ID: %s\n", lastMsg.ID)
 			}
 			return nil
 		},

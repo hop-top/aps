@@ -35,8 +35,9 @@ func formatEnv(t *testing.T, format string, extra map[string]any) {
 	t.Cleanup(func() { globals.SetViper(nil) })
 }
 
-// capture runs fn and returns what it wrote to stdout and stderr.
-func capture(t *testing.T, fn func()) (stdout, stderr string) {
+// capture runs fn and returns what it wrote to stdout; stderr is drained
+// so a stray write cannot block.
+func capture(t *testing.T, fn func()) (stdout string) {
 	t.Helper()
 	oldOut, oldErr := os.Stdout, os.Stderr
 	ro, wo, _ := os.Pipe()
@@ -56,17 +57,17 @@ func capture(t *testing.T, fn func()) (stdout, stderr string) {
 	_ = we.Close()
 	os.Stdout, os.Stderr = oldOut, oldErr
 	r := <-done
-	return r[0], r[1]
+	return r[0]
 }
 
-func runLeaf(t *testing.T, cmd *cobra.Command, args ...string) (string, string, error) {
+func runLeaf(t *testing.T, cmd *cobra.Command, args ...string) (string, error) {
 	t.Helper()
 	cmd.SetArgs(args)
 	cmd.SilenceUsage = true
 	cmd.SilenceErrors = true
 	var err error
-	out, errOut := capture(t, func() { err = cmd.Execute() })
-	return out, errOut, err
+	out := capture(t, func() { err = cmd.Execute() })
+	return out, err
 }
 
 // decodeDoc parses stdout as one document in the given format.
@@ -124,7 +125,7 @@ func seedMobile(t *testing.T, id, profile string, status mobile.PairingState) {
 	if err != nil {
 		t.Fatalf("registry: %v", err)
 	}
-	defer reg.Close()
+	defer func() { _ = reg.Close() }()
 	now := time.Now()
 	if err := reg.RegisterAdapter(&mobile.MobileAdapter{
 		AdapterID: id, ProfileID: profile, AdapterName: "Pixel", AdapterOS: "android",
@@ -140,7 +141,7 @@ func TestFormatCreate(t *testing.T) {
 		t.Run(m.name, func(t *testing.T) {
 			formatEnv(t, m.format, nil)
 			args := append([]string{"fmt-create", "--type", "messenger"}, m.flags...)
-			out, _, err := runLeaf(t, newCreateCmd(), args...)
+			out, err := runLeaf(t, newCreateCmd(), args...)
 			if err != nil {
 				t.Fatalf("create: %v", err)
 			}
@@ -162,7 +163,7 @@ func TestFormatStatus(t *testing.T) {
 		t.Run(m.name, func(t *testing.T) {
 			formatEnv(t, m.format, nil)
 			seedAdapter(t, "fmt-status", "messenger")
-			out, _, err := runLeaf(t, newStatusCmd(), append([]string{"fmt-status"}, m.flags...)...)
+			out, err := runLeaf(t, newStatusCmd(), append([]string{"fmt-status"}, m.flags...)...)
 			if err != nil {
 				t.Fatalf("status: %v", err)
 			}
@@ -178,7 +179,7 @@ func TestFormatStatusHumanUnchanged(t *testing.T) {
 	for _, f := range []string{"", "table"} {
 		formatEnv(t, f, nil)
 		seedAdapter(t, "fmt-human", "messenger")
-		out, _, err := runLeaf(t, newStatusCmd(), "fmt-human")
+		out, err := runLeaf(t, newStatusCmd(), "fmt-human")
 		if err != nil {
 			t.Fatalf("status: %v", err)
 		}
@@ -197,7 +198,7 @@ func TestFormatLinkAddAndDelete(t *testing.T) {
 			formatEnv(t, m.format, nil)
 			seedAdapter(t, "fmt-link", "protocol")
 
-			out, _, err := runLeaf(t, newLinkAddCmd(), append([]string{"fmt-link"}, m.flags...)...)
+			out, err := runLeaf(t, newLinkAddCmd(), append([]string{"fmt-link"}, m.flags...)...)
 			if err == nil {
 				t.Fatal("link add without --profile should still fail")
 			}
@@ -205,7 +206,7 @@ func TestFormatLinkAddAndDelete(t *testing.T) {
 
 			formatEnv(t, m.format, map[string]any{"profile": "noor"})
 			seedAdapter(t, "fmt-link", "protocol")
-			out, _, err = runLeaf(t, newLinkAddCmd(), append([]string{"fmt-link"}, m.flags...)...)
+			out, err = runLeaf(t, newLinkAddCmd(), append([]string{"fmt-link"}, m.flags...)...)
 			if err != nil {
 				t.Fatalf("link add: %v", err)
 			}
@@ -214,7 +215,7 @@ func TestFormatLinkAddAndDelete(t *testing.T) {
 				t.Errorf("link add doc = %v", doc)
 			}
 
-			out, _, err = runLeaf(t, newLinkDeleteCmd(), append([]string{"fmt-link"}, m.flags...)...)
+			out, err = runLeaf(t, newLinkDeleteCmd(), append([]string{"fmt-link"}, m.flags...)...)
 			if err != nil {
 				t.Fatalf("link delete: %v", err)
 			}
@@ -229,7 +230,7 @@ func TestFormatLinkAddAndDelete(t *testing.T) {
 func TestFormatLinkDryRunIsOneDocument(t *testing.T) {
 	formatEnv(t, "json", map[string]any{"profile": "noor", "kit.dry_run": true})
 	seedAdapter(t, "fmt-dry", "protocol")
-	out, _, err := runLeaf(t, newLinkAddCmd(), "fmt-dry")
+	out, err := runLeaf(t, newLinkAddCmd(), "fmt-dry")
 	if err != nil {
 		t.Fatalf("link add --dry-run: %v", err)
 	}
@@ -246,7 +247,7 @@ func TestFormatApproveRejectRevokePending(t *testing.T) {
 			seedMobile(t, "dev-a", "noor", mobile.PairingStatePending)
 			seedMobile(t, "dev-b", "noor", mobile.PairingStatePending)
 
-			out, _, err := runLeaf(t, newPendingCmd(), m.flags...)
+			out, err := runLeaf(t, newPendingCmd(), m.flags...)
 			if err != nil {
 				t.Fatalf("pending: %v", err)
 			}
@@ -258,7 +259,7 @@ func TestFormatApproveRejectRevokePending(t *testing.T) {
 				t.Errorf("pending row = %v", rows[0])
 			}
 
-			out, _, err = runLeaf(t, newApproveCmd(), append([]string{"dev-a"}, m.flags...)...)
+			out, err = runLeaf(t, newApproveCmd(), append([]string{"dev-a"}, m.flags...)...)
 			if err != nil {
 				t.Fatalf("approve: %v", err)
 			}
@@ -267,7 +268,7 @@ func TestFormatApproveRejectRevokePending(t *testing.T) {
 				t.Errorf("approve doc = %v", doc)
 			}
 
-			out, _, err = runLeaf(t, newRejectCmd(), append([]string{"dev-b"}, m.flags...)...)
+			out, err = runLeaf(t, newRejectCmd(), append([]string{"dev-b"}, m.flags...)...)
 			if err != nil {
 				t.Fatalf("reject: %v", err)
 			}
@@ -276,7 +277,7 @@ func TestFormatApproveRejectRevokePending(t *testing.T) {
 				t.Errorf("reject doc = %v", doc)
 			}
 
-			out, _, err = runLeaf(t, newRevokeCmd(), append([]string{"dev-a", "--force"}, m.flags...)...)
+			out, err = runLeaf(t, newRevokeCmd(), append([]string{"dev-a", "--force"}, m.flags...)...)
 			if err != nil {
 				t.Fatalf("revoke: %v", err)
 			}
@@ -286,7 +287,7 @@ func TestFormatApproveRejectRevokePending(t *testing.T) {
 			}
 
 			// no pending device left: structured output is still a document.
-			out, _, err = runLeaf(t, newPendingCmd(), m.flags...)
+			out, err = runLeaf(t, newPendingCmd(), m.flags...)
 			if err != nil {
 				t.Fatalf("pending (empty): %v", err)
 			}
@@ -300,7 +301,7 @@ func TestFormatApproveRejectRevokePending(t *testing.T) {
 
 func TestFormatApproveAllEmptyAndRevokeAllEmpty(t *testing.T) {
 	formatEnv(t, "json", map[string]any{"profile": "noor"})
-	out, _, err := runLeaf(t, newApproveCmd(), "--all")
+	out, err := runLeaf(t, newApproveCmd(), "--all")
 	if err != nil {
 		t.Fatalf("approve --all: %v", err)
 	}
@@ -308,7 +309,7 @@ func TestFormatApproveAllEmptyAndRevokeAllEmpty(t *testing.T) {
 	if doc["approved"] != float64(0) || doc["profile"] != "noor" {
 		t.Errorf("approve --all doc = %v", doc)
 	}
-	out, _, err = runLeaf(t, newRevokeCmd(), "--all", "--force")
+	out, err = runLeaf(t, newRevokeCmd(), "--all", "--force")
 	if err != nil {
 		t.Fatalf("revoke --all: %v", err)
 	}
@@ -321,7 +322,7 @@ func TestFormatApproveAllEmptyAndRevokeAllEmpty(t *testing.T) {
 func TestFormatApproveHumanUnchanged(t *testing.T) {
 	formatEnv(t, "table", map[string]any{"profile": "noor"})
 	seedMobile(t, "dev-h", "noor", mobile.PairingStatePending)
-	out, _, err := runLeaf(t, newApproveCmd(), "dev-h")
+	out, err := runLeaf(t, newApproveCmd(), "dev-h")
 	if err != nil {
 		t.Fatalf("approve: %v", err)
 	}
@@ -334,7 +335,7 @@ func TestFormatAttachAndPresence(t *testing.T) {
 	for _, m := range formatModes {
 		t.Run(m.name, func(t *testing.T) {
 			formatEnv(t, m.format, map[string]any{"workspace": "ws-1"})
-			out, _, err := runLeaf(t, newAttachCmd(), append([]string{"dev-1", "--role", "viewer"}, m.flags...)...)
+			out, err := runLeaf(t, newAttachCmd(), append([]string{"dev-1", "--role", "viewer"}, m.flags...)...)
 			if err != nil {
 				t.Fatalf("attach: %v", err)
 			}
@@ -343,7 +344,7 @@ func TestFormatAttachAndPresence(t *testing.T) {
 				t.Errorf("attach doc empty: %q", out)
 			}
 
-			out, _, err = runLeaf(t, newPresenceCmd(), m.flags...)
+			out, err = runLeaf(t, newPresenceCmd(), m.flags...)
 			if err != nil {
 				t.Fatalf("presence: %v", err)
 			}
@@ -352,7 +353,7 @@ func TestFormatAttachAndPresence(t *testing.T) {
 				t.Errorf("presence = %q, want one dev-1 row", out)
 			}
 
-			out, _, err = runLeaf(t, newPresenceCmd(), append([]string{"ws-empty"}, m.flags...)...)
+			out, err = runLeaf(t, newPresenceCmd(), append([]string{"ws-empty"}, m.flags...)...)
 			if err != nil {
 				t.Fatalf("presence (empty): %v", err)
 			}
@@ -369,7 +370,7 @@ func TestFormatChannelsEmpty(t *testing.T) {
 		t.Run(m.name, func(t *testing.T) {
 			formatEnv(t, m.format, nil)
 			seedAdapter(t, "fmt-chan", "messenger")
-			out, _, err := runLeaf(t, newChannelsCmd(), append([]string{"fmt-chan"}, m.flags...)...)
+			out, err := runLeaf(t, newChannelsCmd(), append([]string{"fmt-chan"}, m.flags...)...)
 			if err != nil {
 				t.Fatalf("channels: %v", err)
 			}
@@ -400,7 +401,7 @@ func TestFormatRuntimeDocuments(t *testing.T) {
 			}
 			for name, fn := range cases {
 				var err error
-				out, _ := capture(t, func() { err = fn() })
+				out := capture(t, func() { err = fn() })
 				if err != nil {
 					t.Fatalf("%s: %v", name, err)
 				}
@@ -450,7 +451,7 @@ func TestStructuredFormatResolution(t *testing.T) {
 func TestFormatMessengerMirror(t *testing.T) {
 	formatEnv(t, "json", nil)
 	seedAdapter(t, "fmt-mirror", "messenger")
-	out, _, err := runLeaf(t, NewMessengerCmd(), "status", "fmt-mirror")
+	out, err := runLeaf(t, NewMessengerCmd(), "status", "fmt-mirror")
 	if err != nil {
 		t.Fatalf("messenger status: %v", err)
 	}

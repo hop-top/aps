@@ -291,10 +291,10 @@ func parseSinceDuration(s string) (time.Time, error) {
 // single json line, or a yaml document separated by "---".
 func printFollowEvent(cmd *cobra.Command, format string, evt *multidevice.WorkspaceEvent) {
 	if format == output.YAML {
-		fmt.Fprintln(cmd.OutOrStdout(), "---")
+		_, _ = fmt.Fprintln(cmd.OutOrStdout(), "---")
 		_ = renderDoc(cmd.OutOrStdout(), format, evt)
 		return
 	}
 	data, _ := json.Marshal(evt)
-	fmt.Fprintln(cmd.OutOrStdout(), string(data))
+	_, _ = fmt.Fprintln(cmd.OutOrStdout(), string(data))
 }

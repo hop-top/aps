@@ -86,7 +86,7 @@ func detachFromSession(registry *session.SessionRegistry, sessionID string) erro
 	}
 
 	format := structuredFormat()
-	fmt.Fprintf(noteWriter(format), "Detaching from session %s\n", sessionID)
+	_, _ = fmt.Fprintf(noteWriter(format), "Detaching from session %s\n", sessionID)
 
 	cmd := exec.Command(tmuxPath, "-S", sess.TmuxSocket, "detach-client", "-s", sess.ID)
 	if err := cmd.Run(); err != nil {
@@ -123,7 +123,7 @@ func detachAll(registry *session.SessionRegistry) error {
 			if err := cmd.Run(); err == nil {
 				detached++
 				ids = append(ids, sess.ID)
-				fmt.Fprintf(noteWriter(format), "Detached from session %s\n", sess.ID)
+				_, _ = fmt.Fprintf(noteWriter(format), "Detached from session %s\n", sess.ID)
 			}
 		}
 	}

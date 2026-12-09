@@ -128,12 +128,12 @@ func enableObservability(w io.Writer, format string, profile *core.Profile, expo
 		})
 	}
 
-	fmt.Fprintf(w, "Observability enabled for profile: %s\n", profileID)
-	fmt.Fprintf(w, "Exporter: %s\n", exporter)
+	_, _ = fmt.Fprintf(w, "Observability enabled for profile: %s\n", profileID)
+	_, _ = fmt.Fprintf(w, "Exporter: %s\n", exporter)
 	if endpoint != "" {
-		fmt.Fprintf(w, "Endpoint: %s\n", endpoint)
+		_, _ = fmt.Fprintf(w, "Endpoint: %s\n", endpoint)
 	}
-	fmt.Fprintf(w, "Sampling rate: %.2f\n", samplingRate)
+	_, _ = fmt.Fprintf(w, "Sampling rate: %.2f\n", samplingRate)
 
 	return nil
 }
@@ -160,7 +160,7 @@ func disableObservability(w io.Writer, format string, profile *core.Profile) err
 		return renderDoc(w, format, toggleDoc{Profile: profileID})
 	}
 
-	fmt.Fprintf(w, "Observability disabled for profile: %s\n", profileID)
+	_, _ = fmt.Fprintf(w, "Observability disabled for profile: %s\n", profileID)
 
 	return nil
 }
