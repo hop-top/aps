@@ -107,8 +107,9 @@ func pageOf(cmd *cobra.Command, link func(string) string) (string, error) {
 // (Synopsis, Options, ...) sit one level under its heading.
 func renderGroup(root *cobra.Command, name string) (string, error) {
 	var group *cobra.Command
-	var names []string
-	for _, c := range sortedChildren(root) {
+	kids := sortedChildren(root)
+	names := make([]string, 0, len(kids))
+	for _, c := range kids {
 		names = append(names, c.Name())
 		if c.Name() == name {
 			group = c
@@ -220,18 +221,19 @@ func checkFiles(root *cobra.Command, dir string) []string {
 // initFiles writes the stub for every top-level command that has no
 // file yet; existing files are never touched.
 func initFiles(root *cobra.Command, dir string) ([]string, error) {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return nil, err
+	if err := os.MkdirAll(dir, 0o750); err != nil { //nolint:gosec // dir is a developer-supplied docs path for this build tool
+		return nil, fmt.Errorf("creating %s: %w", dir, err)
 	}
 	var created []string
 	for _, c := range sortedChildren(root) {
 		path := filepath.Join(dir, c.Name()+".md")
-		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		// Committed, world-readable docs page: not a secret.
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644) //nolint:gosec // docs page committed to git, readable by design
 		if os.IsExist(err) {
 			continue
 		}
 		if err != nil {
-			return created, err
+			return created, fmt.Errorf("creating %s: %w", path, err)
 		}
 		_, werr := f.WriteString(stubFor(c.Name()))
 		if cerr := f.Close(); werr == nil {
