@@ -59,6 +59,9 @@ uma engine instead of the aps-native provider; pick the provider with
 accepted and warned about on stderr, once per flag; the service is still added.
 --format json, --format yaml and --quiet silence the warning.
 
+--format json or --format yaml prints one document for the added service
+(or the dry run) instead of the key: value lines.
+
 ```
 aps service add <service-id> --type <type-or-adapter-alias> --profile <profile-id> [flags]
 ```
@@ -276,6 +279,8 @@ endpoints.
 
 Read-only: no service state mutation. Idempotent.
 
+--format json or --format yaml prints one document instead of the key: value lines.
+
 ```
 aps service routes <service-id> [flags]
 ```
@@ -322,6 +327,8 @@ header, token/secret env names, timestamp and replay headers, or
 Read-only: loads the service record from the service store and
 prints it. Idempotent.
 
+--format json or --format yaml prints one document instead of the key: value lines.
+
 ```
 aps service show <service-id> [flags]
 ```
@@ -363,6 +370,9 @@ APS serves message services through the shared protocol server. This command
 validates the selected service, reports its reachable webhook URL, starts the
 same mounted service routes as aps serve, and runs in the foreground until
 interrupted.
+
+--format json or --format yaml prints the startup details as one document
+before the server starts.
 
 ```
 aps service start <service-id> [flags]
@@ -411,6 +421,8 @@ The --base-url flag overrides the default http://127.0.0.1:8080
 public base used to render reachable URLs. Read-only: no service
 or upstream state is touched. Idempotent.
 
+--format json or --format yaml prints one document instead of the key: value lines.
+
 ```
 aps service status <service-id> [flags]
 ```
@@ -455,6 +467,8 @@ process" instruction rather than sending any signal itself.
 
 Read-only: loads the service record to confirm the id exists,
 then prints the lifecycle hint. Idempotent.
+
+--format json or --format yaml prints one document instead of the key: value lines.
 
 ```
 aps service stop <service-id> [flags]
@@ -510,6 +524,8 @@ the default is 5s.
 
 Read-only on aps state; --probe makes a live outbound HTTP call
 each invocation so the kit-level idempotency tag is Conditional.
+
+--format json or --format yaml prints one document instead of the key: value lines.
 
 ```
 aps service test <service-id> [flags]

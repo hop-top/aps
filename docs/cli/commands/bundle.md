@@ -263,6 +263,8 @@ bundle list uses: user overrides at aps/bundles/<name>.yaml under
 the user config directory win over built-ins shipped with the
 binary. Pass --resolved to apply the inheritance chain and print
 the merged result instead of the raw record.
+--format json prints the same record as one JSON object; yaml (and
+the default) print the YAML shown here.
 
 Read-only: no state mutation. Idempotent.
 

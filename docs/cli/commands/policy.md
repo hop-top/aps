@@ -58,7 +58,8 @@ List the multidevice policy attached to the given workspace.
 
 Reads the policy via multidevice.LoadPolicy(workspace-id) and renders the
 mode plus per-device allow/deny rows as a styled table on a TTY. --json
-emits the raw policy.Policy struct for structured callers. Read-only: no
+emits the policy as one document (workspace_id, mode, allow_devices,
+deny_devices); --format json|yaml does the same. Read-only: no
 state mutation, no network calls. Missing or unparseable policies return
 the underlying error rather than an empty table.
 

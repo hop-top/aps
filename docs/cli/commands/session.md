@@ -109,6 +109,8 @@ backing tmux server. Tmux teardown failures (server already gone,
 benign races) are logged as warnings but do not abort the
 registry unregister — the session is going away regardless. The
 user is prompted for confirmation unless --force is passed.
+--format json or --format yaml prints one document ({id, deleted})
+instead of the confirmation line.
 
 Before the registry write, the command publishes a synchronous
 policy pre-persisted event on the kit policy bus with Op=delete
@@ -176,6 +178,8 @@ terminating it. The target session is identified by [session-id]
 or, with --all, every active session in the registry is detached
 in one pass. The session itself keeps running on the backing tmux
 server and can be re-attached later via aps session attach.
+--format json or --format yaml prints one document ({detached, count,
+sessions}) instead of the progress lines.
 
 Local mutation against the tmux server only — no registry state
 changes. Idempotent: an already-detached session stays detached
@@ -230,10 +234,11 @@ logging redactor before render, so OPENAI_API_KEY, GITHUB_TOKEN,
 and other tokens propagated by the session builder are masked in
 both the table and JSON outputs.
 
-The default output is a styled property/value table; --json
-switches to a JSON dump of the full SessionInfo struct and
---pretty indents that JSON. Read-only: no state mutation.
-Idempotent.
+The default output is a styled property/value table. --format json
+or --format yaml renders the full SessionInfo record as one
+document; --json is the legacy compact JSON dump (--pretty indents
+it), and --format wins when both are given. Read-only: no state
+mutation. Idempotent.
 
 ```
 aps session inspect <session-id> [flags]
@@ -243,7 +248,7 @@ aps session inspect <session-id> [flags]
 
 ```
   -h, --help[=true|false]     help for inspect
-      --json[=true|false]     Output in JSON format
+      --json[=true|false]     Compact JSON dump; --format json|yaml takes precedence
       --pretty[=true|false]   Pretty-print JSON output
 ```
 
@@ -381,7 +386,9 @@ Terminate a session gracefully
 
 ### Synopsis
 
-Tear down a running session and its tmux server. The default
+Tear down a running session and its tmux server. --format json or
+--format yaml prints one document ({id, terminated, status, warnings})
+and moves the progress line to stderr. The default
 graceful path asks tmux to kill the session (which sends SIGHUP to
 the inner shell), waits up to --timeout seconds (default 10) for
 the inner PID to exit, and escalates to SIGKILL if the deadline

@@ -650,7 +650,8 @@ List the secret names of a profile (never values)
 #### Synopsis
 
 Print the names of the secrets in the profile's secret store, one per
-line, sorted. Values are never printed.
+line, sorted. Values are never printed. With --format json|yaml it
+prints a list of {profile, name} records, [] when there are none.
 
 Profile: the optional first argument; without it --profile, then
 $APS_PROFILE, then the user name ($USER, $USERNAME on Windows), first match
@@ -899,9 +900,9 @@ the profile completes evaluated tasks.
 
 Filters: --domain scopes the score block (and history, when
 shown) to a single trust domain; without it, every entry in
-core.TrustDomains is rendered. --json switches to a structured
-emission shaped {roles, scores, history?}; otherwise the styled
-table renderer is used.
+core.TrustDomains is rendered. --format json|yaml (or the older
+--json) switches to a structured emission shaped {roles, scores,
+history?}; otherwise the styled table renderer is used.
 
 Read-only: loads profile.yaml and projects the trust ledger.
 Idempotent.

@@ -100,7 +100,7 @@ aps adapter approve <device-id> [flags]
 ```
       --all[=true|false]    Approve all pending devices
   -h, --help[=true|false]   help for approve
-      --json[=true|false]   JSON output
+      --json[=true|false]   Same as --format json (--format wins when both are given)
   -n, --note string         Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
 ```
 
@@ -144,7 +144,7 @@ aps adapter attach <device-id> [flags]
 
 ```
   -h, --help[=true|false]   help for attach
-      --json[=true|false]   JSON output
+      --json[=true|false]   Same as --format json (--format wins when both are given)
   -n, --note string         Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
       --role string         Device role: owner, collaborator, viewer (default "viewer")
 ```
@@ -184,7 +184,7 @@ aps adapter channels <messenger> [flags]
 
 ```
   -h, --help[=true|false]   help for channels
-      --json[=true|false]   JSON output
+      --json[=true|false]   Same as --format json (--format wins when both are given)
 ```
 
 ### Options inherited from parent commands
@@ -239,7 +239,7 @@ aps adapter create <name> [flags]
 
 ```
   -h, --help[=true|false]   help for create
-      --json[=true|false]   JSON output
+      --json[=true|false]   Same as --format json (--format wins when both are given)
   -n, --note string         Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
       --strategy string     Loading strategy (subprocess, script, builtin)
       --type string         Device type (messenger, protocol, mobile, desktop, sense, actuator, scheduler)
@@ -295,7 +295,7 @@ aps adapter detach <device-id> [flags]
       --force[=true|false]       Skip confirmation prompt
   -h, --help[=true|false]        help for detach
       --idempotency-key string   Idempotency key for replay. Same key + same tool replays the recorded output.
-      --json[=true|false]        JSON output
+      --json[=true|false]        Same as --format json (--format wins when both are given)
   -n, --note string              Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
 ```
 
@@ -458,7 +458,7 @@ aps adapter link add <device> [flags]
       --add-mapping string      Add a single channel=action mapping to an existing link
       --default-action string   Set default action for unmapped channels
   -h, --help[=true|false]       help for add
-      --json[=true|false]       JSON output
+      --json[=true|false]       Same as --format json (--format wins when both are given)
       --mapping strings         Channel=Action mapping (messenger devices only, repeatable)
   -n, --note string             Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
       --remove-mapping string   Remove a mapping by channel ID from an existing link
@@ -517,7 +517,7 @@ aps adapter link delete <device> [flags]
 
 ```
   -h, --help[=true|false]   help for delete
-      --json[=true|false]   JSON output
+      --json[=true|false]   Same as --format json (--format wins when both are given)
   -n, --note string         Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
 ```
 
@@ -735,7 +735,7 @@ aps adapter messenger channels <messenger> [flags]
 
 ```
   -h, --help[=true|false]   help for channels
-      --json[=true|false]   JSON output
+      --json[=true|false]   Same as --format json (--format wins when both are given)
 ```
 
 #### Options inherited from parent commands
@@ -790,7 +790,7 @@ aps adapter messenger create <name> [flags]
 
 ```
   -h, --help[=true|false]   help for create
-      --json[=true|false]   JSON output
+      --json[=true|false]   Same as --format json (--format wins when both are given)
   -n, --note string         Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
       --strategy string     Loading strategy (subprocess, script, builtin)
       --type string         Device type (messenger, protocol, mobile, desktop, sense, actuator, scheduler)
@@ -891,7 +891,7 @@ aps adapter messenger link add <device> [flags]
       --add-mapping string      Add a single channel=action mapping to an existing link
       --default-action string   Set default action for unmapped channels
   -h, --help[=true|false]       help for add
-      --json[=true|false]       JSON output
+      --json[=true|false]       Same as --format json (--format wins when both are given)
       --mapping strings         Channel=Action mapping (messenger devices only, repeatable)
   -n, --note string             Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
       --remove-mapping string   Remove a mapping by channel ID from an existing link
@@ -950,7 +950,7 @@ aps adapter messenger link delete <device> [flags]
 
 ```
   -h, --help[=true|false]   help for delete
-      --json[=true|false]   JSON output
+      --json[=true|false]   Same as --format json (--format wins when both are given)
   -n, --note string         Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
 ```
 
@@ -1141,7 +1141,7 @@ aps adapter messenger start <name> [flags]
 
 ```
   -h, --help[=true|false]   help for start
-      --json[=true|false]   JSON output
+      --json[=true|false]   Same as --format json (--format wins when both are given)
   -n, --note string         Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
 ```
 
@@ -1177,8 +1177,9 @@ and the list of profiles the device is linked to. Failed-state
 devices also show the captured LastError and a hint pointing at
 aps adapter logs <name>. --json emits the same fields as a
 structured payload; --verbose (root global) is plumbed through
-for future expansion. Output respects only the local --json flag
-because the human view is hand-rendered with styled badges.
+for future expansion. Output respects the root --format flag (json | yaml);
+the local --json flag is the same as --format json, and --format wins
+when both are given. The human view is hand-rendered with styled badges.
 
 Read-only: no state mutation. Idempotent.
 
@@ -1190,7 +1191,7 @@ aps adapter messenger status <name> [flags]
 
 ```
   -h, --help[=true|false]   help for status
-      --json[=true|false]   JSON output
+      --json[=true|false]   Same as --format json (--format wins when both are given)
 ```
 
 #### Options inherited from parent commands
@@ -1222,7 +1223,7 @@ Terminate the runtime for the named adapter device.
 Default behavior sends SIGTERM and waits for graceful shutdown;
 --force escalates to SIGKILL. When the device is linked to one
 or more profiles, the command prints the linked-profile list and
-prompts for confirmation before stopping (suppressed under --json
+prompts for confirmation before stopping (suppressed under --json, --format json|yaml
 or --force).
 
 --json emits the structured outcome instead of the human
@@ -1247,7 +1248,7 @@ aps adapter messenger stop <name> [flags]
 ```
       --force[=true|false]   Force stop (SIGKILL)
   -h, --help[=true|false]    help for stop
-      --json[=true|false]    JSON output
+      --json[=true|false]    Same as --format json (--format wins when both are given)
   -n, --note string          Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
 ```
 
@@ -1288,7 +1289,7 @@ aps adapter messenger test <messenger> [flags]
       --channel string           Channel ID (defaults to first mapped channel)
   -h, --help[=true|false]        help for test
       --idempotency-key string   Idempotency key for replay. Same key + same tool replays the recorded output.
-      --json[=true|false]        JSON output
+      --json[=true|false]        Same as --format json (--format wins when both are given)
       --message string           Test message content (default "test query")
       --send[=true|false]        Actually deliver the test message
       --timeout duration         Pipeline timeout (default 30s)
@@ -1392,7 +1393,7 @@ aps adapter pending [flags]
 
 ```
   -h, --help[=true|false]   help for pending
-      --json[=true|false]   JSON output
+      --json[=true|false]   Same as --format json (--format wins when both are given)
 ```
 
 ### Options inherited from parent commands
@@ -1481,7 +1482,7 @@ aps adapter permissions set <device-id> [flags]
       --can-manage[=true|false]    Override: allow manage access
       --can-write[=true|false]     Override: allow write access
   -h, --help[=true|false]          help for set
-      --json[=true|false]          JSON output
+      --json[=true|false]          Same as --format json (--format wins when both are given)
       --rate-limit int             Rate limit (requests per minute, 0 = unlimited)
       --role string                Set role: owner, collaborator, viewer
       --show[=true|false]          Show current permissions without changes
@@ -1524,7 +1525,7 @@ aps adapter presence [workspace-id] [flags]
 
 ```
   -h, --help[=true|false]   help for presence
-      --json[=true|false]   JSON output
+      --json[=true|false]   Same as --format json (--format wins when both are given)
 ```
 
 ### Options inherited from parent commands
@@ -1573,7 +1574,7 @@ aps adapter reject <device-id> [flags]
 
 ```
   -h, --help[=true|false]   help for reject
-      --json[=true|false]   JSON output
+      --json[=true|false]   Same as --format json (--format wins when both are given)
   -n, --note string         Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
 ```
 
@@ -1628,7 +1629,7 @@ aps adapter revoke [device-id] [flags]
       --force[=true|false]       Skip confirmation
   -h, --help[=true|false]        help for revoke
       --idempotency-key string   Idempotency key for replay. Same key + same tool replays the recorded output.
-      --json[=true|false]        JSON output
+      --json[=true|false]        Same as --format json (--format wins when both are given)
   -n, --note string              Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
 ```
 
@@ -1685,7 +1686,7 @@ aps adapter start <name> [flags]
 
 ```
   -h, --help[=true|false]   help for start
-      --json[=true|false]   JSON output
+      --json[=true|false]   Same as --format json (--format wins when both are given)
   -n, --note string         Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
 ```
 
@@ -1721,8 +1722,9 @@ and the list of profiles the device is linked to. Failed-state
 devices also show the captured LastError and a hint pointing at
 aps adapter logs <name>. --json emits the same fields as a
 structured payload; --verbose (root global) is plumbed through
-for future expansion. Output respects only the local --json flag
-because the human view is hand-rendered with styled badges.
+for future expansion. Output respects the root --format flag (json | yaml);
+the local --json flag is the same as --format json, and --format wins
+when both are given. The human view is hand-rendered with styled badges.
 
 Read-only: no state mutation. Idempotent.
 
@@ -1734,7 +1736,7 @@ aps adapter status <name> [flags]
 
 ```
   -h, --help[=true|false]   help for status
-      --json[=true|false]   JSON output
+      --json[=true|false]   Same as --format json (--format wins when both are given)
 ```
 
 ### Options inherited from parent commands
@@ -1766,7 +1768,7 @@ Terminate the runtime for the named adapter device.
 Default behavior sends SIGTERM and waits for graceful shutdown;
 --force escalates to SIGKILL. When the device is linked to one
 or more profiles, the command prints the linked-profile list and
-prompts for confirmation before stopping (suppressed under --json
+prompts for confirmation before stopping (suppressed under --json, --format json|yaml
 or --force).
 
 --json emits the structured outcome instead of the human
@@ -1791,7 +1793,7 @@ aps adapter stop <name> [flags]
 ```
       --force[=true|false]   Force stop (SIGKILL)
   -h, --help[=true|false]    help for stop
-      --json[=true|false]    JSON output
+      --json[=true|false]    Same as --format json (--format wins when both are given)
   -n, --note string          Audit note (recorded against the bus event payload and exposed to policy engine via context.note)
 ```
 
@@ -1832,7 +1834,7 @@ aps adapter test <messenger> [flags]
       --channel string           Channel ID (defaults to first mapped channel)
   -h, --help[=true|false]        help for test
       --idempotency-key string   Idempotency key for replay. Same key + same tool replays the recorded output.
-      --json[=true|false]        JSON output
+      --json[=true|false]        Same as --format json (--format wins when both are given)
       --message string           Test message content (default "test query")
       --send[=true|false]        Actually deliver the test message
       --timeout duration         Pipeline timeout (default 30s)

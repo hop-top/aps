@@ -122,8 +122,9 @@ Show voice backend service status
 #### Synopsis
 
 Print the voice backend daemon's running state: "running"
-if the manager reports the process is up, "stopped" otherwise.
-Used as a quick liveness probe before invoking aps voice start.
+if the manager reports the process is up, "stopped" otherwise;
+with --format json or yaml, one document (state, running). Used as
+a quick liveness probe before invoking aps voice start.
 
 Read-only: no daemon state mutation. Idempotent.
 
