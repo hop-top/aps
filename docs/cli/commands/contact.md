@@ -156,7 +156,8 @@ Search contacts
 Search contacts via the configured contacts adapter. The query
 argument is forwarded verbatim to the adapter, which decides what
 fields to match (name, email, org, etc.). Output is the raw adapter
-response.
+response; under --format json|yaml it is one {action, query, result}
+document carrying the adapter output.
 
 The --profile global selects which profile's adapter configuration
 handles the search. Read-only: idempotent.
@@ -297,7 +298,8 @@ Show contact detail
 Show the full vCard body for a single contact identified by id
 via the configured contacts adapter. Output is the raw adapter
 response (typically vCard text) rather than the projected row shape
-used by aps contact list. The --profile global selects which
+used by aps contact list; under --format json|yaml it is one
+{action, id, result} document carrying the adapter output. The --profile global selects which
 profile's adapter configuration handles the request.
 
 Read-only: queries the upstream addressbook; idempotent.
