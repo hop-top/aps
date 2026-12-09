@@ -55,7 +55,7 @@ attach an audit reason that flows to the SessionStopped event.`,
 
 			if !force {
 				confirmed, err := prompt.Confirm(
-					fmt.Sprintf("Delete session %s?", sessionID))
+					fmt.Sprintf("Delete session %s?", sessionID), "--force")
 				if err != nil {
 					return err
 				}

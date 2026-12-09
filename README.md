@@ -297,6 +297,12 @@ the error prints the token (under `--format json` or `yaml`, in `message` and
 `suggested_fix`). Run it again with `--confirm-token=<token>`. The token depends only on the
 command path (`aps profile delete`), not on its arguments.
 
+Commands that would otherwise ask a question (`workspace role` without its role argument,
+`workspace remove`, `workspace leave`, `workspace archive`, `adapter detach`, `adapter revoke`,
+`bundle delete`, `session delete`, `adapter create` without `--type`) never prompt when stdin is
+not a terminal. They exit with code 2 and a usage error naming the flag or argument that answers
+the question, usually `--force`.
+
 ## Configuration
 
 The user config file is `~/.config/aps/config.yaml` (`$XDG_CONFIG_HOME/aps/config.yaml`).

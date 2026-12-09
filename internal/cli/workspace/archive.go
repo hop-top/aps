@@ -27,7 +27,7 @@ and cannot accept new agents or tasks. Use --force to skip confirmation.`,
 
 			if !force {
 				confirmed, err := prompt.Confirm(
-					fmt.Sprintf("Archive workspace '%s'? It becomes read-only.", wsID))
+					fmt.Sprintf("Archive workspace '%s'? It becomes read-only.", wsID), "--force")
 				if err != nil {
 					return err
 				}

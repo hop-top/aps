@@ -73,7 +73,7 @@ func runDelete(cmd *cobra.Command, name string, force bool) error {
 
 	if !force {
 		confirmed, err := prompt.Confirm(
-			fmt.Sprintf("Delete user bundle %q at %s?", name, path))
+			fmt.Sprintf("Delete user bundle %q at %s?", name, path), "--force")
 		if err != nil {
 			return err
 		}

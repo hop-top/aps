@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"hop.top/aps/internal/cli/clinote"
+	"hop.top/aps/internal/cli/prompt"
 	collab "hop.top/aps/internal/core/collaboration"
 	kitcli "hop.top/kit/go/console/cli"
 )
@@ -35,7 +36,7 @@ exchange tasks, and resolve conflicts.`,
 
 			// Interactive prompts when flags not provided and stdin is a
 			// terminal; headless callers get the flag defaults.
-			interactive := stdinIsTerminal()
+			interactive := prompt.Interactive()
 			if description == "" && interactive {
 				if err := huh.NewInput().
 					Title("Description (optional)").

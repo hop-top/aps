@@ -156,7 +156,7 @@ func runConflictResolve(
 	}
 
 	if !force {
-		confirmed, err := prompt.Confirm("Apply this resolution?")
+		confirmed, err := prompt.Confirm("Apply this resolution?", "--force")
 		if err != nil {
 			return err
 		}
