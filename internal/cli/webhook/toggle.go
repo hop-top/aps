@@ -2,6 +2,7 @@ package webhook
 
 import (
 	"fmt"
+	"io"
 
 	"github.com/spf13/cobra"
 	kitcli "hop.top/kit/go/console/cli"
@@ -63,11 +64,11 @@ Examples:
 
 			// Execute action
 			if action == "enable" {
-				if err := enableWebhook(profile); err != nil {
+				if err := enableWebhook(cmd.OutOrStdout(), docFormat(cmd), profile); err != nil {
 					return err
 				}
 			} else {
-				if err := disableWebhook(profile); err != nil {
+				if err := disableWebhook(cmd.OutOrStdout(), docFormat(cmd), profile); err != nil {
 					return err
 				}
 			}
@@ -91,7 +92,7 @@ Examples:
 	return cmd
 }
 
-func enableWebhook(profile *core.Profile) error {
+func enableWebhook(w io.Writer, format string, profile *core.Profile) error {
 	profileID := profile.ID
 
 	// Add "webhooks" capability (deduplicates automatically)
@@ -115,12 +116,16 @@ func enableWebhook(profile *core.Profile) error {
 		return fmt.Errorf("failed to save profile: %w", err)
 	}
 
-	fmt.Printf("Webhook enabled for profile: %s\n", profileID)
+	if format != "" {
+		return renderDoc(w, format, toggleDoc{Profile: profileID, Enabled: true})
+	}
+
+	fmt.Fprintf(w, "Webhook enabled for profile: %s\n", profileID)
 
 	return nil
 }
 
-func disableWebhook(profile *core.Profile) error {
+func disableWebhook(w io.Writer, format string, profile *core.Profile) error {
 	profileID := profile.ID
 
 	// Remove "webhooks" capability
@@ -142,7 +147,11 @@ func disableWebhook(profile *core.Profile) error {
 		return fmt.Errorf("failed to save profile: %w", err)
 	}
 
-	fmt.Printf("Webhook disabled for profile: %s\n", profileID)
+	if format != "" {
+		return renderDoc(w, format, toggleDoc{Profile: profileID})
+	}
+
+	fmt.Fprintf(w, "Webhook disabled for profile: %s\n", profileID)
 
 	return nil
 }

@@ -56,7 +56,7 @@ func runACPServer(parent context.Context, profileID string) error {
 	// Auto-enable ACP if not already configured
 	if profile.ACP == nil || !profile.ACP.Enabled {
 		logging.GetLogger().Info("acp not enabled, auto-enabling", "profile", profileID)
-		if err := enableACP(profile, "stdio", "127.0.0.1", "8088"); err != nil {
+		if err := enableACP(os.Stdout, "", profile, "stdio", "127.0.0.1", "8088"); err != nil {
 			return fmt.Errorf("failed to auto-enable ACP: %w", err)
 		}
 		// Reload profile with new configuration

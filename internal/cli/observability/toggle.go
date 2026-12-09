@@ -2,6 +2,7 @@ package observability
 
 import (
 	"fmt"
+	"io"
 
 	"github.com/spf13/cobra"
 	kitcli "hop.top/kit/go/console/cli"
@@ -64,9 +65,9 @@ Examples:
 			}
 
 			if action == "enable" {
-				return enableObservability(profile, exporter, endpoint, samplingRate)
+				return enableObservability(cmd.OutOrStdout(), docFormat(cmd), profile, exporter, endpoint, samplingRate)
 			}
-			return disableObservability(profile)
+			return disableObservability(cmd.OutOrStdout(), docFormat(cmd), profile)
 		},
 	}
 
@@ -89,7 +90,7 @@ Examples:
 	return cmd
 }
 
-func enableObservability(profile *core.Profile, exporter, endpoint string, samplingRate float64) error {
+func enableObservability(w io.Writer, format string, profile *core.Profile, exporter, endpoint string, samplingRate float64) error {
 	profileID := profile.ID
 
 	validExporters := map[string]bool{"otlp": true, "stdout": true, "none": true}
@@ -120,17 +121,24 @@ func enableObservability(profile *core.Profile, exporter, endpoint string, sampl
 		return fmt.Errorf("failed to save profile: %w", err)
 	}
 
-	fmt.Printf("Observability enabled for profile: %s\n", profileID)
-	fmt.Printf("Exporter: %s\n", exporter)
-	if endpoint != "" {
-		fmt.Printf("Endpoint: %s\n", endpoint)
+	if format != "" {
+		return renderDoc(w, format, toggleDoc{
+			Profile: profileID, Enabled: true, Exporter: exporter,
+			Endpoint: endpoint, SamplingRate: samplingRate,
+		})
 	}
-	fmt.Printf("Sampling rate: %.2f\n", samplingRate)
+
+	fmt.Fprintf(w, "Observability enabled for profile: %s\n", profileID)
+	fmt.Fprintf(w, "Exporter: %s\n", exporter)
+	if endpoint != "" {
+		fmt.Fprintf(w, "Endpoint: %s\n", endpoint)
+	}
+	fmt.Fprintf(w, "Sampling rate: %.2f\n", samplingRate)
 
 	return nil
 }
 
-func disableObservability(profile *core.Profile) error {
+func disableObservability(w io.Writer, format string, profile *core.Profile) error {
 	profileID := profile.ID
 
 	if err := core.RemoveCapabilityFromProfile(profileID, "agntcy-observability"); err != nil {
@@ -148,7 +156,11 @@ func disableObservability(profile *core.Profile) error {
 		return fmt.Errorf("failed to save profile: %w", err)
 	}
 
-	fmt.Printf("Observability disabled for profile: %s\n", profileID)
+	if format != "" {
+		return renderDoc(w, format, toggleDoc{Profile: profileID})
+	}
+
+	fmt.Fprintf(w, "Observability disabled for profile: %s\n", profileID)
 
 	return nil
 }

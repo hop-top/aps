@@ -3,6 +3,7 @@ package acp
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"strconv"
 	"strings"
@@ -70,11 +71,11 @@ Examples:
 
 			// Execute action
 			if action == "enable" {
-				if err := enableACP(profile, transport, host, port); err != nil {
+				if err := enableACP(cmd.OutOrStdout(), docFormat(cmd), profile, transport, host, port); err != nil {
 					return err
 				}
 			} else {
-				if err := disableACP(profile); err != nil {
+				if err := disableACP(cmd.OutOrStdout(), docFormat(cmd), profile); err != nil {
 					return err
 				}
 			}
@@ -103,7 +104,7 @@ Examples:
 	return cmd
 }
 
-func enableACP(profile *core.Profile, transport, host, port string) error {
+func enableACP(w io.Writer, format string, profile *core.Profile, transport, host, port string) error {
 	profileID := profile.ID
 
 	// Validate port is numeric
@@ -149,10 +150,17 @@ func enableACP(profile *core.Profile, transport, host, port string) error {
 		return fmt.Errorf("failed to save profile: %w", err)
 	}
 
-	fmt.Printf("ACP enabled for profile: %s\n", profileID)
-	fmt.Printf("Transport: %s\n", transport)
+	if format != "" {
+		return renderDoc(w, format, toggleDoc{
+			Profile: profileID, Enabled: true, Transport: transport,
+			ListenAddr: host, Port: portInt,
+		})
+	}
+
+	fmt.Fprintf(w, "ACP enabled for profile: %s\n", profileID)
+	fmt.Fprintf(w, "Transport: %s\n", transport)
 	if transport != "stdio" {
-		fmt.Printf("Listen address: %s:%s\n", host, port)
+		fmt.Fprintf(w, "Listen address: %s:%s\n", host, port)
 	}
 
 	return nil
@@ -178,7 +186,7 @@ func validACPTransport(transport string) bool {
 	}
 }
 
-func disableACP(profile *core.Profile) error {
+func disableACP(w io.Writer, format string, profile *core.Profile) error {
 	profileID := profile.ID
 
 	// Remove "agent-protocol" capability
@@ -200,7 +208,11 @@ func disableACP(profile *core.Profile) error {
 		return fmt.Errorf("failed to save profile: %w", err)
 	}
 
-	fmt.Printf("ACP disabled for profile: %s\n", profileID)
+	if format != "" {
+		return renderDoc(w, format, toggleDoc{Profile: profileID})
+	}
+
+	fmt.Fprintf(w, "ACP disabled for profile: %s\n", profileID)
 
 	return nil
 }
