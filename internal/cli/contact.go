@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"sort"
 	"strings"
@@ -42,33 +43,58 @@ Dispatches to the configured contacts adapter backend
 	return cmd
 }
 
+// contactResultDoc is the structured outcome of a contact verb other
+// than list. Result carries the adapter output: the parsed document
+// when the adapter printed JSON, the raw text otherwise, absent when
+// it printed nothing.
+type contactResultDoc struct {
+	Action string `json:"action"           yaml:"action"`
+	ID     string `json:"id,omitempty"     yaml:"id,omitempty"`
+	Query  string `json:"query,omitempty"  yaml:"query,omitempty"`
+	Result any    `json:"result,omitempty" yaml:"result,omitempty"`
+}
+
+// contactResultValue lifts raw adapter stdout into the Result field:
+// parsed JSON when the whole output is one JSON document, the trimmed
+// text otherwise, nil when empty.
+func contactResultValue(out string) any {
+	trimmed := strings.TrimSpace(out)
+	if trimmed == "" {
+		return nil
+	}
+	var parsed any
+	if err := json.Unmarshal([]byte(trimmed), &parsed); err == nil {
+		return parsed
+	}
+	return trimmed
+}
+
+// writeContactResult prints the adapter output: verbatim for the human
+// view, one document under a structured format.
+func writeContactResult(w io.Writer, format string, doc contactResultDoc, raw string) error {
+	if format != "" {
+		doc.Result = contactResultValue(raw)
+		return miscRenderDoc(w, format, doc)
+	}
+	_, _ = fmt.Fprint(w, raw)
+	return nil
+}
+
 func contactExec(
+	cmd *cobra.Command,
 	action string,
 	inputs map[string]string,
 	profile string,
 ) error {
-	profileEmail := ""
-	if profile != "" {
-		p, err := core.LoadProfile(profile)
-		if err != nil {
-			return fmt.Errorf("load profile: %w", err)
-		}
-		profileEmail = p.Email
-	}
-
-	mgr := coreadapter.NewManager()
-	out, err := mgr.ExecAction(
-		context.Background(),
-		"contacts",
-		action,
-		inputs,
-		profileEmail,
-	)
+	out, err := contactExecCapture(action, inputs, profile)
 	if err != nil {
 		return err
 	}
-	fmt.Print(out)
-	return nil
+	return writeContactResult(cmd.OutOrStdout(), miscDocFormat(cmd), contactResultDoc{
+		Action: action,
+		ID:     inputs["id"],
+		Query:  inputs["query"],
+	}, out)
 }
 
 // contactSummaryRow is the row shape for `aps contact list`.
@@ -245,13 +271,14 @@ func newContactShowCmd() *cobra.Command {
 		Long: `Show the full vCard body for a single contact identified by id
 via the configured contacts adapter. Output is the raw adapter
 response (typically vCard text) rather than the projected row shape
-used by aps contact list. The --profile global selects which
+used by aps contact list; under --format json|yaml it is one
+{action, id, result} document carrying the adapter output. The --profile global selects which
 profile's adapter configuration handles the request.
 
 Read-only: queries the upstream addressbook; idempotent.`,
 		Args: cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
-			return contactExec("show",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return contactExec(cmd, "show",
 				map[string]string{"id": args[0]},
 				globals.Profile())
 		},
@@ -277,7 +304,7 @@ cannot preview an ID the provider has not yet assigned. Each
 invocation creates a fresh card; not idempotent. Use aps contact
 find to look up an existing card before adding to avoid duplicates.`,
 		Args: cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			inputs := map[string]string{"email": args[0]}
 			if name != "" {
 				inputs["name"] = name
@@ -294,7 +321,7 @@ find to look up an existing card before adding to avoid duplicates.`,
 			if addressbook != "" {
 				inputs["addressbook"] = addressbook
 			}
-			return contactExec("add", inputs, globals.Profile())
+			return contactExec(cmd, "add", inputs, globals.Profile())
 		},
 	}
 	// T-0648 batch 8 — local --profile dropped; read via root.Viper.
@@ -333,7 +360,7 @@ payload converges. --dry-run is opted out because previewing the
 diff would require the same provider round-trip that performs the
 update.`,
 		Args: cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			inputs := map[string]string{"id": args[0]}
 			if name != "" {
 				inputs["name"] = name
@@ -350,7 +377,7 @@ update.`,
 			if note != "" {
 				inputs["note"] = note
 			}
-			return contactExec("update", inputs, globals.Profile())
+			return contactExec(cmd, "update", inputs, globals.Profile())
 		},
 	}
 	// T-0648 batch 8 — local --profile dropped; read via root.Viper.
@@ -380,13 +407,14 @@ func newContactFindCmd() *cobra.Command {
 		Long: `Search contacts via the configured contacts adapter. The query
 argument is forwarded verbatim to the adapter, which decides what
 fields to match (name, email, org, etc.). Output is the raw adapter
-response.
+response; under --format json|yaml it is one {action, query, result}
+document carrying the adapter output.
 
 The --profile global selects which profile's adapter configuration
 handles the search. Read-only: idempotent.`,
 		Args: cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
-			return contactExec("find",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return contactExec(cmd, "find",
 				map[string]string{"query": args[0]},
 				globals.Profile())
 		},
@@ -410,8 +438,8 @@ The note is stored in the upstream addressbook's NOTE field (or
 adapter-specific equivalent). --dry-run is opted out because the
 preview would only restate the text the user already typed.`,
 		Args: cobra.ExactArgs(2),
-		RunE: func(_ *cobra.Command, args []string) error {
-			return contactExec("note",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return contactExec(cmd, "note",
 				map[string]string{
 					"id":   args[0],
 					"text": strings.Join(args[1:], " "),
@@ -448,8 +476,8 @@ opted out because the preview would only restate the id argument.
 Pair with aps contact find to confirm the target id before
 running.`,
 		Args: cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
-			return contactExec("delete",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return contactExec(cmd, "delete",
 				map[string]string{"id": args[0]},
 				globals.Profile())
 		},
