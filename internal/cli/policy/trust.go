@@ -85,10 +85,20 @@ Profile is supplied via the tool-level --profile global:
 				return fmt.Errorf("failed to save profile: %w", err)
 			}
 
-			fmt.Printf("Trust policy set for profile: %s\n", profileID)
-			fmt.Printf("Require identity: %t\n", requireIdentity)
+			w := cmd.OutOrStdout()
+			if format := docFormat(cmd, false); format != "" {
+				return renderDoc(w, format, trustDoc{
+					Profile:         profileID,
+					Configured:      true,
+					RequireIdentity: requireIdentity,
+					AllowedIssuers:  nonNil(issuers),
+				})
+			}
+
+			fmt.Fprintf(w, "Trust policy set for profile: %s\n", profileID)
+			fmt.Fprintf(w, "Require identity: %t\n", requireIdentity)
 			if len(issuers) > 0 {
-				fmt.Printf("Allowed issuers:  %s\n", strings.Join(issuers, ", "))
+				fmt.Fprintf(w, "Allowed issuers:  %s\n", strings.Join(issuers, ", "))
 			}
 
 			return nil
@@ -131,20 +141,31 @@ Profile is supplied via the tool-level --profile global:
 				return fmt.Errorf("failed to load profile %s: %w", profileID, err)
 			}
 
+			w := cmd.OutOrStdout()
+			if format := docFormat(cmd, false); format != "" {
+				doc := trustDoc{Profile: profileID, AllowedIssuers: []string{}}
+				if profile.Trust != nil {
+					doc.Configured = true
+					doc.RequireIdentity = profile.Trust.RequireIdentity
+					doc.AllowedIssuers = nonNil(profile.Trust.AllowedIssuers)
+				}
+				return renderDoc(w, format, doc)
+			}
+
 			if profile.Trust == nil {
-				fmt.Printf("No trust policy configured for profile: %s\n", profileID)
+				fmt.Fprintf(w, "No trust policy configured for profile: %s\n", profileID)
 				return nil
 			}
 
-			fmt.Printf("Trust policy for profile: %s\n", profileID)
-			fmt.Printf("Require identity: %t\n", profile.Trust.RequireIdentity)
+			fmt.Fprintf(w, "Trust policy for profile: %s\n", profileID)
+			fmt.Fprintf(w, "Require identity: %t\n", profile.Trust.RequireIdentity)
 			if len(profile.Trust.AllowedIssuers) > 0 {
-				fmt.Printf("Allowed issuers:\n")
+				fmt.Fprintf(w, "Allowed issuers:\n")
 				for _, issuer := range profile.Trust.AllowedIssuers {
-					fmt.Printf("  - %s\n", issuer)
+					fmt.Fprintf(w, "  - %s\n", issuer)
 				}
 			} else {
-				fmt.Printf("Allowed issuers:  (any)\n")
+				fmt.Fprintf(w, "Allowed issuers:  (any)\n")
 			}
 
 			return nil

@@ -1,9 +1,8 @@
 package policy
 
 import (
-	"encoding/json"
 	"fmt"
-	"os"
+	"io"
 
 	"hop.top/aps/internal/cli/listing"
 	"hop.top/aps/internal/core/multidevice"
@@ -33,12 +32,13 @@ func newListCmd() *cobra.Command {
 
 Reads the policy via multidevice.LoadPolicy(workspace-id) and renders the
 mode plus per-device allow/deny rows as a styled table on a TTY. --json
-emits the raw policy.Policy struct for structured callers. Read-only: no
+emits the policy as one document (workspace_id, mode, allow_devices,
+deny_devices); --format json|yaml does the same. Read-only: no
 state mutation, no network calls. Missing or unparseable policies return
 the underlying error rather than an empty table.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runPolicyList(args[0], jsonOutput)
+			return runPolicyList(cmd.OutOrStdout(), args[0], docFormat(cmd, jsonOutput))
 		},
 	}
 
@@ -51,22 +51,22 @@ the underlying error rather than an empty table.`,
 	return cmd
 }
 
-func runPolicyList(workspaceID string, jsonOut bool) error {
+func runPolicyList(w io.Writer, workspaceID, format string) error {
 	policy, err := multidevice.LoadPolicy(workspaceID)
 	if err != nil {
 		return err
 	}
 
-	if jsonOut {
-		data, err := json.MarshalIndent(policy, "", "  ")
-		if err != nil {
-			return err
-		}
-		fmt.Println(string(data))
-		return nil
+	if format != "" {
+		return renderDoc(w, format, policyDoc{
+			WorkspaceID:  policy.WorkspaceID,
+			Mode:         string(policy.Mode),
+			AllowDevices: nonNil(policy.AllowDevices),
+			DenyDevices:  nonNil(policy.DenyDevices),
+		})
 	}
 
-	fmt.Printf("%s\n\n",
+	fmt.Fprintf(w, "%s\n\n",
 		headerStyle.Render(fmt.Sprintf("Policies: %s", workspaceID)))
 
 	rows := []policyRow{
@@ -93,7 +93,7 @@ func runPolicyList(workspaceID string, jsonOut bool) error {
 		}
 	}
 
-	return listing.RenderList(os.Stdout, output.Table, rows)
+	return listing.RenderList(w, output.Table, rows)
 }
 
 func policyModeBadge(mode string) string {
