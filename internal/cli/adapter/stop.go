@@ -64,10 +64,10 @@ func runStop(ctx context.Context, name string, force, dryRun, jsonOut bool) erro
 	if dryRun {
 		if jsonOut {
 			return emitDoc(map[string]any{
-				"name":    dev.Name,
+				keyName:   dev.Name,
 				"type":    dev.Type,
-				"state":   runtime.State,
-				"dry_run": true,
+				keyState:  runtime.State,
+				keyDryRun: true,
 			})
 		}
 		return renderStopDryRun(dev, runtime)
@@ -128,8 +128,8 @@ func renderStopDryRun(dev *coreadapter.Adapter, runtime *coreadapter.AdapterRunt
 
 func renderStopJSON(name string) error {
 	data := map[string]interface{}{
-		"name":  name,
-		"state": "stopped",
+		keyName:  name,
+		keyState: "stopped",
 	}
 	return emitDoc(data)
 }

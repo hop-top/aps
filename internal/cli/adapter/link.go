@@ -123,10 +123,10 @@ func runLink(opts linkOpts) error {
 	if opts.dryRun {
 		if opts.jsonOut {
 			doc := map[string]any{
-				"device":  dev.Name,
-				"profile": opts.profileID,
-				"linked":  dev.IsLinkedToProfile(opts.profileID),
-				"dry_run": true,
+				keyDevice:  dev.Name,
+				keyProfile: opts.profileID,
+				keyLinked:  dev.IsLinkedToProfile(opts.profileID),
+				keyDryRun:  true,
 			}
 			if len(opts.mappings) > 0 {
 				doc["mappings"] = opts.mappings
@@ -214,8 +214,8 @@ func runAddMapping(opts linkOpts) error {
 
 	if opts.jsonOut {
 		data := map[string]any{
-			"device":     opts.deviceName,
-			"profile":    opts.profileID,
+			keyDevice:    opts.deviceName,
+			keyProfile:   opts.profileID,
 			"channel_id": channelID,
 			"action":     action,
 			"operation":  "add_mapping",
@@ -236,8 +236,8 @@ func runRemoveMapping(opts linkOpts) error {
 
 	if opts.jsonOut {
 		data := map[string]any{
-			"device":     opts.deviceName,
-			"profile":    opts.profileID,
+			keyDevice:    opts.deviceName,
+			keyProfile:   opts.profileID,
 			"channel_id": opts.removeMapping,
 			"operation":  "remove_mapping",
 		}
@@ -257,8 +257,8 @@ func runSetDefaultAction(opts linkOpts) error {
 
 	if opts.jsonOut {
 		data := map[string]any{
-			"device":         opts.deviceName,
-			"profile":        opts.profileID,
+			keyDevice:        opts.deviceName,
+			keyProfile:       opts.profileID,
 			"default_action": opts.defaultAction,
 			"operation":      "set_default_action",
 		}
@@ -322,9 +322,9 @@ func renderLinkDryRun(dev *coreadapter.Adapter, profileID string, mappings []str
 
 func renderLinkJSON(dev *coreadapter.Adapter, profileID string, mappings []string) error {
 	data := map[string]any{
-		"device":   dev.Name,
-		"profile":  profileID,
-		"linked":   true,
+		keyDevice:  dev.Name,
+		keyProfile: profileID,
+		keyLinked:  true,
 		"strategy": dev.Strategy,
 	}
 	if len(mappings) > 0 {

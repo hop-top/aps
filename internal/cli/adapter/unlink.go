@@ -68,10 +68,10 @@ func runUnlink(deviceName, profileID string, jsonOut, dryRun bool, note string) 
 	if dryRun {
 		if jsonOut {
 			return emitDoc(map[string]any{
-				"device":  dev.Name,
-				"profile": profileID,
-				"linked":  dev.IsLinkedToProfile(profileID),
-				"dry_run": true,
+				keyDevice:  dev.Name,
+				keyProfile: profileID,
+				keyLinked:  dev.IsLinkedToProfile(profileID),
+				keyDryRun:  true,
 			})
 		}
 		return renderUnlinkDryRun(dev, profileID)
@@ -117,9 +117,9 @@ func renderUnlinkDryRun(dev *coreadapter.Adapter, profileID string) error {
 
 func renderUnlinkJSON(dev *coreadapter.Adapter, profileID string) error {
 	data := map[string]interface{}{
-		"device":  dev.Name,
-		"profile": profileID,
-		"linked":  false,
+		keyDevice:  dev.Name,
+		keyProfile: profileID,
+		keyLinked:  false,
 	}
 	return emitDoc(data)
 }

@@ -80,3 +80,17 @@ func noteWriter(structured bool) io.Writer {
 	}
 	return os.Stdout
 }
+
+// Field names shared by the structured result documents.
+const (
+	keyDevice      = "device"
+	keyDeviceID    = "device_id"
+	keyDryRun      = "dry_run"
+	keyLinked      = "linked"
+	keyName        = "name"
+	keyProfile     = "profile"
+	keyRevoked     = "revoked"
+	keyState       = "state"
+	keyStatus      = "status"
+	keyWorkspaceID = "workspace_id"
+)

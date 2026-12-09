@@ -256,7 +256,7 @@ func renderTestJSON(messengerName, profileID string, steps []testStep) error {
 
 	data := map[string]any{
 		"messenger": messengerName,
-		"profile":   profileID,
+		keyProfile:  profileID,
 		"healthy":   allOK,
 		"steps":     steps,
 	}

@@ -252,3 +252,12 @@ func cancelled(cmd *cobra.Command, msg string) {
 	}
 	fmt.Println(msg)
 }
+
+// Field names shared by the structured result documents.
+const (
+	keyDeviceID    = "device_id"
+	keyProfile     = "profile"
+	keyStatus      = "status"
+	keyWorkspace   = "workspace"
+	keyWorkspaceID = "workspace_id"
+)

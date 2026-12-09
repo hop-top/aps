@@ -48,8 +48,8 @@ and cannot accept new agents or tasks. Use --force to skip confirmation.`,
 			}
 
 			if done, err := emit(cmd, map[string]string{
-				"workspace": wsID,
-				"status":    "archived",
+				keyWorkspace: wsID,
+				keyStatus:    "archived",
 			}); done || err != nil {
 				return err
 			}

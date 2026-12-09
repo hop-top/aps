@@ -117,8 +117,8 @@ func renderStartError(dev *coreadapter.Adapter, err error) error {
 
 func renderStartJSON(name string, runtime *coreadapter.AdapterRuntime) error {
 	data := map[string]interface{}{
-		"name":  name,
-		"state": runtime.State,
+		keyName:  name,
+		keyState: runtime.State,
 	}
 	if runtime.PID > 0 {
 		data["pid"] = runtime.PID

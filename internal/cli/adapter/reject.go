@@ -65,8 +65,8 @@ func runReject(deviceID, profileID string, jsonOut, quiet bool) error {
 
 	if jsonOut {
 		return emitDoc(map[string]string{
-			"device_id": deviceID,
-			"status":    "rejected",
+			keyDeviceID: deviceID,
+			keyStatus:   "rejected",
 		})
 	}
 

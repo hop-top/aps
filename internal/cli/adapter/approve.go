@@ -84,7 +84,7 @@ func runApprove(deviceID, profileID string, approveAll, jsonOut, quiet bool) err
 		}
 		if len(pending) == 0 {
 			if jsonOut {
-				return emitDoc(map[string]any{"approved": 0, "profile": profileID})
+				return emitDoc(map[string]any{"approved": 0, keyProfile: profileID})
 			}
 			if !quiet {
 				fmt.Println(dimStyle.Render("  No pending devices."))
@@ -104,7 +104,7 @@ func runApprove(deviceID, profileID string, approveAll, jsonOut, quiet bool) err
 		if jsonOut {
 			return emitDoc(map[string]any{
 				"approved": approved,
-				"profile":  profileID,
+				keyProfile: profileID,
 			})
 		}
 		if !quiet {
@@ -119,8 +119,8 @@ func runApprove(deviceID, profileID string, approveAll, jsonOut, quiet bool) err
 
 	if jsonOut {
 		return emitDoc(map[string]string{
-			"device_id": deviceID,
-			"status":    "approved",
+			keyDeviceID: deviceID,
+			keyStatus:   "approved",
 		})
 	}
 

@@ -438,7 +438,7 @@ returns a not-found error rather than silently succeeding.`,
 			// per-workspace AgentRole and surface it as principal.role.
 			policyCtx, err = policygate.PublishDeletePrePersistedWithAttrs(
 				policyCtx, "workspace_context", key,
-				map[string]any{"workspace_id": wsID},
+				map[string]any{keyWorkspaceID: wsID},
 			)
 			if err != nil {
 				return err
@@ -454,8 +454,8 @@ returns a not-found error rather than silently succeeding.`,
 			}
 
 			if done, err := emit(cmd, map[string]string{
-				"key":    key,
-				"status": "deleted",
+				"key":     key,
+				keyStatus: "deleted",
 			}); done || err != nil {
 				return err
 			}

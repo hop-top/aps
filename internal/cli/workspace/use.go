@@ -37,8 +37,8 @@ when no --workspace flag is provided.`,
 			if err != nil {
 				// Workspace was set but we can't load details, still report success
 				if done, err := emit(cmd, map[string]any{
-					"workspace": wsID,
-					"active":    true,
+					keyWorkspace: wsID,
+					"active":     true,
 				}); done || err != nil {
 					return err
 				}
@@ -48,7 +48,7 @@ when no --workspace flag is provided.`,
 
 			online := ws.OnlineAgentCount()
 			if done, err := emit(cmd, map[string]any{
-				"workspace":     wsID,
+				keyWorkspace:    wsID,
 				"active":        true,
 				"agents_online": online,
 			}); done || err != nil {

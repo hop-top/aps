@@ -87,9 +87,9 @@ func runDetach(deviceID, workspaceID string, force, jsonOut bool) error {
 			_, _ = fmt.Fprintln(nw, "  Cancelled.")
 			if jsonOut {
 				return emitDoc(map[string]string{
-					"device_id":    deviceID,
-					"workspace_id": workspaceID,
-					"status":       "cancelled",
+					keyDeviceID:    deviceID,
+					keyWorkspaceID: workspaceID,
+					keyStatus:      "cancelled",
 				})
 			}
 			return nil
@@ -102,9 +102,9 @@ func runDetach(deviceID, workspaceID string, force, jsonOut bool) error {
 
 	if jsonOut {
 		return emitDoc(map[string]string{
-			"device_id":    deviceID,
-			"workspace_id": workspaceID,
-			"status":       "detached",
+			keyDeviceID:    deviceID,
+			keyWorkspaceID: workspaceID,
+			keyStatus:      "detached",
 		})
 	}
 
