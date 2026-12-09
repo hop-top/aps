@@ -37,22 +37,39 @@ Profile is supplied via the tool-level --profile global:
 				return fmt.Errorf("no identity configured: %w", err)
 			}
 
-			fmt.Printf("Profile:  %s\n", profileID)
-			fmt.Printf("DID:      %s\n", did)
-
-			if profile.Identity.KeyPath != "" {
-				fmt.Printf("Key path: %s\n", profile.Identity.KeyPath)
-			}
-
-			if len(profile.Identity.Badges) > 0 {
-				fmt.Printf("Badges:   %v\n", profile.Identity.Badges)
-			}
+			w := cmd.OutOrStdout()
 
 			// Resolve DID document
 			doc, err := idpkg.ResolveDID(did)
-			if err == nil && doc != nil && len(doc.VerificationMethod) > 0 {
+			resolved := err == nil && doc != nil && len(doc.VerificationMethod) > 0
+
+			if format := docFormat(cmd); format != "" {
+				out := showDoc{
+					Profile: profileID,
+					DID:     did,
+					KeyPath: profile.Identity.KeyPath,
+					Badges:  append([]string{}, profile.Identity.Badges...),
+				}
+				if resolved {
+					out.DIDDocument = plain(doc)
+				}
+				return renderDoc(w, format, out)
+			}
+
+			fmt.Fprintf(w, "Profile:  %s\n", profileID)
+			fmt.Fprintf(w, "DID:      %s\n", did)
+
+			if profile.Identity.KeyPath != "" {
+				fmt.Fprintf(w, "Key path: %s\n", profile.Identity.KeyPath)
+			}
+
+			if len(profile.Identity.Badges) > 0 {
+				fmt.Fprintf(w, "Badges:   %v\n", profile.Identity.Badges)
+			}
+
+			if resolved {
 				data, _ := json.MarshalIndent(doc, "", "  ")
-				fmt.Printf("\nDID Document:\n%s\n", string(data))
+				fmt.Fprintf(w, "\nDID Document:\n%s\n", string(data))
 			}
 
 			return nil
