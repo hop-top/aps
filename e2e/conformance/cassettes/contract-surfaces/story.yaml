@@ -13,11 +13,11 @@ intent: |
   reads the config precedence chain that determines which settings the
   delegated commands will actually see.
 steps:
-  - id: toolspec_probe
+  - id: spec_probe
     intent: |
       Fetch the machine-readable tool specification and read its
       declared schema version alongside the command tree.
-    invoke: ["aps", "toolspec", "--format", "json"]
+    invoke: ["aps", "spec", "--format", "json"]
     capture: [exit_code, stdout, stderr]
   - id: capability_roster
     intent: |

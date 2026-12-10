@@ -1,3 +1,2 @@
-USAGE: invalid --format "xml" (valid: csv, human, json, table, text, yaml)
-Fix: pass one of: csv, human, json, table, text, yaml
-[1;38;5;196mError: USAGE: invalid --format "xml" (valid: csv, human, json, table, text, yaml)[m
+USAGE: unknown output format "xml" (valid: csv, human, json, table, text, yaml)
+Error: USAGE: unknown output format "xml" (valid: csv, human, json, table, text, yaml)

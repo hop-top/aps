@@ -1,9 +1,9 @@
 schema_version: "1"
 binary: aps
-binary_version: "2747567"
+binary_version: 6a18896
 recorder: xrr
-recorder_version: 0.1.0-alpha.3
-recorded_at: 2026-12-08T22:37:47Z
+recorder_version: 0.1.0-alpha.5
+recorded_at: 2026-12-10T07:55:03Z
 scenario_id: aps/profile-lifecycle
 scenario_version: 1.0.0
 story_ref:

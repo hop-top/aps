@@ -1,5 +1,5 @@
 {
-  "captured_at": "2026-12-09T03:03:09Z",
+  "captured_at": "2026-12-10T07:55:02Z",
   "scope": {
     "type": "all"
   },

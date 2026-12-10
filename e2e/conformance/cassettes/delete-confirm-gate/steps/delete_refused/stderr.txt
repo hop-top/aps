@@ -2,4 +2,4 @@ This is a destructive operation requiring typed confirmation.
 Token: 90af62d5c895
 Re-run with --confirm-token=90af62d5c895 to proceed.
 UNAUTHORIZED: destructive command aps profile delete requires --confirm-token=90af62d5c895
-[1;38;5;196mError: UNAUTHORIZED: destructive command aps profile delete requires --confirm-token=90af62d5c895[m
+Error: UNAUTHORIZED: destructive command aps profile delete requires --confirm-token=90af62d5c895

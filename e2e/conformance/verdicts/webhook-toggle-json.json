@@ -2,7 +2,7 @@
   "scenario_id": "webhook-toggle-json",
   "schema_version": "1",
   "verdict": "pass",
-  "scored_at": "2026-12-09T03:03:51.006165Z",
+  "scored_at": "2026-12-10T08:00:16.383454Z",
   "grader_version": "1.0.0",
   "rules_version": "2026.05.12.1",
   "tier": 3,
