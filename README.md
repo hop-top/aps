@@ -59,7 +59,7 @@ that feed work into them: messengers, webhooks, ticket queues, agent protocols, 
   `platform` and `container` are accepted in `profile.yaml` but not wired into `aps run`,
   which fails for them.
 - Every command speaks `--format json`, `yaml`, or `csv`, honours `--dry-run` and
-  `--confirm`, and exits with canonical codes; `aps toolspec` describes the whole surface for
+  `--confirm`, and exits with canonical codes; `aps spec` describes the whole surface for
   tool runners. Graded 12/12 against the 12-factor AI-CLI contract.
 
 **When not to use it**
@@ -215,7 +215,7 @@ command group.
 | `status` | Show aps configuration and runtime status |
 | `config` | Inspect aps configuration |
 | `docs` | Generate documentation |
-| `toolspec` | Print the aps tool specification (commands, flags, errors, workflows) |
+| `spec` | Emit machine-readable capability manifest |
 | `alias` | Manage command aliases |
 | `completion` | Generate completion script |
 | `env` | Output environment variables for configured capabilities |
@@ -436,7 +436,7 @@ $ aps profile list --format json
   `action run`, and `profile import` replays the recorded result for a repeated key.
 - `--progress-format json`, the default alongside `--format json`, emits the exec and exit
   progress envelope as JSONL.
-- `aps toolspec --format json` prints every command, flag, error pattern, and workflow;
+- `aps spec --format json` prints every command, flag, error pattern, and workflow;
   `aps status --format json` reports the `--profile` and `--workspace` values passed, the version, and the bus state.
 - `aps listen --profile reviewer` streams bus events as JSONL (needs `APS_BUS_TOKEN`).
 

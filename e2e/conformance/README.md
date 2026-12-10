@@ -147,7 +147,7 @@ As of the captures in `cassettes/` (see `verdicts/` for full facets):
 Factor rollup: every graded factor (F1, F3–F8, F10, F11) passes. The
 behaviors carrying the verdicts:
 
-- **F1/F5** — `aps toolspec` serves the command tree, per-command
+- **F1/F5** — `aps spec` serves the command tree, per-command
   flags, safety classification, and curated error patterns as one
   structured document pinned to a schema version; `aps capability
   list` enumerates the capability roster.

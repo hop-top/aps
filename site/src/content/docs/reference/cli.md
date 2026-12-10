@@ -80,9 +80,9 @@ cog.out(subprocess.check_output(
 | `aps service` | Manage profile-facing services | `add`, `conversation`, `routes`, `show`, `start`, `status`, `stop`, `test` |
 | `aps session` | Manage sessions | `attach`, `delete`, `detach`, `inspect`, `list`, `logs`, `terminate` |
 | `aps skill` | Manage Agent Skills | `install`, `list`, `run`, `show`, `stats`, `suggest`, `validate` |
+| `aps spec` | Emit machine-readable capability manifest | `coverage` |
 | `aps squad` | Manage agent squads (topology, membership, scope) | `check`, `create`, `delete`, `edit`, `export`, `import`, `list`, `members`, `run`, `show` |
 | `aps status` | Show aps configuration and runtime status |  |
-| `aps toolspec` | Print the aps tool specification (commands, flags, errors, workflows) |  |
 | `aps upgrade` | Check for and install updates | `preamble` |
 | `aps version` | Print version information |  |
 | `aps voice` | Manage voice sessions and the voice backend service | `service`, `start` |
