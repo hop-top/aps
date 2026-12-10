@@ -2,7 +2,7 @@
   "scenario_id": "capability-idempotent",
   "schema_version": "1",
   "verdict": "pass",
-  "scored_at": "2026-12-08T22:37:53.471796Z",
+  "scored_at": "2026-12-10T08:00:13.984344Z",
   "grader_version": "1.0.0",
   "rules_version": "2026.05.12.1",
   "tier": 3,

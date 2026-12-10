@@ -2,7 +2,7 @@
   "scenario_id": "contract-surfaces",
   "schema_version": "1",
   "verdict": "pass",
-  "scored_at": "2026-12-08T22:37:53.526859Z",
+  "scored_at": "2026-12-10T08:00:14.043859Z",
   "grader_version": "1.0.0",
   "rules_version": "2026.05.12.1",
   "tier": 3,
@@ -26,14 +26,14 @@
   ],
   "assertions": [
     {
-      "id": "toolspec-is-json",
+      "id": "spec-is-json",
       "kind": "stream_discipline_pass",
       "factor": 1,
       "status": "pass",
       "expected": "stream discipline OK"
     },
     {
-      "id": "toolspec-names-the-tool",
+      "id": "spec-names-the-tool",
       "kind": "output_field_equals",
       "factor": 1,
       "status": "pass",
@@ -41,23 +41,23 @@
       "expected": "aps"
     },
     {
-      "id": "toolspec-pins-schema-version",
+      "id": "spec-pins-schema-version",
       "kind": "output_field_equals",
       "factor": 5,
       "status": "pass",
-      "observed": "1.0.0",
-      "expected": "1.0.0"
+      "observed": "1.2",
+      "expected": "1.2"
     },
     {
-      "id": "toolspec-declares-commands",
+      "id": "spec-declares-commands",
       "kind": "output_field_present",
       "factor": 1,
       "status": "pass",
-      "observed": "commands.0.name",
+      "observed": "commands.0.path",
       "expected": "present"
     },
     {
-      "id": "toolspec-declares-error-patterns",
+      "id": "spec-declares-error-patterns",
       "kind": "output_field_present",
       "factor": 5,
       "status": "pass",
@@ -65,7 +65,7 @@
       "expected": "present"
     },
     {
-      "id": "toolspec-exits-zero",
+      "id": "spec-exits-zero",
       "kind": "exit_code_equals",
       "factor": 11,
       "status": "pass",

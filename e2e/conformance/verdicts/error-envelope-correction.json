@@ -2,7 +2,7 @@
   "scenario_id": "error-envelope-correction",
   "schema_version": "1",
   "verdict": "pass",
-  "scored_at": "2026-12-08T22:37:53.620806Z",
+  "scored_at": "2026-12-10T08:00:14.605164Z",
   "grader_version": "1.0.0",
   "rules_version": "2026.05.12.1",
   "tier": 3,

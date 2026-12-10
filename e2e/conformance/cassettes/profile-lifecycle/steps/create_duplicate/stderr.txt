@@ -4,4 +4,4 @@
   "exit_code": 4,
   "transience": "permanent"
 }
-[1;38;5;196mError: CONFLICT: creating profile: domain: conflict: profile 'demo' already exists[m
+Error: CONFLICT: creating profile: domain: conflict: profile 'demo' already exists

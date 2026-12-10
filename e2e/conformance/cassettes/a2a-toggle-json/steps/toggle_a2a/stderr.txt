@@ -1,1 +1,2 @@
 warn: bus auth: BUS_TOKEN or APS_BUS_TOKEN not set; bus disabled
+aps a2a toggle: stdout carried unrendered output under --format json (not written through the kit output renderer)
