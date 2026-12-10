@@ -17,7 +17,7 @@ steps:
     intent: |
       Fetch the machine-readable tool specification and read the
       declared schema version alongside the command tree.
-    invoke: ["aps", "toolspec", "--format", "json"]
+    invoke: ["aps", "spec", "--format", "json"]
     capture: [exit_code, stdout]
   - id: capability_roster
     intent: |

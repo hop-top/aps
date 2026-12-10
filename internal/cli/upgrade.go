@@ -34,10 +34,10 @@ func newChecker() *upgrade.Checker {
 // the update notice: version/upgrade (they are the update surface),
 // serve/listen (long-running, machine consumed), run (the child owns
 // the terminal), completion/help (shell and help plumbing), and
-// docs/env/toolspec (output meant to be captured or evaluated).
+// docs/env/spec (output meant to be captured or evaluated).
 var upgradeNoticeSkipCommands = []string{
 	"version", "upgrade", "serve", "listen", "run",
-	"completion", "help", "docs", "env", "toolspec",
+	"completion", "help", "docs", "env", "spec",
 }
 
 // Seams for tests.

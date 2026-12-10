@@ -1174,13 +1174,6 @@ var leafGuidance = map[string]kitcli.Guidance{
 		},
 	},
 
-	// === toolspec ===
-	"aps toolspec": {
-		Examples: []kitcli.Example{
-			ex("Emit the aps tool manifest", "aps toolspec --format json"),
-		},
-	},
-
 	// === upgrade ===
 	"aps upgrade preamble": {
 		Examples: []kitcli.Example{

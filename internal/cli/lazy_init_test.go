@@ -252,7 +252,7 @@ func TestWantUpgradeNotice(t *testing.T) {
 
 	require.True(t, wantUpgradeNotice(noticeTree("profile", "list"), true), "interactive management command notifies")
 
-	for _, top := range []string{"version", "upgrade", "serve", "listen", "run", "completion", "help", "docs", "env", "toolspec", "__complete"} {
+	for _, top := range []string{"version", "upgrade", "serve", "listen", "run", "completion", "help", "docs", "env", "spec", "__complete"} {
 		assert.False(t, wantUpgradeNotice(noticeTree(top, "x"), true), top)
 	}
 
