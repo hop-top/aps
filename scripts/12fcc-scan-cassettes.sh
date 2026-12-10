@@ -71,10 +71,18 @@ if [ -n "$real_user" ] && [ "${#real_user}" -ge 4 ] && [ "$real_user" != "root" 
 fi
 
 # Anything that looks like a decrypted secrets.env body.
+#
+# One narrow exception: the spec manifest recording
+# (contract-surfaces/steps/spec_probe/stdout.txt). Kit's manifest carries
+# each command's long help text as a "long": field, and that prose names
+# the secrets.env file ("per-profile secrets.env files ..."). Only those
+# "long": lines of that one file are skipped; every other line of it and
+# every other file stays fully scanned.
 while IFS= read -r hit; do
   report "secrets.env content: $hit"
 done < <(grep -rna 'secrets\.env' "$CASSETTES" 2>/dev/null \
-  | grep -vaE '(Secrets: (present|missing)|"?has_secrets"?)' || true)
+  | grep -vaE '(Secrets: (present|missing)|"?has_secrets"?)' \
+  | grep -vaE '/contract-surfaces/steps/spec_probe/stdout\.txt:[0-9]+:[[:space:]]*"long": ' || true)
 
 if [ "$findings" -ne 0 ]; then
   echo >&2

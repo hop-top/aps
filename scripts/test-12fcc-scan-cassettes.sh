@@ -34,6 +34,27 @@ run() {
   fi
 }
 
+# runat <name> <want-exit> <step-path> <cassette-line>: like run, but the
+# capture lands at cassettes/<step-path> (the secrets.env exception is
+# path-scoped).
+runat() {
+  local name="$1" want="$2" rel="$3" line="$4" conf="$work/$1" rc
+  mkdir -p "$conf/cassettes/$(dirname "$rel")"
+  printf '%s\n' "$line" > "$conf/cassettes/$rel"
+  set +e
+  env -i PATH="$PATH" HOME="$work/nohome" USER=runner APS_12FCC_CONF="$conf" \
+    bash "$SCRIPT" >"$work/$name.out" 2>&1
+  rc=$?
+  set -e
+  if [ "$rc" -eq "$want" ]; then
+    echo "ok: $name"
+  else
+    echo "FAIL: $name exit $rc, want $want" >&2
+    sed 's/^/    /' "$work/$name.out" >&2
+    fails=$((fails + 1))
+  fi
+}
+
 run prose-word         0 '"description": "Send a prompt to the profile'"'"'s configured runner instead"'
 run flag-name          0 '--runner string   runner to use'
 run linux-home-path    1 'config: /home/runner/.config/aps/config.yaml'
@@ -42,6 +63,14 @@ run user-env           1 'USER=runner'
 run username-json      1 '"username": "runner"'
 run owner-yaml         1 'owner: runner'
 run longer-name-path   0 'path: /home/runner-cache/x'
+
+spec=contract-surfaces/steps/spec_probe/stdout.txt
+long='      "long": "Secret values live in per-profile secrets.env files and are never exported."'
+runat spec-help-secretsenv-ok      0 "$spec" "$long"
+runat spec-other-line-caught       1 "$spec" '      "note": "secrets.env: TELEGRAM_BOT=abc"'
+runat spec-long-in-other-file      1 contract-surfaces/steps/other/stdout.txt "$long"
+runat other-scenario-spec-probe    1 other-scenario/steps/spec_probe/stdout.txt "$long"
+runat spec-planted-secret          1 "$spec" '      "env": "APS_SECRET_KEY=hunter2"'
 
 if [ "$fails" -ne 0 ]; then
   echo "$fails failure(s)" >&2
