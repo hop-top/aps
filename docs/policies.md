@@ -176,7 +176,7 @@ The CEL `when` expression sees four bindings (see ADR-0008 §4):
 | `payload.from` / `payload.to` | string | Set on `kit.runtime.state.pre_transitioned` (not yet published by aps) |
 | `payload.force` | bool | Set on state transitions (not yet published by aps) |
 | `principal.id` | string | Calling profile id (`-p/--profile` flag → `APS_PROFILE` env → `$USER`). See "principal.role values" below |
-| `principal.role` | string | Per-workspace `AgentRole` ("owner"/"contributor"/"observer") looked up from workspace membership when the operation carries `request_attrs.workspace_id`; falls back to `KIT_POLICY_ROLE` env. See "principal.role values" below |
+| `principal.role` | string | Per-workspace `AgentRole` ("owner"/"contributor"/"observer") looked up from workspace membership when the operation carries `request_attrs.workspace_id`; falls back to `KIT_POLICY_ROLE` env (local CLI only, never `aps serve`). See "principal.role values" below |
 | `context.note` | string | Value passed via `--note\|-n` on every state-changing aps subcommand (T-1291). Aps always sets the key, so an empty value reads as `""` not `unset` |
 | `resource.kind`, `resource.fields` | dyn | Per-event payload reflection — see ADR-0008 §4 |
 
@@ -205,7 +205,10 @@ this order:
    for emergency overrides and commands without a workspace context
    (most session operations, profile CRUD, adapter ops). When set,
    `principal.role` mirrors the env value verbatim with
-   `principal.source = "env"`.
+   `principal.source = "env"`. It applies to the local CLI only: the
+   process owner is the operator. `aps serve` answers other callers,
+   so it runs the engine in server mode and never reads the
+   environment as an identity source.
 3. **Empty** — no workspace context AND no env var. Rules that gate
    on `principal.role in [...]` will deny.
 
