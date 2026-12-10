@@ -69,6 +69,9 @@ func applyNoRedactToggle(cmd *cobra.Command, _ []string) error {
 		}
 	}
 	maybeNotifyUpgrade(cmd)
+	// serve answers callers other than the process owner: the policy
+	// engine must not trust the environment there.
+	policyServerMode = cmd.CommandPath() == "aps serve"
 	if usesBusAtStartup(cmd) {
 		_, _ = useBus()
 	}
