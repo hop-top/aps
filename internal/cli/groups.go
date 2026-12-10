@@ -45,15 +45,15 @@ var commandGroups = map[string]string{
 	// MANAGEMENT — kit auto-registers this group (Hidden=true).
 	// Members hidden from default --help; shown via --help-management
 	// or --help-all.
-	"alias":    "management",
-	"config":   "management",
-	"docs":     "management",
-	"env":      "management",
-	"migrate":  "management",
-	"status":   "management",
-	"upgrade":  "management",
-	"toolspec": "management",
-	"version":  "management",
+	"alias":   "management",
+	"config":  "management",
+	"docs":    "management",
+	"env":     "management",
+	"migrate": "management",
+	"status":  "management",
+	"upgrade": "management",
+	"spec":    "management",
+	"version": "management",
 	// "completion" is added to the management group by kit's
 	// applyGroupVisibility; do not register it here.
 }

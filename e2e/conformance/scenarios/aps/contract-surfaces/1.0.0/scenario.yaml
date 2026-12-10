@@ -11,10 +11,10 @@ tier: 3
 story_ref:
   story_id: aps.conformance.contract-surfaces
   story_path: stories/contract-surfaces.yaml
-  content_hash: "sha256:98b9446ee7edd122dc9094c8ba1f1c974d1ab9957534487be313f7ffa77309eb"
+  content_hash: "sha256:05ee477f7b0af4a7ae28ae35b82c08c467abad166c97abd162d9e7d36590d3f0"
 steps:
-  - id: toolspec_probe
-    invoke: ["aps", "toolspec", "--format", "json"]
+  - id: spec_probe
+    invoke: ["aps", "spec", "--format", "json"]
     capture: [exit_code, stdout, stderr]
   - id: capability_roster
     invoke: ["aps", "capability", "list", "--format", "json"]
@@ -23,37 +23,37 @@ steps:
     invoke: ["aps", "config", "paths", "--format", "json"]
     capture: [exit_code, stdout, stderr]
 assertions:
-  - id: toolspec-is-json
+  - id: spec-is-json
     kind: stream_discipline_pass
-    on: toolspec_probe
+    on: spec_probe
     factor: 1
-  - id: toolspec-names-the-tool
+  - id: spec-names-the-tool
     kind: output_field_equals
-    on: toolspec_probe
+    on: spec_probe
     factor: 1
-    path: "name"
+    path: "tool"
     value: "aps"
   # Factor 12 depends on the surface carrying a version an agent can
   # pin against; assert it is present and stable.
-  - id: toolspec-pins-schema-version
+  - id: spec-pins-schema-version
     kind: output_field_equals
-    on: toolspec_probe
+    on: spec_probe
     factor: 5
     path: "schema_version"
-    value: "1.0.0"
-  - id: toolspec-declares-commands
+    value: "1.2"
+  - id: spec-declares-commands
     kind: output_field_present
-    on: toolspec_probe
+    on: spec_probe
     factor: 1
-    path: "commands.0.name"
-  - id: toolspec-declares-error-patterns
+    path: "commands.0.path"
+  - id: spec-declares-error-patterns
     kind: output_field_present
-    on: toolspec_probe
+    on: spec_probe
     factor: 5
     path: "error_patterns.0.pattern"
-  - id: toolspec-exits-zero
+  - id: spec-exits-zero
     kind: exit_code_equals
-    on: toolspec_probe
+    on: spec_probe
     factor: 11
     value: 0
   - id: capability-roster-is-json
