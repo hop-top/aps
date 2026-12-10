@@ -8,12 +8,10 @@ import (
 )
 
 // registerSpec mounts kit's `aps spec` capability-manifest command. Kit owns
-// the manifest schema version; the argument below is ignored by kit and kept
-// only until the parameter is removed from the API. aps contributes its
-// curated error patterns, workflows, and state introspection through
-// options; commands and flags come from the live cobra tree.
+// the manifest schema version. aps contributes its curated error patterns,
+// workflows, and state introspection through options; commands and flags come from the live cobra tree.
 func registerSpec() error {
-	if err := speccli.RegisterSpecCommand(root, toolspec.LatestSchemaVersion,
+	if err := speccli.RegisterSpecCommand(root,
 		speccli.WithErrorPatterns(apsErrorPatterns()),
 		speccli.WithWorkflows(apsWorkflows()),
 		speccli.WithStateIntrospection(&toolspec.StateIntrospection{
