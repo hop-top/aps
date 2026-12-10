@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"fmt"
+
 	"hop.top/kit/go/ai/toolspec"
 	speccli "hop.top/kit/go/ai/toolspec/cli"
 )
@@ -11,14 +13,17 @@ import (
 // curated error patterns, workflows, and state introspection through
 // options; commands and flags come from the live cobra tree.
 func registerSpec() error {
-	return speccli.RegisterSpecCommand(root, toolspec.LatestSchemaVersion,
+	if err := speccli.RegisterSpecCommand(root, toolspec.LatestSchemaVersion,
 		speccli.WithErrorPatterns(apsErrorPatterns()),
 		speccli.WithWorkflows(apsWorkflows()),
 		speccli.WithStateIntrospection(&toolspec.StateIntrospection{
 			ConfigCommands: []string{"aps env", "aps version"},
 			EnvVars:        []string{"APS_DATA_PATH"},
 		}),
-	)
+	); err != nil {
+		return fmt.Errorf("register spec command: %w", err)
+	}
+	return nil
 }
 
 // apsErrorPatterns is the curated set of common aps error strings agents

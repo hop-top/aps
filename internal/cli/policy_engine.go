@@ -78,6 +78,9 @@ func initPolicyEngine(b bus.Bus) (*policy.Engine, error) {
 	return policyEng, policyErr
 }
 
+// principalSourceEnv is the principal.source recorded for env principals.
+const principalSourceEnv = "env"
+
 // policyServerMode is true when this process serves requests for callers
 // other than its owner (aps serve). The environment is caller-controlled
 // there, so it is never an identity source. Set before the engine is
@@ -115,7 +118,7 @@ func fallbackPrincipal(ctx context.Context) policy.Principal {
 	if role == "" && id == "" {
 		return p
 	}
-	return policy.Principal{ID: id, Role: role, Source: "env"}
+	return policy.Principal{ID: id, Role: role, Source: principalSourceEnv}
 }
 
 // loadPolicyConfig resolves the policy YAML source and returns the
