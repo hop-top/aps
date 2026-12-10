@@ -1,5 +1,8 @@
 package cli
 
+// groupManagement is the kit-builtin management help group ID.
+const groupManagement = "management"
+
 // commandGroups maps each top-level subcommand name to its help-output
 // group ID. Subcommands not listed fall through to the default
 // "COMMANDS" group. Edit here to move a command between groups; no
@@ -45,15 +48,15 @@ var commandGroups = map[string]string{
 	// MANAGEMENT — kit auto-registers this group (Hidden=true).
 	// Members hidden from default --help; shown via --help-management
 	// or --help-all.
-	"alias":   "management",
-	"config":  "management",
-	"docs":    "management",
-	"env":     "management",
-	"migrate": "management",
-	"status":  "management",
-	"upgrade": "management",
-	"spec":    "management",
-	"version": "management",
+	"alias":   groupManagement,
+	"config":  groupManagement,
+	"docs":    groupManagement,
+	"env":     groupManagement,
+	"migrate": groupManagement,
+	"status":  groupManagement,
+	"upgrade": groupManagement,
+	"spec":    groupManagement,
+	"version": groupManagement,
 	// "completion" is added to the management group by kit's
 	// applyGroupVisibility; do not register it here.
 }
