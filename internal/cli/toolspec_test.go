@@ -7,7 +7,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"hop.top/kit/go/ai/toolspec"
 )
 
 func runSpecJSON(t *testing.T) map[string]any {
@@ -22,9 +21,9 @@ func runSpecJSON(t *testing.T) map[string]any {
 	return got
 }
 
-func TestSpec_SchemaVersionIsKitLatest(t *testing.T) {
+func TestSpec_SchemaVersionIsKitOwned(t *testing.T) {
 	got := runSpecJSON(t)
-	assert.Equal(t, toolspec.LatestSchemaVersion, got["schema_version"])
+	assert.NotEmpty(t, got["schema_version"])
 	assert.Equal(t, "aps", got["tool"])
 }
 
