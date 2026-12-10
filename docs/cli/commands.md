@@ -46,9 +46,9 @@ cog.out(subprocess.check_output(climd + ["--index"], text=True))
 | [`aps service`](commands/service.md) | Manage profile-facing services | 11 |
 | [`aps session`](commands/session.md) | Manage sessions | 8 |
 | [`aps skill`](commands/skill.md) | Manage Agent Skills | 8 |
+| [`aps spec`](commands/spec.md) | Emit machine-readable capability manifest | 2 |
 | [`aps squad`](commands/squad.md) | Manage agent squads (topology, membership, scope) | 13 |
 | [`aps status`](commands/status.md) | Show aps configuration and runtime status | 1 |
-| [`aps toolspec`](commands/toolspec.md) | Print the aps tool specification (commands, flags, errors, workflows) | 1 |
 | [`aps upgrade`](commands/upgrade.md) | Check for and install updates | 2 |
 | [`aps version`](commands/version.md) | Print version information | 1 |
 | [`aps voice`](commands/voice.md) | Manage voice sessions and the voice backend service | 6 |
@@ -123,9 +123,9 @@ aps [flags]
 * [aps service](commands/service.md#aps-service)	 - Manage profile-facing services
 * [aps session](commands/session.md#aps-session)	 - Manage sessions
 * [aps skill](commands/skill.md#aps-skill)	 - Manage Agent Skills
+* [aps spec](commands/spec.md#aps-spec)	 - Emit machine-readable capability manifest
 * [aps squad](commands/squad.md#aps-squad)	 - Manage agent squads (topology, membership, scope)
 * [aps status](commands/status.md#aps-status)	 - Show aps configuration and runtime status
-* [aps toolspec](commands/toolspec.md#aps-toolspec)	 - Print the aps tool specification (commands, flags, errors, workflows)
 * [aps upgrade](commands/upgrade.md#aps-upgrade)	 - Check for and install updates
 * [aps version](commands/version.md#aps-version)	 - Print version information
 * [aps voice](commands/voice.md#aps-voice)	 - Manage voice sessions and the voice backend service
