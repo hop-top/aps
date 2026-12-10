@@ -65,7 +65,7 @@ func initPolicyEngine(b bus.Bus) (*policy.Engine, error) {
 			policyErr = err
 			return
 		}
-		eng, err := withcel.New(cfg, policy.WithPrincipalResolver(apsPrincipalResolver))
+		eng, err := withcel.New(cfg, policyEngineOptions()...)
 		if err != nil {
 			policyErr = fmt.Errorf("policy: build engine: %w", err)
 			return
@@ -76,6 +76,46 @@ func initPolicyEngine(b bus.Bus) (*policy.Engine, error) {
 		}
 	})
 	return policyEng, policyErr
+}
+
+// policyServerMode is true when this process serves requests for callers
+// other than its owner (aps serve). The environment is caller-controlled
+// there, so it is never an identity source. Set before the engine is
+// built (see applyNoRedactToggle).
+var policyServerMode bool
+
+// policyEngineOptions returns the engine options for the current mode.
+// The local CLI opts in to the env principal (KIT_POLICY_ROLE / $USER:
+// the operator is the process owner); server mode declares itself so
+// kit refuses the env principal.
+func policyEngineOptions() []policy.EngineOption {
+	if policyServerMode {
+		return []policy.EngineOption{
+			policy.WithServerMode(),
+			policy.WithPrincipalResolver(apsPrincipalResolver),
+		}
+	}
+	// WithEnvPrincipal installs kit's env resolver; the aps resolver
+	// replaces it and applies the same env fallback itself.
+	return []policy.EngineOption{
+		policy.WithEnvPrincipal(),
+		policy.WithPrincipalResolver(apsPrincipalResolver),
+	}
+}
+
+// fallbackPrincipal is kit's default principal plus, for the local CLI
+// only, the env principal (KIT_POLICY_ROLE for the role, $USER for the
+// id, Source "env"). Server mode never reads the environment.
+func fallbackPrincipal(ctx context.Context) policy.Principal {
+	p := policy.DefaultPrincipalResolver(ctx)
+	if p.Source != "none" || policyServerMode {
+		return p
+	}
+	role, id := os.Getenv("KIT_POLICY_ROLE"), os.Getenv("USER")
+	if role == "" && id == "" {
+		return p
+	}
+	return policy.Principal{ID: id, Role: role, Source: "env"}
 }
 
 // loadPolicyConfig resolves the policy YAML source and returns the
@@ -255,11 +295,11 @@ func apsPrincipalResolver(ctx context.Context) (p policy.Principal) {
 	// strictly better than a CLI panic before the user's command runs.
 	defer func() {
 		if r := recover(); r != nil {
-			p = policy.DefaultPrincipalResolver(ctx)
+			p = fallbackPrincipal(ctx)
 		}
 	}()
 
-	base := policy.DefaultPrincipalResolver(ctx)
+	base := fallbackPrincipal(ctx)
 
 	wsID := workspaceIDFromContext(ctx)
 	if wsID == "" {

@@ -15,6 +15,7 @@ import (
 	collab "hop.top/aps/internal/core/collaboration"
 
 	"hop.top/kit/go/runtime/policy"
+	"hop.top/kit/go/runtime/policy/withcel"
 )
 
 // withResolverStubs swaps the package-level lookup hooks for the
@@ -262,4 +263,38 @@ func TestPackageVarDefaultsLookupable(t *testing.T) {
 		t.Errorf("APS_PROFILE fallback = %q, want %q", got, "fallback-pid")
 	}
 	_ = os.Unsetenv("APS_PROFILE")
+}
+
+func TestFallbackPrincipal_ServerModeIgnoresEnv(t *testing.T) {
+	t.Setenv("KIT_POLICY_ROLE", "owner")
+	t.Setenv("USER", "mallory")
+
+	prev := policyServerMode
+	t.Cleanup(func() { policyServerMode = prev })
+
+	policyServerMode = false
+	if got := fallbackPrincipal(context.Background()); got.Role != "owner" || got.Source != "env" {
+		t.Fatalf("local CLI: got %+v, want env owner", got)
+	}
+
+	policyServerMode = true
+	got := fallbackPrincipal(context.Background())
+	if got.Role != "" || got.ID != "" || got.Source != "none" {
+		t.Errorf("server mode honoured env: %+v", got)
+	}
+	if got := apsPrincipalResolver(context.Background()); got.Role != "" {
+		t.Errorf("server mode resolver honoured KIT_POLICY_ROLE: %+v", got)
+	}
+}
+
+func TestPolicyEngineOptions_ServerModeRefusesEnvPrincipal(t *testing.T) {
+	prev := policyServerMode
+	t.Cleanup(func() { policyServerMode = prev })
+	cfg := &policy.Config{}
+	for _, server := range []bool{false, true} {
+		policyServerMode = server
+		if _, err := withcel.New(cfg, policyEngineOptions()...); err != nil {
+			t.Errorf("serverMode=%v: engine build failed: %v", server, err)
+		}
+	}
 }
